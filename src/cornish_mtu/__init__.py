@@ -1,0 +1,74 @@
+"""cornish-mtu: the Cornish et al. (2024) musculotendon-kinematics surrogate.
+
+A feed-forward network mapping generalised coordinates + anthropometric scale
+factors to musculotendon length `lmt`, moment arm `r` (derived as `-d lmt/dq`,
+not fitted -- D5), and line of action `mLOA`. Extracted from the neuromech
+platform so it can be developed and validated as a standalone, engine-independent
+library and brought back as a submodule.
+
+The surrogate core (`MtuSurrogate`, `GroupedMtuSurrogate`, `load`, `save`, `train`,
+`train_grouped`, ...) is **pure PyTorch** and imports without OpenSim. The
+OpenSim-backed data pipeline (`build_plan`, `sample`, the parser) is reached via
+`cornish_mtu.sampling` / `cornish_mtu.opensim`; it is exposed lazily here so that
+`import cornish_mtu` never dlopens the engine on machines that only consume a
+trained checkpoint.
+"""
+
+from __future__ import annotations
+
+from cornish_mtu.surrogate import (
+    GroupedMtuSurrogate,
+    MtuSurrogate,
+    Standardiser,
+    SurrogateConfig,
+    derive_groups,
+    evaluate,
+    load,
+    load_dataset,
+    restrict_to_coordinates,
+    save,
+    train,
+    train_grouped,
+)
+
+__all__ = [
+    "GroupedMtuSurrogate",
+    "MtuSurrogate",
+    "Standardiser",
+    "SurrogateConfig",
+    "derive_groups",
+    "evaluate",
+    "load",
+    "load_dataset",
+    "restrict_to_coordinates",
+    "save",
+    "train",
+    "train_grouped",
+    # lazily provided (import OpenSim on first access) -- see __getattr__
+    "build_plan",
+    "sample",
+    "parse_model",
+]
+
+_LAZY = {
+    "build_plan": ("cornish_mtu.sampling", "build_plan"),
+    "sample": ("cornish_mtu.sampling", "sample"),
+    "parse_model": ("cornish_mtu.opensim.parse", "parse_model"),
+}
+
+
+def __getattr__(name: str):
+    """Load the OpenSim-backed names only when first used (PEP 562).
+
+    Keeps `import cornish_mtu` engine-free for checkpoint consumers while still
+    letting `cornish_mtu.build_plan` / `cornish_mtu.sample` work for data
+    generation. Importing OpenSim eagerly here would defeat the whole point of the
+    surrogate: running downstream work without the engine.
+    """
+    target = _LAZY.get(name)
+    if target is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    import importlib
+
+    module = importlib.import_module(target[0])
+    return getattr(module, target[1])

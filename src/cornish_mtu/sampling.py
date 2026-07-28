@@ -1,0 +1,379 @@
+"""Generate musculotendon-kinematics training data from OpenSim.
+
+Groups B and C need `lmt`, moment arm `r` and line of action `mLOA` as functions
+of generalised coordinates and anthropometric scale factors -- the inputs the
+Cornish et al. (2024) surrogate is trained on. OpenSim is the only source of that
+data, and it is slow, so this runs once and writes to disk; everything after it
+is engine-free (plan Section 3).
+
+Two things this deliberately does NOT do:
+
+- It does not sample every coordinate for every muscle. A muscle's `lmt` depends
+  only on the coordinates it actually spans, and sampling the rest wastes the
+  budget and dilutes the training signal. Spanned coordinates are *measured*
+  (does moving this coordinate move this muscle?) rather than taken from a table.
+- It does not sample constraint-driven or locked coordinates. Those are set by
+  the model, and sampling them would generate poses OpenSim itself cannot reach.
+
+CLI (also installed as the `cornish-mtu-sample` console script):
+    python -m cornish_mtu.sampling models/rajagopal2016/Rajagopal2016.osim \\
+        --poses 500 --scales 20 --out data/mtu_samples.npz
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+
+import numpy as np
+
+from cornish_mtu.opensim.env import osim, opensim_version_and_date
+from cornish_mtu.opensim.parse import file_sha256, parse_model
+
+# Anthropometric range. Cornish et al. scaled a base model across a plausible
+# population; these bounds are per-segment uniform scale factors around the
+# generic model, wide enough to cover adult variation without producing models
+# OpenSim would refuse to assemble.
+DEFAULT_SCALE_RANGE = (0.85, 1.15)
+
+# Segments worth scaling for lower-limb musculotendon kinematics. The upper body
+# is torque-actuated in this model (D8) and does not affect the muscles we learn.
+DEFAULT_SCALED_SEGMENTS = (
+    "pelvis",
+    "femur_r", "tibia_r", "talus_r", "calcn_r", "toes_r", "patella_r",
+    "femur_l", "tibia_l", "talus_l", "calcn_l", "toes_l", "patella_l",
+    "torso",
+)
+
+
+@dataclass
+class SamplingPlan:
+    """What will be sampled, resolved before any OpenSim work happens."""
+
+    coordinate_names: list[str]
+    coordinate_ranges: list[tuple]
+    muscle_names: list[str]
+    # muscle -> the coordinates it actually spans
+    spanned: dict[str, list[str]]
+    scaled_segments: list[str]
+    scale_range: tuple
+
+    @property
+    def n_coordinates(self) -> int:
+        return len(self.coordinate_names)
+
+    def summary(self) -> str:
+        counts = [len(v) for v in self.spanned.values()]
+        return (
+            f"{len(self.muscle_names)} muscles, {self.n_coordinates} sampled "
+            f"coordinates, {len(self.scaled_segments)} scaled segments; "
+            f"muscles span {min(counts)}-{max(counts)} coordinates "
+            f"(mean {np.mean(counts):.1f})"
+        )
+
+
+def latin_hypercube(n: int, bounds: list[tuple], seed: int) -> np.ndarray:
+    """Stratified sample: one draw per stratum per dimension, then shuffled.
+
+    Better coverage than independent uniforms at the same cost, which matters
+    because the surrogate has to be accurate across the whole ROM rather than
+    near its middle.
+    """
+    rng = np.random.default_rng(seed)
+    d = len(bounds)
+    out = np.empty((n, d))
+    for j, (lo, hi) in enumerate(bounds):
+        strata = (rng.permutation(n) + rng.random(n)) / n
+        out[:, j] = lo + strata * (hi - lo)
+    return out
+
+
+def edge_weighted(n: int, bounds: list[tuple], seed: int) -> np.ndarray:
+    """Draws concentrated toward BOTH ends of each range, via the arcsine map.
+
+    A Latin hypercube is uniform per dimension, which in 20-odd dimensions leaves
+    the corners of the box thinly covered -- and that is measurably where the
+    surrogate is worst. `glmax1_r`'s error has a p95/median of ~12, and its worst
+    decile sits at deep hip flexion (see `osim_convert/wrap_audit.py` and the
+    audit tests).
+
+    This is NOT the wrap-transition densification the plan originally called for
+    and the user ruled out. Those transitions are OpenSim artefacts the surrogate
+    should smooth. This adds samples where the function is smooth but sparsely
+    observed, which is a different thing and the one the audit actually
+    indicated.
+
+    `x = (1 - cos(pi*u)) / 2` sends uniform u to an arcsine density: still full
+    coverage, weighted toward the extremes rather than replacing the interior.
+    """
+    rng = np.random.default_rng(seed)
+    d = len(bounds)
+    out = np.empty((n, d))
+    for j, (lo, hi) in enumerate(bounds):
+        strata = (rng.permutation(n) + rng.random(n)) / n
+        warped = 0.5 * (1.0 - np.cos(np.pi * strata))
+        out[:, j] = lo + warped * (hi - lo)
+    return out
+
+
+def measure_spanned_coordinates(model, state, threshold: float = 1e-5) -> dict[str, list[str]]:
+    """Which coordinates actually change each muscle's length.
+
+    Measured rather than taken from anatomy, and measured on the LENGTH rather
+    than on the moment arm. The moment arm looks like the natural test -- it is
+    the derivative, so zero means no dependence -- but OpenSim reports moment
+    arms of order 1e-5 about the pelvis tilt, list and rotation coordinates,
+    which rotate the entire skeleton and therefore cannot change any muscle
+    length. Sweeping the coordinate and watching the length settles it directly:
+    those come out at 2e-06 m, i.e. assembly noise.
+
+    Real lengths here span 0.02 to 0.7 m, so 1e-5 m is far below anything that
+    could matter while staying clear of the noise floor.
+    """
+    muscles = model.getMuscles()
+    coordinates = model.getCoordinateSet()
+
+    candidates = []
+    for c in range(coordinates.getSize()):
+        coord = coordinates.get(c)
+        if coord.get_locked():
+            continue
+        lo, hi = coord.getRangeMin(), coord.getRangeMax()
+        if abs(lo) > 1e4 or abs(hi) > 1e4:
+            continue  # constraint-driven sentinel range
+        candidates.append((coord, lo, hi))
+
+    paths = [muscles.get(m).getGeometryPath() for m in range(muscles.getSize())]
+    names = [muscles.get(m).getName() for m in range(muscles.getSize())]
+
+    model.realizePosition(state)
+    baseline = np.array([p.getLength(state) for p in paths])
+
+    spanned: dict[str, list[str]] = {name: [] for name in names}
+    for coord, lo, hi in candidates:
+        default = coord.getDefaultValue()
+        excursion = np.zeros(len(paths))
+        # A few points across the range: a length can be flat near the default
+        # and move sharply elsewhere, particularly once wrapping engages.
+        for fraction in (0.1, 0.35, 0.65, 0.9):
+            coord.setValue(state, float(lo + fraction * (hi - lo)), True)
+            model.assemble(state)
+            model.realizePosition(state)
+            lengths = np.array([p.getLength(state) for p in paths])
+            excursion = np.maximum(excursion, np.abs(lengths - baseline))
+
+        coord.setValue(state, float(default), True)
+        model.assemble(state)
+        model.realizePosition(state)
+
+        for index, name in enumerate(names):
+            if excursion[index] > threshold:
+                spanned[name].append(coord.getName())
+
+    return spanned
+
+
+def build_plan(model_path: str,
+               scaled_segments=DEFAULT_SCALED_SEGMENTS,
+               scale_range=DEFAULT_SCALE_RANGE) -> SamplingPlan:
+    spec = parse_model(model_path)
+    model = osim.Model(model_path)
+    state = model.initSystem()
+
+    dependent = {c.dependent_coordinate for c in spec.constraints if c.dependent_coordinate}
+    sampled = [
+        c for c in spec.coordinates
+        if not c.locked and c.name not in dependent and c.is_usable_range
+    ]
+
+    spanned = measure_spanned_coordinates(model, state)
+    available = {c.name for c in sampled}
+    spanned = {k: [n for n in v if n in available] for k, v in spanned.items()}
+
+    # Drop coordinates no muscle spans. The pelvis six-DOF ground joint is the
+    # case that matters here: it translates and rotates the whole skeleton, so
+    # every musculotendon length is invariant to it -- verified at 2e-06 m, which
+    # is assembly noise. Sampling them anyway spends the pose budget spreading a
+    # Latin hypercube over 29 dimensions when 23 carry signal, and hands the
+    # network six inputs it has to learn to ignore.
+    used = {name for names in spanned.values() for name in names}
+    dropped = [c.name for c in sampled if c.name not in used]
+    sampled = [c for c in sampled if c.name in used]
+
+    body_names = {b.name for b in spec.bodies}
+    segments = [s for s in scaled_segments if s in body_names]
+
+    if dropped:
+        print(f"  dropped {len(dropped)} coordinates no muscle spans: "
+              f"{', '.join(dropped)}")
+
+    return SamplingPlan(
+        coordinate_names=[c.name for c in sampled],
+        coordinate_ranges=[(c.range_min, c.range_max) for c in sampled],
+        muscle_names=[m.name for m in spec.muscles],
+        spanned=spanned,
+        scaled_segments=segments,
+        scale_range=scale_range,
+    )
+
+
+def _line_of_action(path, state) -> np.ndarray:
+    """Unit vector of the force the path applies at its insertion, in ground.
+
+    This is the quantity 3D joint contact force needs, and getting it from
+    OpenSim takes one piece of care: getPointForceDirections returns MORE
+    entries than the path has active points, and the trailing ones are zero.
+    addbrev_r, for instance, has two path points but four directions, of which
+    the last two are zero vectors. Taking "the last" therefore yields a zero
+    line of action for most muscles in this model.
+
+    The last NON-ZERO direction is the most distal point where force is actually
+    applied. Using the directions rather than the path points also means wrap
+    geometry is respected: for a wrapping muscle the effective pull is along the
+    path leaving the wrap surface, not along the straight line between the
+    defined points.
+    """
+    directions = osim.ArrayPointForceDirection()
+    path.getPointForceDirections(state, directions)
+
+    for index in range(directions.getSize() - 1, -1, -1):
+        direction = directions.get(index).direction()
+        vector = np.array([direction.get(i) for i in range(3)], dtype=float)
+        norm = np.linalg.norm(vector)
+        if norm > 1e-9:
+            return vector / norm
+    return np.zeros(3)
+
+
+def sample(model_path: str, n_poses: int = 500, n_scales: int = 20,
+           seed: int = 20260721, plan: SamplingPlan | None = None,
+           edge_fraction: float = 0.0) -> dict:
+    """Sample lmt, r and mLOA over poses x anthropometries.
+
+    Returns arrays keyed for np.savez. `moment_arms` is dense (muscle x
+    coordinate) with zeros where a muscle does not span a coordinate, which keeps
+    it a plain array; `spanned_mask` records where the real values are.
+    """
+    plan = plan or build_plan(model_path)
+    n_coords = plan.n_coordinates
+    n_muscles = len(plan.muscle_names)
+
+    scale_draws = latin_hypercube(
+        n_scales, [plan.scale_range] * len(plan.scaled_segments), seed
+    )
+    # A fraction of poses are drawn toward the range extremes rather than
+    # uniformly. The audit found the surrogate's worst error concentrated at deep
+    # hip flexion -- a thinly covered corner of a uniform hypercube, not a
+    # discontinuity.
+    n_edge = int(round(edge_fraction * n_poses))
+    n_bulk = n_poses - n_edge
+    pose_draws = latin_hypercube(n_bulk, plan.coordinate_ranges, seed + 1)
+    if n_edge:
+        pose_draws = np.concatenate(
+            [pose_draws, edge_weighted(n_edge, plan.coordinate_ranges, seed + 2)])
+
+    mask = np.zeros((n_muscles, n_coords), dtype=bool)
+    index_of = {name: i for i, name in enumerate(plan.coordinate_names)}
+    for m, name in enumerate(plan.muscle_names):
+        for coord in plan.spanned[name]:
+            mask[m, index_of[coord]] = True
+
+    total = n_scales * n_poses
+    out_scales = np.zeros((total, len(plan.scaled_segments)), dtype=np.float32)
+    out_coords = np.zeros((total, n_coords), dtype=np.float32)
+    out_lmt = np.zeros((total, n_muscles), dtype=np.float32)
+    out_r = np.zeros((total, n_muscles, n_coords), dtype=np.float32)
+    out_loa = np.zeros((total, n_muscles, 3), dtype=np.float32)
+
+    row = 0
+    for s_index in range(n_scales):
+        model = osim.Model(model_path)
+        state = model.initSystem()
+
+        scales = osim.ScaleSet()
+        for seg_index, segment in enumerate(plan.scaled_segments):
+            factor = float(scale_draws[s_index, seg_index])
+            entry = osim.Scale()
+            entry.setSegmentName(segment)
+            entry.setScaleFactors(osim.Vec3(factor, factor, factor))
+            entry.setApply(True)
+            scales.cloneAndAppend(entry)
+        if not model.scale(state, scales, True, -1.0):
+            raise RuntimeError(f"OpenSim refused to scale draw {s_index}")
+        state = model.initSystem()
+
+        muscles = model.getMuscles()
+        coordinates = model.getCoordinateSet()
+        coord_objects = [coordinates.get(n) for n in plan.coordinate_names]
+        paths = [muscles.get(n).getGeometryPath() for n in plan.muscle_names]
+
+        for p_index in range(n_poses):
+            pose = pose_draws[p_index]
+            for c_index, coord in enumerate(coord_objects):
+                coord.setValue(state, float(pose[c_index]), False)
+            model.assemble(state)
+            model.realizePosition(state)
+
+            out_scales[row] = scale_draws[s_index]
+            out_coords[row] = [c.getValue(state) for c in coord_objects]
+            for m_index, path in enumerate(paths):
+                out_lmt[row, m_index] = path.getLength(state)
+                out_loa[row, m_index] = _line_of_action(path, state)
+                for c_index, coord in enumerate(coord_objects):
+                    if mask[m_index, c_index]:
+                        out_r[row, m_index, c_index] = path.computeMomentArm(state, coord)
+            row += 1
+
+    return {
+        "scale_factors": out_scales,
+        "coordinates": out_coords,
+        "lmt": out_lmt,
+        "moment_arms": out_r,
+        "line_of_action": out_loa,
+        "spanned_mask": mask,
+        "coordinate_names": np.array(plan.coordinate_names),
+        "muscle_names": np.array(plan.muscle_names),
+        "scaled_segments": np.array(plan.scaled_segments),
+        "model_sha256": np.array(file_sha256(model_path)),
+        "opensim_version": np.array(opensim_version_and_date()),
+        "seed": np.array(seed),
+    }
+
+
+def main() -> None:
+    import argparse
+    import time
+
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("model")
+    ap.add_argument("--poses", type=int, default=500)
+    ap.add_argument("--scales", type=int, default=20)
+    ap.add_argument("--seed", type=int, default=20260721)
+    ap.add_argument("--out", default="data/mtu_samples.npz")
+    ap.add_argument("--plan-only", action="store_true")
+    ap.add_argument("--edge-fraction", type=float, default=0.0,
+                    help="fraction of poses drawn toward the range extremes "
+                         "rather than uniformly; the audit found the surrogate's "
+                         "worst error in thinly-covered corners, not at wrap "
+                         "transitions")
+    args = ap.parse_args()
+
+    plan = build_plan(args.model)
+    print(plan.summary())
+    if args.plan_only:
+        raise SystemExit(0)
+
+    start = time.perf_counter()
+    data = sample(args.model, args.poses, args.scales, args.seed, plan,
+                  edge_fraction=args.edge_fraction)
+    elapsed = time.perf_counter() - start
+
+    os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
+    np.savez_compressed(args.out, **data)
+    rows = data["lmt"].shape[0]
+    print(f"{rows} samples in {elapsed:.1f}s ({1000 * elapsed / rows:.2f} ms/sample)")
+    print(f"wrote {args.out}")
+
+
+if __name__ == "__main__":
+    main()

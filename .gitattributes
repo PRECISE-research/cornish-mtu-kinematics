@@ -1,0 +1,7 @@
+# Large binary artefacts are stored via git-LFS (user decision, 2026-07-28).
+# `git lfs install` must have run in the clone before these materialise -- see README.
+# The trained checkpoint is small (~3 MB) but binary; the sample datasets are large
+# (~250 MB each). Both are versioned rather than regenerated so a clone can validate
+# without an OpenSim run.
+*.pt  filter=lfs diff=lfs merge=lfs -text
+*.npz filter=lfs diff=lfs merge=lfs -text

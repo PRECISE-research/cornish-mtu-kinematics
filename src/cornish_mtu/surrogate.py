@@ -1,0 +1,713 @@
+"""Fit the Cornish et al. (2024) musculotendon-kinematics surrogate.
+
+Inputs are generalised coordinates and anthropometric scale factors; outputs are
+`lmt`, moment arm `r` and line of action `mLOA`. This is the map that replaces
+OpenSim's GeometryPath inside the loop, so Newton only needs a faithful skeleton
+(plan 2.2).
+
+**Moment arm is derived, not fitted** (D5, settled by measurement). The network
+has a length head and an `mLOA` head; `r` comes from `-d(lmt)/dq` by autograd.
+The reason is in `tests/tolerances.py`: OpenSim's own `r` and `lmt` are mutually
+inconsistent by up to ~5e-4 m for wrapping muscles, so fitting them as
+independent heads would bake that inconsistency into the actuator and make it
+non-conservative. A derived `r` is exactly consistent with the length the
+downstream loop actually uses, which is what Group C2 asks for.
+
+`mLOA` stays a separate head: it is not the gradient of a scalar.
+
+This module is deliberately plain PyTorch.
+
+The GROUPED surrogate below (one sub-network per muscle group, as Cornish et al.
+build it) is the accurate one and what the shipped checkpoint uses; train it with
+`cornish_mtu.cli.train`. The single-network `train`/`main` here is the simpler
+reference.
+
+CLI:
+    # grouped (reproduces data/mtu_surrogate.pt):
+    python -m cornish_mtu.cli.train data/mtu_samples.npz --model <model.osim>
+    # single-network reference:
+    python -m cornish_mtu.surrogate data/mtu_samples.npz --epochs 200
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import asdict, dataclass
+
+import numpy as np
+import torch
+from torch import nn
+
+
+@dataclass
+class SurrogateConfig:
+    """Architecture and training. Defaults follow Cornish et al. (2024)."""
+
+    hidden_layers: int = 6
+    hidden_width: int = 512
+    activation: str = "gelu"
+    learning_rate: float = 1e-3
+    weight_decay: float = 1e-6
+    batch_size: int = 4096
+    epochs: int = 200
+    # Weight on the moment-arm term. The length head is trained against both lmt
+    # and, through its own gradient, against r -- so r supervision shapes the
+    # same weights rather than a separate head.
+    moment_arm_weight: float = 1.0
+    loa_weight: float = 0.1
+    seed: int = 20260721
+    validation_fraction: float = 0.15
+
+
+class Standardiser(nn.Module):
+    """Zero-mean, unit-variance transform held as buffers.
+
+    A module rather than a preprocessing step so the statistics travel with the
+    weights: a surrogate loaded without its normalisation silently produces
+    plausible nonsense.
+    """
+
+    def __init__(self, mean: torch.Tensor, std: torch.Tensor):
+        super().__init__()
+        self.register_buffer("mean", mean)
+        # Guard constant columns, which would otherwise divide by zero. A locked
+        # coordinate or a segment that was never scaled is legitimately constant.
+        self.register_buffer("std", torch.where(std > 1e-8, std, torch.ones_like(std)))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return (x - self.mean) / self.std
+
+    def invert(self, x: torch.Tensor) -> torch.Tensor:
+        return x * self.std + self.mean
+
+
+class MtuSurrogate(nn.Module):
+    """Coordinates and scale factors -> musculotendon length and line of action.
+
+    Moment arm is obtained from the length head by differentiation, so there is
+    no `r` head to drift out of agreement with it.
+    """
+
+    def __init__(self, n_coordinates: int, n_scales: int, n_muscles: int,
+                 config: SurrogateConfig,
+                 input_mean: torch.Tensor | None = None,
+                 input_std: torch.Tensor | None = None,
+                 length_mean: torch.Tensor | None = None,
+                 length_std: torch.Tensor | None = None):
+        super().__init__()
+        self.n_coordinates = n_coordinates
+        self.n_scales = n_scales
+        self.n_muscles = n_muscles
+        self.config = config
+
+        n_inputs = n_coordinates + n_scales
+        zeros_in = torch.zeros(n_inputs)
+        ones_in = torch.ones(n_inputs)
+        zeros_out = torch.zeros(n_muscles)
+        ones_out = torch.ones(n_muscles)
+
+        self.input_norm = Standardiser(
+            input_mean if input_mean is not None else zeros_in,
+            input_std if input_std is not None else ones_in,
+        )
+        self.length_norm = Standardiser(
+            length_mean if length_mean is not None else zeros_out,
+            length_std if length_std is not None else ones_out,
+        )
+
+        act = {"gelu": nn.GELU, "silu": nn.SiLU, "tanh": nn.Tanh}[config.activation]
+        layers: list[nn.Module] = [nn.Linear(n_inputs, config.hidden_width), act()]
+        for _ in range(config.hidden_layers - 1):
+            layers += [nn.Linear(config.hidden_width, config.hidden_width), act()]
+        self.trunk = nn.Sequential(*layers)
+
+        self.length_head = nn.Linear(config.hidden_width, n_muscles)
+        # mLOA is a direction per muscle; normalised on output rather than
+        # constrained during training.
+        self.loa_head = nn.Linear(config.hidden_width, n_muscles * 3)
+
+    def forward(self, coordinates: torch.Tensor, scales: torch.Tensor):
+        features = self.input_norm(torch.cat([coordinates, scales], dim=-1))
+        hidden = self.trunk(features)
+        length = self.length_norm.invert(self.length_head(hidden))
+        loa = self.loa_head(hidden).reshape(*hidden.shape[:-1], self.n_muscles, 3)
+        loa = loa / loa.norm(dim=-1, keepdim=True).clamp_min(1e-8)
+        return length, loa
+
+    def length(self, coordinates: torch.Tensor, scales: torch.Tensor) -> torch.Tensor:
+        return self.forward(coordinates, scales)[0]
+
+    def moment_arms(self, coordinates: torch.Tensor, scales: torch.Tensor,
+                    create_graph: bool = False) -> torch.Tensor:
+        """r = -d(lmt)/dq, one Jacobian row per muscle.
+
+        Returns (batch, muscle, coordinate). `create_graph=True` is required to
+        train against r or to backpropagate through r in a rollout, and is what
+        the plan means by double-backprop in D5 option (a).
+        """
+        coordinates = coordinates.requires_grad_(True)
+        length = self.length(coordinates, scales)
+
+        rows = []
+        for m in range(self.n_muscles):
+            (gradient,) = torch.autograd.grad(
+                length[..., m].sum(), coordinates,
+                create_graph=create_graph, retain_graph=True,
+            )
+            rows.append(-gradient)
+        return torch.stack(rows, dim=-2)
+
+    def moment_arms_batched(self, coordinates: torch.Tensor, scales: torch.Tensor,
+                            create_graph: bool = False) -> torch.Tensor:
+        """Same quantity, with the per-muscle seeds vectorised.
+
+        Measured on a 4096-row batch with the default architecture: 210 ms
+        against 265 ms for the loop, agreeing to 4e-09. The modest gain is
+        expected -- the work is genuinely one backward pass per muscle either
+        way -- but this is the version training uses, and `moment_arms` stays as
+        the obvious reference the tests check it against.
+        """
+        coordinates = coordinates.requires_grad_(True)
+        length = self.length(coordinates, scales)
+
+        eye = torch.eye(self.n_muscles, device=length.device, dtype=length.dtype)
+        seeds = eye.unsqueeze(1).expand(self.n_muscles, *length.shape)
+        (gradient,) = torch.autograd.grad(
+            length, coordinates, grad_outputs=seeds,
+            create_graph=create_graph, retain_graph=True, is_grads_batched=True,
+        )
+        return -gradient.permute(1, 0, 2)
+
+    def lengthening_speed(self, coordinates: torch.Tensor, scales: torch.Tensor,
+                          velocity: torch.Tensor) -> torch.Tensor:
+        """L_dot = (d lmt/dq) . q_dot, from the same Jacobian as the moment arm."""
+        return -(self.moment_arms(coordinates, scales) * velocity.unsqueeze(-2)).sum(-1)
+
+
+def restrict_to_coordinates(dataset: dict, keep: list) -> dict:
+    """Drop input coordinates that no muscle spans, keeping the same rows.
+
+    Sampling recorded 29 coordinates before it was established that only 10 change
+    any musculotendon length -- the pelvis six-DOF joint, the lumbar coordinates
+    and both arms move the whole skeleton or nothing at all. Their columns are
+    inputs the network would have to learn to ignore, and they stretch the
+    hypercube the poses have to cover.
+
+    Re-sampling is unnecessary: a Latin hypercube stratifies each dimension
+    independently, so the retained columns are still evenly covered, and the
+    recorded lengths and moment arms never depended on the dropped ones.
+    """
+    names = [str(n) for n in dataset["coordinate_names"]]
+    index = [names.index(n) for n in keep]
+
+    out = dict(dataset)
+    out["coordinates"] = dataset["coordinates"][:, index]
+    out["moment_arms"] = dataset["moment_arms"][:, :, index]
+    out["spanned_mask"] = dataset["spanned_mask"][:, index]
+    out["coordinate_names"] = [names[i] for i in index]
+    return out
+
+
+def load_dataset(path: str):
+    raw = np.load(path, allow_pickle=False)
+    return {
+        "coordinates": raw["coordinates"],
+        "scale_factors": raw["scale_factors"],
+        "lmt": raw["lmt"],
+        "moment_arms": raw["moment_arms"],
+        "line_of_action": raw["line_of_action"],
+        "spanned_mask": raw["spanned_mask"],
+        "coordinate_names": list(raw["coordinate_names"]),
+        "muscle_names": list(raw["muscle_names"]),
+        "scaled_segments": list(raw["scaled_segments"]),
+        "model_sha256": str(raw["model_sha256"]),
+        "opensim_version": str(raw["opensim_version"]),
+    }
+
+
+def train(dataset: dict, config: SurrogateConfig, device: str = "cuda",
+          progress: bool = True):
+    """Fit the surrogate, supervising r through the length head's own gradient."""
+    torch.manual_seed(config.seed)
+    device = device if torch.cuda.is_available() else "cpu"
+
+    coordinates = torch.tensor(dataset["coordinates"], dtype=torch.float32)
+    scales = torch.tensor(dataset["scale_factors"], dtype=torch.float32)
+    lengths = torch.tensor(dataset["lmt"], dtype=torch.float32)
+    arms = torch.tensor(dataset["moment_arms"], dtype=torch.float32)
+    loa = torch.tensor(dataset["line_of_action"], dtype=torch.float32)
+    mask = torch.tensor(dataset["spanned_mask"], dtype=torch.bool)
+
+    n = coordinates.shape[0]
+    generator = torch.Generator().manual_seed(config.seed)
+    order = torch.randperm(n, generator=generator)
+    n_val = int(n * config.validation_fraction)
+    val_idx, train_idx = order[:n_val], order[n_val:]
+
+    model = MtuSurrogate(
+        n_coordinates=coordinates.shape[1],
+        n_scales=scales.shape[1],
+        n_muscles=lengths.shape[1],
+        config=config,
+        input_mean=torch.cat([coordinates[train_idx].mean(0), scales[train_idx].mean(0)]),
+        input_std=torch.cat([coordinates[train_idx].std(0), scales[train_idx].std(0)]),
+        length_mean=lengths[train_idx].mean(0),
+        length_std=lengths[train_idx].std(0),
+    ).to(device)
+
+    optimiser = torch.optim.AdamW(model.parameters(), lr=config.learning_rate,
+                                  weight_decay=config.weight_decay)
+    schedule = torch.optim.lr_scheduler.CosineAnnealingLR(optimiser, T_max=config.epochs)
+
+    mask_device = mask.to(device)
+
+    # Same reasoning for the moment arm: normalise per muscle and coordinate so a
+    # large hip moment arm does not drown out a small ankle one.
+    arm_scale = arms[train_idx].reshape(-1, arms.shape[1], arms.shape[2]).std(0)
+    arm_scale = torch.where(arm_scale > 1e-6, arm_scale, torch.ones_like(arm_scale))
+    arm_scale = arm_scale.to(device)
+
+    history = []
+
+    def batches(indices, size):
+        perm = indices[torch.randperm(len(indices), generator=generator)]
+        for start in range(0, len(perm), size):
+            yield perm[start:start + size]
+
+    for epoch in range(config.epochs):
+        model.train()
+        totals = np.zeros(3)
+        count = 0
+        for batch in batches(train_idx, config.batch_size):
+            q = coordinates[batch].to(device)
+            s = scales[batch].to(device)
+            target_length = lengths[batch].to(device)
+            target_arm = arms[batch].to(device)
+            target_loa = loa[batch].to(device)
+
+            q = q.detach().requires_grad_(True)
+            predicted_length, predicted_loa = model(q, s)
+
+            # Loss in standardised space so every muscle contributes equally.
+            # In metres the widest-range muscle (semiten_r, std 0.062 m) carries
+            # about sixteen times the gradient of the narrowest (perbrev_l,
+            # 0.014 m), so the small muscles are effectively unsupervised.
+            loss_length = torch.nn.functional.mse_loss(
+                model.length_norm(predicted_length), model.length_norm(target_length)
+            )
+
+            # Moment arm supervises the length head through its own derivative,
+            # which is what keeps r and lmt consistent by construction.
+            eye = torch.eye(model.n_muscles, device=device, dtype=predicted_length.dtype)
+            seeds = eye.unsqueeze(1).expand(model.n_muscles, *predicted_length.shape)
+            (jacobian,) = torch.autograd.grad(
+                predicted_length, q, grad_outputs=seeds,
+                create_graph=True, retain_graph=True, is_grads_batched=True,
+            )
+            predicted_arm = -jacobian.permute(1, 0, 2)
+            arm_error = ((predicted_arm - target_arm) / arm_scale)[:, mask_device]
+            loss_arm = (arm_error ** 2).mean()
+
+            loss_loa = torch.nn.functional.mse_loss(predicted_loa, target_loa)
+
+            loss = (loss_length
+                    + config.moment_arm_weight * loss_arm
+                    + config.loa_weight * loss_loa)
+
+            optimiser.zero_grad(set_to_none=True)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 5.0)
+            optimiser.step()
+
+            totals += [loss_length.item(), loss_arm.item(), loss_loa.item()]
+            count += 1
+
+        schedule.step()
+        record = {
+            "epoch": epoch,
+            "length_mse": totals[0] / max(count, 1),
+            "moment_arm_mse": totals[1] / max(count, 1),
+            "loa_mse": totals[2] / max(count, 1),
+        }
+        history.append(record)
+        if progress and (epoch % 10 == 0 or epoch == config.epochs - 1):
+            print(f"  epoch {epoch:4d}  lmt {record['length_mse']:.3e}  "
+                  f"r {record['moment_arm_mse']:.3e}  loa {record['loa_mse']:.3e}")
+
+    return model, history, {"train": train_idx, "validation": val_idx}
+
+
+def evaluate(model: MtuSurrogate, dataset: dict, indices, device: str = "cuda",
+             batch_size: int = 2048) -> dict:
+    """Errors in the units the plan states its tolerances in.
+
+    Batched deliberately. The moment arm is a full Jacobian -- one backward pass
+    per muscle -- so evaluating a whole validation split at once allocates the
+    graph for 80 backward passes over every row, which is a straightforward way
+    to exhaust a 12 GB card at the last step of a long training run.
+    """
+    device = device if torch.cuda.is_available() else "cpu"
+    model.eval()
+
+    mask = torch.tensor(dataset["spanned_mask"], dtype=torch.bool, device=device)
+
+    length_abs_sum = 0.0
+    length_max = 0.0
+    relative_all = []
+    arm_abs_sum = 0.0
+    arm_count = 0
+    arm_max = 0.0
+    length_count = 0
+
+    for start in range(0, len(indices), batch_size):
+        batch = indices[start:start + batch_size]
+        q = torch.tensor(dataset["coordinates"][batch], dtype=torch.float32, device=device)
+        s = torch.tensor(dataset["scale_factors"][batch], dtype=torch.float32, device=device)
+        target_length = torch.tensor(dataset["lmt"][batch], dtype=torch.float32, device=device)
+        target_arm = torch.tensor(dataset["moment_arms"][batch], dtype=torch.float32, device=device)
+
+        q = q.detach().requires_grad_(True)
+        predicted_length = model.length(q, s)
+        arms = model.moment_arms_batched(q, s)
+
+        length_error = (predicted_length - target_length).detach().abs()
+        length_abs_sum += float(length_error.sum())
+        length_count += length_error.numel()
+        length_max = max(length_max, float(length_error.max()))
+        relative_all.append(
+            (length_error / target_length.detach().abs().clamp_min(1e-6)).flatten().cpu()
+        )
+
+        arm_error = (arms - target_arm).detach()[:, mask].abs()
+        arm_abs_sum += float(arm_error.sum())
+        arm_count += arm_error.numel()
+        arm_max = max(arm_max, float(arm_error.max()))
+
+    return {
+        "length_mae_m": length_abs_sum / max(length_count, 1),
+        "length_max_m": length_max,
+        "length_median_rel": float(torch.cat(relative_all).median()),
+        "moment_arm_mae_m": arm_abs_sum / max(arm_count, 1),
+        "moment_arm_max_m": arm_max,
+    }
+
+
+def save(model, path: str, dataset: dict, metrics: dict) -> None:
+    """Persist either surrogate flavour so `load` reconstructs it exactly.
+
+    A grouped surrogate MUST carry `grouped=True` and its `groups` (the muscle
+    groupings, as coordinate/muscle NAME lists), because `load`'s grouped branch
+    rebuilds the sub-network structure from them. This used not to be written:
+    the shipped `mtu_surrogate.pt` is grouped, but `save` only ever wrote the
+    single-network keys, so nothing could regenerate it and `train_grouped` had
+    no caller (recorded in the parent platform's audit). Writing the grouped keys
+    here, plus the `cornish_mtu.cli.train` entry point, closes that gap.
+    """
+    blob = {
+        "state_dict": model.state_dict(),
+        "config": asdict(model.config),
+        "n_coordinates": model.n_coordinates,
+        "n_scales": model.n_scales,
+        "n_muscles": model.n_muscles,
+        "coordinate_names": dataset["coordinate_names"],
+        "muscle_names": dataset["muscle_names"],
+        "scaled_segments": dataset["scaled_segments"],
+        "model_sha256": dataset["model_sha256"],
+        "opensim_version": dataset["opensim_version"],
+        "metrics": metrics,
+    }
+    if isinstance(model, GroupedMtuSurrogate):
+        blob["grouped"] = True
+        blob["groups"] = model.groups
+    torch.save(blob, path)
+
+
+def load(path: str, device: str = "cpu"):
+    """Load either surrogate flavour, dispatching on what was saved.
+
+    A grouped checkpoint holds one sub-network per muscle group, so its keys are
+    `nets.<i>.…` and it cannot populate a single-network module. Callers should
+    not have to know which they are getting: both expose `forward`,
+    `moment_arms` and `moment_arms_batched`.
+    """
+    blob = torch.load(path, map_location=device, weights_only=False)
+    config = SurrogateConfig(**blob["config"])
+    if blob.get("grouped"):
+        model = GroupedMtuSurrogate(
+            blob["groups"], blob["coordinate_names"], blob["muscle_names"],
+            blob["n_scales"], config,
+        )
+    else:
+        model = MtuSurrogate(
+            blob["n_coordinates"], blob["n_scales"], blob["n_muscles"], config
+        )
+    model.load_state_dict(blob["state_dict"])
+    # `map_location` only places the checkpoint's tensors; the module was constructed on
+    # the default device and `load_state_dict` COPIES into those parameters, so without
+    # this `load(path, device="cuda")` silently returned a CPU model. It then failed only
+    # at the first call, as a device mismatch raised from deep inside the grouped forward.
+    model.to(device)
+    model.eval()
+    return model
+
+
+def main() -> None:
+    """Train the SINGLE-network surrogate (`cornish-mtu-train-single`).
+
+    The grouped surrogate -- the one the shipped checkpoint uses and the one that
+    reaches the paper's accuracy -- is trained by `cornish_mtu.cli.train`. This
+    single-network path is kept as the simpler reference and for ablations.
+    """
+    import argparse
+
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("dataset")
+    ap.add_argument("--epochs", type=int, default=200)
+    ap.add_argument("--width", type=int, default=256)
+    ap.add_argument("--layers", type=int, default=4)
+    ap.add_argument("--out", default="data/mtu_surrogate_single.pt")
+    ap.add_argument("--model", help="restrict inputs to the coordinates this "
+                                    "model's muscles actually span")
+    args = ap.parse_args()
+
+    data = load_dataset(args.dataset)
+    if args.model:
+        from cornish_mtu.sampling import build_plan
+
+        plan = build_plan(args.model)
+        before = data["coordinates"].shape[1]
+        data = restrict_to_coordinates(data, plan.coordinate_names)
+        print(f"restricted inputs {before} -> {data['coordinates'].shape[1]} coordinates")
+
+    print(f"dataset: {data['lmt'].shape[0]} samples, {data['lmt'].shape[1]} muscles, "
+          f"{data['coordinates'].shape[1]} coordinates, "
+          f"{data['scale_factors'].shape[1]} scale factors")
+
+    cfg = SurrogateConfig(epochs=args.epochs, hidden_width=args.width,
+                          hidden_layers=args.layers)
+    net, history, split = train(data, cfg)
+    metrics = evaluate(net, data, split["validation"].numpy())
+
+    print("\nvalidation:")
+    for key, value in metrics.items():
+        print(f"  {key:24s} {value:.6e}")
+
+    os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
+    save(net, args.out, data, metrics)
+    with open(args.out.replace(".pt", "_history.json"), "w") as fh:
+        json.dump(history, fh, indent=1)
+    print(f"\nwrote {args.out}")
+
+
+if __name__ == "__main__":
+    main()
+
+
+# ---------------------------------------------------------------------------
+# Grouped surrogate
+# ---------------------------------------------------------------------------
+
+
+def derive_groups(spanned: dict) -> list:
+    """Group muscles by the exact set of coordinates they span.
+
+    This is the structure Cornish et al. build by hand -- separate networks for
+    Hip, Knee, Ankle, HipKnee and KneeAnkle, with a wrapper that slices the
+    input vector and routes each part to its sub-model. Deriving it from the
+    measured spans instead of hard-coding it reproduces their grouping on this
+    model: 7 muscles across hip and knee, 4 across the knee alone, 2 across knee
+    and ankle, 18 across the hip. It also means a different model groups itself.
+
+    Why it matters so much: a single network mapping 24 inputs to 80 muscles has
+    to represent every muscle's dependence on coordinates it does not cross. Per
+    group the map is 1 to 4 coordinates onto a handful of muscles, which is a far
+    smaller and smoother function -- and is why the reference implementation gets
+    away with only two hidden layers.
+    """
+    import collections
+
+    groups = collections.defaultdict(list)
+    for muscle, coordinates in spanned.items():
+        groups[frozenset(coordinates)].append(muscle)
+    return [(sorted(coords), sorted(muscles))
+            for coords, muscles in sorted(groups.items(), key=lambda kv: -len(kv[1]))]
+
+
+class GroupedMtuSurrogate(nn.Module):
+    """One sub-network per muscle group, presented as a single surrogate.
+
+    Outputs are reassembled into the full muscle ordering, so callers see the
+    same interface as the single-network version and the moment arm is still
+    derived from the length head by autograd (D5a).
+    """
+
+    def __init__(self, groups, coordinate_names, muscle_names, n_scales, config,
+                 stats: dict | None = None):
+        super().__init__()
+        # Keep the group definitions in NAME form so `save` can persist them and
+        # `load` can rebuild the identical sub-network structure. Without this a
+        # grouped checkpoint could not round-trip, which is the gap that left the
+        # shipped surrogate unreproducible.
+        self.groups = [(list(coords), list(muscles)) for coords, muscles in groups]
+        self.coordinate_names = list(coordinate_names)
+        self.muscle_names = list(muscle_names)
+        self.n_coordinates = len(coordinate_names)
+        self.n_muscles = len(muscle_names)
+        self.n_scales = n_scales
+        self.config = config
+
+        coord_index = {n: i for i, n in enumerate(self.coordinate_names)}
+        muscle_index = {n: i for i, n in enumerate(self.muscle_names)}
+
+        self.group_coordinates = []
+        self.group_muscles = []
+        self.nets = nn.ModuleList()
+        for coords, muscles in groups:
+            self.group_coordinates.append([coord_index[c] for c in coords])
+            self.group_muscles.append([muscle_index[m] for m in muscles])
+            kwargs = {}
+            if stats is not None:
+                ci = [coord_index[c] for c in coords]
+                mi = [muscle_index[m] for m in muscles]
+                kwargs = dict(
+                    input_mean=torch.cat([stats["coord_mean"][ci], stats["scale_mean"]]),
+                    input_std=torch.cat([stats["coord_std"][ci], stats["scale_std"]]),
+                    length_mean=stats["length_mean"][mi],
+                    length_std=stats["length_std"][mi],
+                )
+            self.nets.append(
+                MtuSurrogate(len(coords), n_scales, len(muscles), config, **kwargs)
+            )
+
+    def forward(self, coordinates: torch.Tensor, scales: torch.Tensor):
+        batch = coordinates.shape[0]
+        length = coordinates.new_zeros((batch, self.n_muscles))
+        loa = coordinates.new_zeros((batch, self.n_muscles, 3))
+        for net, ci, mi in zip(self.nets, self.group_coordinates, self.group_muscles):
+            sub_length, sub_loa = net(coordinates[:, ci], scales)
+            length = length.index_copy(1, torch.tensor(mi, device=length.device), sub_length)
+            loa = loa.index_copy(1, torch.tensor(mi, device=loa.device), sub_loa)
+        return length, loa
+
+    def length(self, coordinates: torch.Tensor, scales: torch.Tensor) -> torch.Tensor:
+        return self.forward(coordinates, scales)[0]
+
+    def moment_arms(self, coordinates: torch.Tensor, scales: torch.Tensor,
+                    create_graph: bool = False) -> torch.Tensor:
+        """Assembled from each group's own Jacobian.
+
+        A muscle's moment arm about a coordinate it does not span is exactly
+        zero, so only the group's own coordinates are differentiated -- which is
+        both cheaper and structurally correct, rather than relying on the network
+        to learn a zero.
+        """
+        coordinates = coordinates.requires_grad_(True)
+        batch = coordinates.shape[0]
+        arms = coordinates.new_zeros((batch, self.n_muscles, self.n_coordinates))
+
+        for net, ci, mi in zip(self.nets, self.group_coordinates, self.group_muscles):
+            sub = coordinates[:, ci]
+            sub_arms = net.moment_arms_batched(sub, scales, create_graph=create_graph)
+            for local, muscle in enumerate(mi):
+                for local_c, coordinate in enumerate(ci):
+                    arms[:, muscle, coordinate] = sub_arms[:, local, local_c]
+        return arms
+
+    def moment_arms_batched(self, coordinates: torch.Tensor, scales: torch.Tensor,
+                            create_graph: bool = False) -> torch.Tensor:
+        """Alias so grouped and single-network surrogates share one interface.
+
+        The per-group Jacobian is already batched inside each sub-network, so
+        there is nothing further to vectorise here. Present because `evaluate`
+        calls it, and its absence discarded a completed 300-epoch run: the
+        weights were trained and then thrown away at the final metric.
+        """
+        return self.moment_arms(coordinates, scales, create_graph=create_graph)
+
+
+def train_grouped(dataset: dict, groups, config: SurrogateConfig,
+                  device: str = "cuda", progress: bool = True):
+    """Train the grouped surrogate.
+
+    The loss is normalised per muscle and per moment arm, following the
+    reference implementation, which weights each output by max(range)/range. In
+    raw metres the widest-range muscle carries about sixteen times the gradient
+    of the narrowest, so without this the narrow ones are barely supervised.
+    """
+    torch.manual_seed(config.seed)
+    device = device if torch.cuda.is_available() else "cpu"
+
+    coordinates = torch.tensor(dataset["coordinates"], dtype=torch.float32)
+    scales = torch.tensor(dataset["scale_factors"], dtype=torch.float32)
+    lengths = torch.tensor(dataset["lmt"], dtype=torch.float32)
+    arms = torch.tensor(dataset["moment_arms"], dtype=torch.float32)
+    mask = torch.tensor(dataset["spanned_mask"], dtype=torch.bool)
+
+    n = coordinates.shape[0]
+    generator = torch.Generator().manual_seed(config.seed)
+    order = torch.randperm(n, generator=generator)
+    n_val = int(n * config.validation_fraction)
+    val_idx, train_idx = order[:n_val], order[n_val:]
+
+    stats = {
+        "coord_mean": coordinates[train_idx].mean(0),
+        "coord_std": coordinates[train_idx].std(0),
+        "scale_mean": scales[train_idx].mean(0),
+        "scale_std": scales[train_idx].std(0),
+        "length_mean": lengths[train_idx].mean(0),
+        "length_std": lengths[train_idx].std(0),
+    }
+
+    model = GroupedMtuSurrogate(
+        groups, dataset["coordinate_names"], [str(m) for m in dataset["muscle_names"]],
+        scales.shape[1], config, stats=stats,
+    ).to(device)
+
+    length_scale = stats["length_std"].clamp_min(1e-6).to(device)
+    arm_scale = arms[train_idx].std(0).clamp_min(1e-6).to(device)
+    mask_device = mask.to(device)
+
+    optimiser = torch.optim.AdamW(model.parameters(), lr=config.learning_rate,
+                                  weight_decay=config.weight_decay)
+    schedule = torch.optim.lr_scheduler.ReduceLROnPlateau(
+        optimiser, factor=0.1, patience=20, min_lr=1e-6
+    )
+
+    history = []
+    for epoch in range(config.epochs):
+        model.train()
+        totals = np.zeros(2)
+        count = 0
+        perm = train_idx[torch.randperm(len(train_idx), generator=generator)]
+        for start in range(0, len(perm), config.batch_size):
+            batch = perm[start:start + config.batch_size]
+            q = coordinates[batch].to(device).detach().requires_grad_(True)
+            s_in = scales[batch].to(device)
+            target_length = lengths[batch].to(device)
+            target_arm = arms[batch].to(device)
+
+            predicted_length, _ = model(q, s_in)
+            loss_length = (((predicted_length - target_length) / length_scale) ** 2).mean()
+
+            predicted_arm = model.moment_arms(q, s_in, create_graph=True)
+            arm_error = ((predicted_arm - target_arm) / arm_scale)[:, mask_device]
+            loss_arm = (arm_error ** 2).mean()
+
+            loss = loss_length + config.moment_arm_weight * loss_arm
+            optimiser.zero_grad(set_to_none=True)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 5.0)
+            optimiser.step()
+
+            totals += [loss_length.item(), loss_arm.item()]
+            count += 1
+
+        record = {"epoch": epoch, "length": totals[0] / max(count, 1),
+                  "arm": totals[1] / max(count, 1)}
+        schedule.step(record["length"] + record["arm"])
+        history.append(record)
+        if progress and (epoch % 10 == 0 or epoch == config.epochs - 1):
+            print(f"  epoch {epoch:4d}  lmt {record['length']:.4e}  r {record['arm']:.4e}")
+
+    return model, history, {"train": train_idx, "validation": val_idx}

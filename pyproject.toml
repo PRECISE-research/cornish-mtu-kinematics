@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cornish-mtu"
+version = "0.1.0"
+description = "Cornish et al. (2024) musculotendon-kinematics surrogate: coordinates + scale factors -> lmt, moment arm, line of action."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Claudio Pizzolato" }]
+keywords = ["biomechanics", "musculotendon", "opensim", "surrogate", "moment-arm"]
+
+# The surrogate core (train/eval/load/save, the network) needs only these.
+dependencies = [
+    "torch>=2.2",
+    "numpy>=1.24",
+]
+
+[project.optional-dependencies]
+# OpenSim is needed ONLY to generate training data (sampling) and to run the
+# accuracy tests (Groups B/C) against ground truth. It is `pyopensim` on this
+# toolchain (SWIG wheel + runtime shared libs), installed via scripts/ -- see the
+# README; it is not a plain PyPI dependency.
+opensim = ["pyopensim"]
+dev = ["pytest>=7"]
+
+[project.scripts]
+cornish-mtu-sample = "cornish_mtu.sampling:main"
+cornish-mtu-train = "cornish_mtu.cli.train:main"
+cornish-mtu-train-single = "cornish_mtu.surrogate:main"
+cornish-mtu-audit = "cornish_mtu.cli.audit:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

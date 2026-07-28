@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+
+# Virtual environments
+.venv/
+venv/
+
+# OpenSim runtime shared libraries -- fetched, not committed (scripts/env.sh puts them
+# on LD_LIBRARY_PATH). Same convention as neuromech's external/runtime-libs/.
+external/runtime-libs/
+opensim.log
+
+# The fetched reference .osim model + its geometry -- pulled by scripts/fetch_model.sh,
+# not committed (upstream owns it; see models/PROVENANCE.md).
+models/*/*.osim
+models/*/Geometry/
+
+# Training history sidecars written next to a checkpoint
+data/*_history.json
+
+# OS / editor
+.DS_Store
+*.swp
