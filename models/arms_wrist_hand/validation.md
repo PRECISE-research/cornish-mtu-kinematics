@@ -19,14 +19,14 @@ Predicted vs OpenSim. **Aggregate** figures use the held-out split of the cached
 
 Scored on 2,250 held-out samples (the full held-out split).
 
-| quantity | MAE | p95 | max | median rel |
-|---|---|---|---|---|
-| length | 0.642 mm | 0.528 mm | 460.38 mm | 0.005% |
-| moment arm | 0.131 mm | 0.385 mm | 273.39 mm | 0.331% |
+| quantity | MAE | p95 | max | median error (% of range) | reference |
+|---|---|---|---|---|---|
+| length | 0.642 mm | 0.528 mm | 460.38 mm | 0.026% | ~0.1% |
+| moment arm | 0.131 mm | 0.385 mm | 273.39 mm | 0.433% | <0.4% |
 
-Cornish et al. report median ~0.1% (length) and <0.4% (moment arm). **p95 is the honest headline**: a fraction of a percent of sampled poses are anatomically impossible, and OpenSim's path degenerates there, which sets `max`.
+The relative column follows Cornish et al.: each output is normalised by its **range** (peak-to-peak over the samples), the same normalisation their reference implementation uses for its loss weights, so the comparison against their published figures is like for like. It is also the only definition valid for both quantities, since a pointwise `|Δr| / r` is unbounded where a moment arm crosses zero — which it legitimately does.
 
-The two relative errors are normalised differently, of necessity. Length is pointwise (`|Δl| / l`), which is well defined because musculotendon length is strictly positive. A moment arm legitimately passes through zero, so the same ratio would be unbounded there; it is normalised instead by each muscle-coordinate pair's **peak |moment arm|** over the same samples.
+**p95 is the honest headline for the absolute columns**: a fraction of a percent of sampled poses are anatomically impossible, and OpenSim's path degenerates there, which is what sets `max`.
 
 ![length](validation/length_scatter.png)
 ![moment arm](validation/moment_arm_scatter.png)

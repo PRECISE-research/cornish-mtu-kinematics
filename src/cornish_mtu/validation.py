@@ -92,15 +92,18 @@ def _metrics(pred_len, true_len, pred_arm, true_arm, mask, loa_deg) -> dict:
     rel = err_len / np.clip(np.abs(true_len), 1e-6, None)
     arm_err = np.abs(pred_arm - true_arm)[:, mask]
 
-    # Relative moment-arm error cannot be pointwise |dr|/|r| the way length's can: a
-    # moment arm legitimately crosses zero, and dividing by it there produces an
-    # arbitrarily large number that says nothing about accuracy. It is normalised instead
-    # by each (muscle, coordinate) pair's PEAK |moment arm| over the same samples -- the
-    # magnitude that pair actually reaches -- so the figure reads as "error as a fraction
-    # of what this moment arm is worth". Length keeps the pointwise definition, since
-    # musculotendon length is strictly positive and far from zero.
-    peak = np.abs(true_arm).max(axis=0)
-    arm_rel = (np.abs(pred_arm - true_arm) / np.clip(peak, 1e-6, None))[:, mask]
+    # Relative errors follow Cornish et al.: each output is normalised by its RANGE
+    # (peak-to-peak over the samples), which is the normalisation their reference
+    # implementation also uses for the training loss weights
+    # (`np.max(output_ranges) / output_ranges`). Reporting it their way is what makes the
+    # comparison against their published ~0.1% (length) and <0.4% (moment arm) legitimate.
+    #
+    # It is also the only definition that works for BOTH quantities: a pointwise |dr|/|r|
+    # is unbounded where a moment arm crosses zero, which it legitimately does.
+    length_range = np.clip(np.ptp(true_len, axis=0), 1e-9, None)
+    arm_range = np.clip(np.ptp(true_arm, axis=0), 1e-9, None)
+    length_rel_range = np.abs(pred_len - true_len) / length_range
+    arm_rel_range = (np.abs(pred_arm - true_arm) / arm_range)[:, mask]
     return {
         "n_val": int(true_len.shape[0]),
         "length_mae_m": float(err_len.mean()),
@@ -113,7 +116,10 @@ def _metrics(pred_len, true_len, pred_arm, true_arm, mask, loa_deg) -> dict:
         "moment_arm_mae_m": float(arm_err.mean()),
         "moment_arm_p95_m": float(np.percentile(arm_err, 95)),
         "moment_arm_max_m": float(arm_err.max()),
-        "moment_arm_median_rel": float(np.median(arm_rel)),
+        # Cornish-comparable (normalised by each output's range); `length_median_rel`
+        # above stays pointwise because that is what the model card records.
+        "length_median_rel_range": float(np.median(length_rel_range)),
+        "moment_arm_median_rel_range": float(np.median(arm_rel_range)),
         "loa_median_deg": float(np.median(loa_deg)),
         "loa_p95_deg": float(np.percentile(loa_deg, 95)),
     }
@@ -546,25 +552,26 @@ def _write_markdown(name, card, metrics, out_dir, model, live_done, live_note,
         f"Scored on {metrics['n_val']:,} held-out samples "
         f"({'the full held-out split' if metrics['n_val'] >= sampling['held_out'] else 'a capped subset'}).",
         "",
-        "| quantity | MAE | p95 | max | median rel |",
-        "|---|---|---|---|---|",
+        "| quantity | MAE | p95 | max | median error (% of range) | reference |",
+        "|---|---|---|---|---|---|",
         f"| length | {metrics['length_mae_m']*1e3:.3f} mm "
         f"| {metrics['length_p95_m']*1e3:.3f} mm | {metrics['length_max_m']*1e3:.2f} mm "
-        f"| {metrics['length_median_rel']*100:.3f}% |",
+        f"| {metrics['length_median_rel_range']*100:.3f}% | ~0.1% |",
         f"| moment arm | {metrics['moment_arm_mae_m']*1e3:.3f} mm "
         f"| {metrics['moment_arm_p95_m']*1e3:.3f} mm "
         f"| {metrics['moment_arm_max_m']*1e3:.2f} mm "
-        f"| {metrics['moment_arm_median_rel']*100:.3f}% |",
+        f"| {metrics['moment_arm_median_rel_range']*100:.3f}% | <0.4% |",
         "",
-        "Cornish et al. report median ~0.1% (length) and <0.4% (moment arm). **p95 is the "
-        "honest headline**: a fraction of a percent of sampled poses are anatomically "
-        "impossible, and OpenSim's path degenerates there, which sets `max`.",
+        "The relative column follows Cornish et al.: each output is normalised by its "
+        "**range** (peak-to-peak over the samples), the same normalisation their reference "
+        "implementation uses for its loss weights, so the comparison against their "
+        "published figures is like for like. It is also the only definition valid for both "
+        "quantities, since a pointwise `|Δr| / r` is unbounded where a moment arm crosses "
+        "zero — which it legitimately does.",
         "",
-        "The two relative errors are normalised differently, of necessity. Length is "
-        "pointwise (`|Δl| / l`), which is well defined because musculotendon length is "
-        "strictly positive. A moment arm legitimately passes through zero, so the same "
-        "ratio would be unbounded there; it is normalised instead by each "
-        "muscle-coordinate pair's **peak |moment arm|** over the same samples.",
+        "**p95 is the honest headline for the absolute columns**: a fraction of a percent "
+        "of sampled poses are anatomically impossible, and OpenSim's path degenerates "
+        "there, which is what sets `max`.",
         "",
         "![length](validation/length_scatter.png)",
         "![moment arm](validation/moment_arm_scatter.png)",

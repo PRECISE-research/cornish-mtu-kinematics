@@ -47,8 +47,11 @@ re-run `cornish-mtu-add-model` with `--scaled-segments <arm bodies>`.
 ## Accuracy
 
 Built from **15 000 poses**, trained with the robust (median/MAD scaling + Huber) objective.
-Held-out: length MAE **0.64 mm**, length median-relative **0.005%**, moment-arm MAE **0.12 mm**,
-line of action median **1.1°**.
+Held-out: length MAE **0.64 mm** (**0.026%** of range), moment-arm MAE **0.13 mm**
+(**0.43%** of range), line of action median **1.1°**. Relative figures are normalised by each
+output's range, following Cornish et al.; on that basis the length error is well inside their
+~0.1% and the moment arm is marginally outside their <0.4%, which is consistent with this being
+a 23-DOF model sampled at 15 000 poses against their lower-limb models.
 
 ### The degenerate-pose caveat (why `max` is large and should stay large)
 
