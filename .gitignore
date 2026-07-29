@@ -24,6 +24,10 @@ models/*/Geometry/
 # Training history sidecars written next to a checkpoint
 data/*_history.json
 
+# Claude Code project files -- local agent config, not part of the project.
+CLAUDE.md
+.claude/
+
 # OS / editor
 .DS_Store
 *.swp
