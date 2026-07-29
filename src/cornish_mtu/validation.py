@@ -190,16 +190,77 @@ def _scatter(plt, plot_dir, fname, x, y, xlabel, ylabel, title, scale=1.0):
     fig.tight_layout(); fig.savefig(os.path.join(plot_dir, fname), dpi=120); plt.close(fig)
 
 
-def _per_muscle_bar(plt, plot_dir, fname, values, muscle_names, ylabel, title):
+def _per_muscle_bar(plt, plot_dir, fname, values, muscle_names, ylabel, title,
+                    break_factor: float = 5.0):
+    """Per-muscle bar chart, with a broken y axis when a few muscles dwarf the rest.
+
+    One or two muscles can be an order of magnitude worse than every other (on the hand
+    model FDPI/ECRL were ~30x the rest), which on a single axis flattens the other forty
+    into an unreadable strip. When the largest value exceeds `break_factor` x the 90th
+    percentile, the axis is split: a short upper panel carrying the extremes and a taller
+    lower panel resolving the bulk, with the conventional diagonal break marks between.
+    """
     order = np.argsort(values)[::-1]
+    ranked = values[order]
     colours = ["#c44e52" if k < 4 else "#4c72b0" for k in range(len(order))]
-    fig, ax = plt.subplots(figsize=(9, 3.6))
-    ax.bar(range(len(order)), values[order], color=colours)
-    ax.set_ylabel(ylabel); ax.set_xlabel("muscle (sorted, worst first)"); ax.set_title(title)
-    for k in range(min(4, len(order))):
-        ax.text(k, values[order[k]], muscle_names[order[k]], rotation=90,
-                va="bottom", ha="center", fontsize=7)
-    fig.tight_layout(); fig.savefig(os.path.join(plot_dir, fname), dpi=120); plt.close(fig)
+
+    # "Outlier" = far above the bulk of the distribution. The threshold comes from the
+    # 90th percentile rather than the max, so it is set by the many well-fitted muscles
+    # and not by the handful the break exists to accommodate.
+    bulk_level = float(np.percentile(values, 90))
+    outlier = ranked > break_factor * bulk_level if bulk_level > 0 else np.zeros_like(ranked, bool)
+    split = bool(outlier.any()) and not outlier.all()
+
+    def _annotate(ax, lo, hi):
+        """Name the worst muscles, on whichever panel actually displays their bar."""
+        for k in range(min(4, len(order))):
+            if lo <= ranked[k] <= hi:
+                ax.text(k, ranked[k], muscle_names[order[k]], rotation=90,
+                        va="bottom", ha="center", fontsize=7)
+
+    if not split:
+        fig, ax = plt.subplots(figsize=(9, 3.6))
+        ax.bar(range(len(order)), ranked, color=colours)
+        ax.set_ylabel(ylabel); ax.set_xlabel("muscle (sorted, worst first)")
+        ax.set_title(title)
+        _annotate(ax, -np.inf, np.inf)
+    else:
+        # Lower panel resolves everything that is NOT an outlier; upper panel carries the
+        # outliers. Splitting on the outlier set (rather than a fixed percentile) is what
+        # keeps the bulk readable when two muscles are 30x the rest.
+        lower_top = float(ranked[~outlier].max()) * 1.15
+        upper_bottom = float(ranked[outlier].min()) * 0.85
+        fig, (ax_hi, ax_lo) = plt.subplots(
+            2, 1, sharex=True, figsize=(9, 4.8),
+            gridspec_kw={"height_ratios": [1, 2.0], "hspace": 0.06})
+        for ax in (ax_hi, ax_lo):
+            ax.bar(range(len(order)), ranked, color=colours)
+        ax_hi.set_ylim(upper_bottom, float(ranked[0]) * 1.18)
+        ax_lo.set_ylim(0, lower_top)
+
+        ax_hi.spines["bottom"].set_visible(False)
+        ax_lo.spines["top"].set_visible(False)
+        ax_hi.tick_params(axis="x", which="both", bottom=False, labelbottom=False)
+
+        # Conventional diagonal break marks straddling the cut (axes coordinates).
+        kw = dict(marker=[(-1, -0.6), (1, 0.6)], markersize=8, linestyle="none",
+                  color="k", mec="k", mew=1, clip_on=False)
+        ax_hi.plot([0, 1], [0, 0], transform=ax_hi.transAxes, **kw)
+        ax_lo.plot([0, 1], [1, 1], transform=ax_lo.transAxes, **kw)
+
+        _annotate(ax_hi, upper_bottom, np.inf)
+        _annotate(ax_lo, -np.inf, lower_top)
+        ax_lo.set_xlabel("muscle (sorted, worst first)")
+        ax_hi.set_title(title)
+        ax_lo.set_ylabel(ylabel)
+        ax_lo.yaxis.set_label_coords(-0.075, 0.75)
+
+    if not split:
+        fig.tight_layout()
+    else:
+        # tight_layout cannot handle the broken pair; place it explicitly.
+        fig.subplots_adjust(left=0.10, right=0.98, top=0.90, bottom=0.12)
+    fig.savefig(os.path.join(plot_dir, fname), dpi=120); plt.close(fig)
 
 
 def _error_hists(plt, plot_dir, length_err_mm, arm_err_mm):

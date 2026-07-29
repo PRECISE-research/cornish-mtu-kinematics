@@ -111,10 +111,10 @@ Models are self-contained bundles discovered by name from the package's `models/
 directory, any directories listed on the `CORNISH_MTU_MODELS` environment variable, and
 runtime registrations via `register_model(name, path)`.
 
-| Model | Muscles | Coordinates | Scaling | Source |
-|---|---|---|---|---|
-| `rajagopal2016` | 80 | 10 (lower limb) | per-segment | Rajagopal et al. (2016) full-body model |
-| `arms_wrist_hand` | 43 | 23 (wrist + hand) | none (scale-free) | ARMS Wrist & Hand Model v4.3 |
+| Model | Muscles | Coordinates | Scaling | Source | Validation |
+|---|---|---|---|---|---|
+| `rajagopal2016` | 80 | 10 (lower limb) | per-segment | Rajagopal et al. (2016) full-body model | [report](models/rajagopal2016/validation.md) |
+| `arms_wrist_hand` | 43 | 23 (wrist + hand) | none (scale-free) | ARMS Wrist & Hand Model v4.3 | [report](models/arms_wrist_hand/validation.md) |
 
 `arms_wrist_hand` is built scale-free from 15 000 poses: length MAE 0.64 mm, median-relative
 0.005%, line of action median 1.1°. Its reported *max* error is large by design — uniform
@@ -146,17 +146,25 @@ surrogate against OpenSim:
   muscle spans.
 
 ```bash
-cornish-mtu-validate rajagopal2016             # full report (live section requires OpenSim)
-cornish-mtu-validate rajagopal2016 --no-live   # aggregate report only, no OpenSim required
+cornish-mtu-validate <model>             # full report (live section requires OpenSim)
+cornish-mtu-validate <model> --no-live   # aggregate report only, no OpenSim required
 ```
 
-The report is written to `models/<name>/validation.md` — see
-[the Rajagopal report](models/rajagopal2016/validation.md).
+Reports are written to `models/<name>/validation.md`:
+
+- [`rajagopal2016` validation report](models/rajagopal2016/validation.md)
+- [`arms_wrist_hand` validation report](models/arms_wrist_hand/validation.md)
+
+Accuracy is reported as MAE, **p95** and max. p95 is the figure to read: sampling a model's
+full range of motion produces some anatomically impossible poses where OpenSim's muscle path
+degenerates, and those few samples set the max. For the same reason the per-muscle charts use
+a broken y axis where a muscle or two dwarfs the rest, so both the extremes and the bulk of
+the distribution are legible.
 
 Line of action is modelled by a **separate, full-coordinate network** (`loa.pt`), not a head
 of the length/moment-arm surrogate: it is a ground-frame direction that depends on the whole
-proximal chain, not only a muscle's spanning coordinates. On Rajagopal it agrees with OpenSim
-to a **median 1.7°**.
+proximal chain, not only a muscle's spanning coordinates. It agrees with OpenSim to a median
+of 1.7° (`rajagopal2016`) and 1.1° (`arms_wrist_hand`).
 
 ## Building a new model
 
