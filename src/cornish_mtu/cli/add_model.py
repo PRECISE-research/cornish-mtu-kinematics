@@ -43,6 +43,10 @@ def main() -> None:
     ap.add_argument("--activation", default="silu", choices=["gelu", "silu", "tanh"])
     ap.add_argument("--batch-size", type=int, default=512)
     ap.add_argument("--edge-fraction", type=float, default=0.0)
+    ap.add_argument("--scaled-segments", default=None,
+                    help="comma-separated body segments to scale during sampling "
+                         "(anthropometry). Default: the built-in lower-limb set. Pass an "
+                         "empty string for none -> a scale-free (n_scales=0) surrogate.")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--models-root", default=None,
                     help="where to write the bundle (default: the repo's models/)")
@@ -74,7 +78,12 @@ def main() -> None:
     spec = parse_model(args.osim)
     motion = {c.name: c.motion_type for c in spec.coordinates}
 
-    plan = build_plan(args.osim)
+    if args.scaled_segments is None:
+        plan = build_plan(args.osim)                       # built-in default segment set
+    else:
+        segs = tuple(s.strip() for s in args.scaled_segments.split(",") if s.strip())
+        plan = build_plan(args.osim, scaled_segments=segs)  # '' -> () -> scale-free
+        print(f"scaled segments: {segs or '(none -- scale-free)'}")
     print(plan.summary())
 
     samples_path = os.path.join(bundle, "samples.npz")

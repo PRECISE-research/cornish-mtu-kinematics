@@ -111,9 +111,15 @@ Models are self-contained bundles discovered by name from the package's `models/
 directory, any directories listed on the `CORNISH_MTU_MODELS` environment variable, and
 runtime registrations via `register_model(name, path)`.
 
-| Model | Muscles | Coordinates | Source |
-|---|---|---|---|
-| `rajagopal2016` | 80 | 10 (lower limb) | Rajagopal et al. (2016) full-body model |
+| Model | Muscles | Coordinates | Scaling | Source |
+|---|---|---|---|---|
+| `rajagopal2016` | 80 | 10 (lower limb) | per-segment | Rajagopal et al. (2016) full-body model |
+| `arms_wrist_hand` | 43 | 23 (wrist + hand) | none (scale-free) | ARMS Wrist & Hand Model v4.3 |
+
+`arms_wrist_hand` is an initial scale-free build (a first pass proving the pipeline on a
+high-DOF hand model): typical accuracy is excellent (length median-relative ~0.01%, line of
+action median ~3°), but the worst-case error has a tail from undersampling the 23-DOF space —
+rebuild with more `--poses` for production use.
 
 Each bundle contains:
 

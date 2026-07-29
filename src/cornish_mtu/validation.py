@@ -350,10 +350,12 @@ def _write_markdown(name, card, metrics, out_dir, model, live_done, live_note) -
     lines += [
         "## Known limitation",
         "",
-        "The largest errors are on **wrapping muscles** (e.g. `glmax1`, `gasmed`) at "
-        "range-of-motion extremes, where the surrogate smooths OpenSim's wrapping "
-        "discontinuities (algorithm artefacts) rather than reproducing them. Aggregate "
-        "accuracy still beats the reference. See the B1/C1 xfails in the test suite.",
+        "Typical accuracy is excellent (see the median above), but the worst-case error is "
+        "larger and concentrated in two places: **wrapping muscles** at range-of-motion "
+        "extremes (where the surrogate smooths OpenSim's wrapping discontinuities rather "
+        "than reproducing them), and **thinly-sampled corners** of a high-DOF coordinate "
+        "space. The per-muscle RMSE figure identifies which muscles dominate for this model; "
+        "more training poses shrink the sampling tail.",
         "",
         f"_Notes: {card.notes}_" if card.notes else "",
     ]

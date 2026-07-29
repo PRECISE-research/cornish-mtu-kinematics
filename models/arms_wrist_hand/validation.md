@@ -1,0 +1,189 @@
+# Validation — `arms_wrist_hand`
+
+Predicted vs OpenSim. **Aggregate** figures use the held-out split of the cached samples (engine-free); the **per-muscle length-vs-DOF** figures are live OpenSim sweeps at scale=1 with other coordinates held at their defaults. Figures follow Cornish et al. (2024).
+
+## Provenance
+
+- Source model: `Hand_Wrist_Model_for_development.osim` (sha256 `9a88909ca27d…`)
+- OpenSim: version 4.5.2-2025-06-25-ee2f2a2, build date 14:03:28 Oct 23 2025
+- Muscles: 43 · Coordinates: 23 · Scale segments: 0
+- Held-out samples scored: 450
+
+## Aggregate accuracy (held-out)
+
+| quantity | MAE | max | median rel |
+|---|---|---|---|
+| length | 1.137 mm | 359.35 mm | 0.013% |
+| moment arm | 0.313 mm | 119.65 mm | — |
+
+Cornish et al. report median ~0.1% (length) and <0.4% (moment arm).
+
+![length](validation/length_scatter.png)
+![moment arm](validation/moment_arm_scatter.png)
+![per-muscle length RMSE](validation/per_muscle_rmse.png)
+![error distributions](validation/error_hist.png)
+
+## Line of action
+
+Surrogate mLOA vs OpenSim on the held-out split: **median 3.07°**, p95 9.35°. (An untrained loa head reads ~90°, i.e. random — this is the check that catches it.)
+
+![line of action](validation/loa_error_hist.png)
+![per-muscle mLOA error](validation/per_muscle_loa_error.png)
+
+## Per-muscle length vs DOF (live OpenSim, scale=1)
+
+Surrogate (dashed) vs live OpenSim (solid), one panel per spanned coordinate, other coordinates at their defaults.
+
+<details><summary><b>group: deviation, flexion</b> (6 muscles)</summary>
+
+![ECRB](validation/muscles/ECRB.png)
+![ECRL](validation/muscles/ECRL.png)
+![ECU](validation/muscles/ECU.png)
+![FCR](validation/muscles/FCR.png)
+![FCU](validation/muscles/FCU.png)
+![PL](validation/muscles/PL.png)
+
+</details>
+
+<details><summary><b>group: cmc_abduction, cmc_flexion, mp_flexion</b> (4 muscles)</summary>
+
+![ADPo](validation/muscles/ADPo.png)
+![ADPt](validation/muscles/ADPt.png)
+![APB](validation/muscles/APB.png)
+![FPB](validation/muscles/FPB.png)
+
+</details>
+
+<details><summary><b>group: 4cmc_flexion, 5mcp_abduction, 5mcp_flexion, 5md_flexion, 5pm_flexion, deviation, flexion</b> (3 muscles)</summary>
+
+![EDCL](validation/muscles/EDCL.png)
+![EDM](validation/muscles/EDM.png)
+![FDPL](validation/muscles/FDPL.png)
+
+</details>
+
+<details><summary><b>group: 2mcp_abduction, 2mcp_flexion, 2md_flexion, 2pm_flexion, deviation, flexion</b> (3 muscles)</summary>
+
+![EDCI](validation/muscles/EDCI.png)
+![EIP](validation/muscles/EIP.png)
+![FDPI](validation/muscles/FDPI.png)
+
+</details>
+
+<details><summary><b>group: 5mcp_abduction, 5mcp_flexion</b> (3 muscles)</summary>
+
+![3rdPI](validation/muscles/3rdPI.png)
+![ADM](validation/muscles/ADM.png)
+![FDM](validation/muscles/FDM.png)
+
+</details>
+
+<details><summary><b>group: 2mcp_abduction, 2mcp_flexion</b> (3 muscles)</summary>
+
+![1stDI_MC2](validation/muscles/1stDI_MC2.png)
+![1stPI](validation/muscles/1stPI.png)
+![LUMI](validation/muscles/LUMI.png)
+
+</details>
+
+<details><summary><b>group: 3mcp_abduction, 3mcp_flexion</b> (3 muscles)</summary>
+
+![2ndDI](validation/muscles/2ndDI.png)
+![3rdDI](validation/muscles/3rdDI.png)
+![LUMM](validation/muscles/LUMM.png)
+
+</details>
+
+<details><summary><b>group: 4cmc_flexion, 4mcp_abduction, 4mcp_flexion, 4md_flexion, 4pm_flexion, deviation, flexion</b> (2 muscles)</summary>
+
+![EDCR](validation/muscles/EDCR.png)
+![FDPR](validation/muscles/FDPR.png)
+
+</details>
+
+<details><summary><b>group: 3mcp_abduction, 3mcp_flexion, 3md_flexion, 3pm_flexion, deviation, flexion</b> (2 muscles)</summary>
+
+![EDCM](validation/muscles/EDCM.png)
+![FDPM](validation/muscles/FDPM.png)
+
+</details>
+
+<details><summary><b>group: cmc_abduction, cmc_flexion, deviation, flexion, ip_flexion, mp_flexion</b> (2 muscles)</summary>
+
+![EPL](validation/muscles/EPL.png)
+![FPL](validation/muscles/FPL.png)
+
+</details>
+
+<details><summary><b>group: 4cmc_flexion, 4mcp_abduction, 4mcp_flexion</b> (2 muscles)</summary>
+
+![2ndPI](validation/muscles/2ndPI.png)
+![LUMR](validation/muscles/LUMR.png)
+
+</details>
+
+<details><summary><b>group: 4cmc_flexion, 5mcp_abduction, 5mcp_flexion, 5pm_flexion, deviation, flexion</b> (1 muscles)</summary>
+
+![FDSL](validation/muscles/FDSL.png)
+
+</details>
+
+<details><summary><b>group: 4cmc_flexion, 4mcp_abduction, 4mcp_flexion, 4pm_flexion, deviation, flexion</b> (1 muscles)</summary>
+
+![FDSR](validation/muscles/FDSR.png)
+
+</details>
+
+<details><summary><b>group: 3mcp_abduction, 3mcp_flexion, 3pm_flexion, deviation, flexion</b> (1 muscles)</summary>
+
+![FDSM](validation/muscles/FDSM.png)
+
+</details>
+
+<details><summary><b>group: 2mcp_abduction, 2mcp_flexion, 2pm_flexion, deviation, flexion</b> (1 muscles)</summary>
+
+![FDSI](validation/muscles/FDSI.png)
+
+</details>
+
+<details><summary><b>group: cmc_abduction, cmc_flexion, deviation, flexion, mp_flexion</b> (1 muscles)</summary>
+
+![EPB](validation/muscles/EPB.png)
+
+</details>
+
+<details><summary><b>group: cmc_abduction, cmc_flexion, deviation, flexion</b> (1 muscles)</summary>
+
+![APL](validation/muscles/APL.png)
+
+</details>
+
+<details><summary><b>group: cmc_abduction, cmc_flexion</b> (1 muscles)</summary>
+
+![OPP](validation/muscles/OPP.png)
+
+</details>
+
+<details><summary><b>group: 2mcp_abduction, 2mcp_flexion, cmc_abduction, cmc_flexion</b> (1 muscles)</summary>
+
+![1stDI_MC1](validation/muscles/1stDI_MC1.png)
+
+</details>
+
+<details><summary><b>group: 4mcp_abduction, 4mcp_flexion</b> (1 muscles)</summary>
+
+![4thDI](validation/muscles/4thDI.png)
+
+</details>
+
+<details><summary><b>group: 4cmc_flexion, 5mcp_abduction, 5mcp_flexion</b> (1 muscles)</summary>
+
+![LUML](validation/muscles/LUML.png)
+
+</details>
+
+## Known limitation
+
+Typical accuracy is excellent (see the median above), but the worst-case error is larger and concentrated in two places: **wrapping muscles** at range-of-motion extremes (where the surrogate smooths OpenSim's wrapping discontinuities rather than reproducing them), and **thinly-sampled corners** of a high-DOF coordinate space. The per-muscle RMSE figure identifies which muscles dominate for this model; more training poses shrink the sampling tail.
+
+_Notes: Built by cornish-mtu-add-model._
