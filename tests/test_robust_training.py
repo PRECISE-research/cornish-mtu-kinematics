@@ -105,3 +105,29 @@ def test_robust_training_is_not_worse_on_clean_data():
     plain = _fit_error_on_clean_rows(False, [])
     assert robust < 3 * plain, (
         f"robust training ({robust:.5f} m) is much worse than MSE ({plain:.5f} m) on clean data")
+
+
+def test_progress_reporter_formats_and_estimates(capsys):
+    """The sampler's progress line: sampling used to run silently for an hour.
+
+    A job with hours left looked exactly like one about to finish, which is why the ARMS
+    build could not be judged while it ran. Engine-free: the reporter is stdlib only.
+    """
+    from cornish_mtu.sampling import _Progress, _fmt_duration
+
+    assert _fmt_duration(45) == "45s"
+    assert _fmt_duration(125) == "2m05s"
+    assert _fmt_duration(7 * 3600 + 200) == "7h03m"
+    assert _fmt_duration(float("nan")) == "?"
+
+    reporter = _Progress(4, "sampling")
+    for step in range(1, 5):
+        reporter.update(step, f" · {step * 10} samples")
+    out = capsys.readouterr().out
+    assert "sampling" in out and "4/4" in out and "100.0%" in out
+    assert "elapsed" in out and "left" in out, "the ETA is the point of the bar"
+    assert "40 samples" in out, "the caller's detail should be shown"
+
+    quiet = _Progress(3, "sampling", enabled=False)
+    quiet.update(3)
+    assert capsys.readouterr().out == "", "progress=False must stay silent"

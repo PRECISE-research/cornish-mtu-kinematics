@@ -23,6 +23,8 @@ CLI (also installed as the `cornish-mtu-sample` console script):
 from __future__ import annotations
 
 import os
+import sys
+import time as _time
 from dataclasses import dataclass
 
 import numpy as np
@@ -114,6 +116,51 @@ def edge_weighted(n: int, bounds: list[tuple], seed: int) -> np.ndarray:
         warped = 0.5 * (1.0 - np.cos(np.pi * strata))
         out[:, j] = lo + warped * (hi - lo)
     return out
+
+
+class _Progress:
+    """Minimal progress reporter for the long OpenSim passes -- stdlib only.
+
+    Sampling is the slowest step in the package by a wide margin (a scaled build plus a
+    moment arm for every spanned muscle-coordinate pair at every pose), and it used to run
+    silently, so a job that had hours left looked exactly like one about to finish.
+
+    Writes over a single line on a terminal and one line per update to a log file, which
+    is where these runs actually go.
+    """
+
+    def __init__(self, total: int, label: str, enabled: bool = True, every: int = 1):
+        self.total, self.label, self.enabled, self.every = total, label, enabled, every
+        self.start = _time.perf_counter()
+        self.tty = sys.stdout.isatty()
+
+    def update(self, done: int, detail: str = "") -> None:
+        if not self.enabled or (done % self.every and done != self.total):
+            return
+        elapsed = _time.perf_counter() - self.start
+        rate = done / elapsed if elapsed > 0 else 0.0
+        remaining = (self.total - done) / rate if rate > 0 else float("nan")
+        bar_width = 24
+        filled = int(bar_width * done / max(self.total, 1))
+        bar = "#" * filled + "-" * (bar_width - filled)
+        line = (f"  {self.label} [{bar}] {done}/{self.total} "
+                f"({100 * done / max(self.total, 1):5.1f}%) "
+                f"{_fmt_duration(elapsed)} elapsed, ~{_fmt_duration(remaining)} left{detail}")
+        end = "" if self.tty else "\n"
+        print(("\r" + line) if self.tty else line, end=end, flush=True)
+        if self.tty and done == self.total:
+            print(flush=True)
+
+
+def _fmt_duration(seconds: float) -> str:
+    if not np.isfinite(seconds):
+        return "?"
+    seconds = int(seconds)
+    if seconds < 60:
+        return f"{seconds}s"
+    if seconds < 3600:
+        return f"{seconds // 60}m{seconds % 60:02d}s"
+    return f"{seconds // 3600}h{(seconds % 3600) // 60:02d}m"
 
 
 def measure_spanned_coordinates(model, state, threshold: float = 1e-5) -> dict[str, list[str]]:
@@ -227,7 +274,7 @@ _line_of_action = line_of_action
 
 def sample(model_path: str, n_poses: int = 500, n_scales: int = 20,
            seed: int = 20260721, plan: SamplingPlan | None = None,
-           edge_fraction: float = 0.0) -> dict:
+           edge_fraction: float = 0.0, progress: bool = True) -> dict:
     """Sample lmt, r and mLOA over poses x anthropometries.
 
     Returns arrays keyed for np.savez. `moment_arms` is dense (muscle x
@@ -269,6 +316,7 @@ def sample(model_path: str, n_poses: int = 500, n_scales: int = 20,
     # was trained in is never in doubt.
     attachment = [""] * n_muscles
 
+    reporter = _Progress(n_scales, "sampling", enabled=progress)
     row = 0
     for s_index in range(n_scales):
         model = osim.Model(model_path)
@@ -309,6 +357,7 @@ def sample(model_path: str, n_poses: int = 500, n_scales: int = 20,
                     if mask[m_index, c_index]:
                         out_r[row, m_index, c_index] = path.computeMomentArm(state, coord)
             row += 1
+        reporter.update(s_index + 1, f" · {row:,}/{total:,} samples")
 
     return {
         "scale_factors": out_scales,
@@ -350,6 +399,7 @@ def recompute_line_of_action(model_path: str, data: dict, plan: "SamplingPlan | 
     # Group rows by their anthropometry: building a scaled model is the expensive step, so
     # each distinct scale draw is built once and all of its poses are swept under it.
     draws, inverse = np.unique(scale_rows, axis=0, return_inverse=True)
+    reporter = _Progress(int(draws.shape[0]), "line of action", enabled=progress)
     for d_index in range(draws.shape[0]):
         rows = np.flatnonzero(inverse == d_index)
         model = osim.Model(model_path)
@@ -379,8 +429,7 @@ def recompute_line_of_action(model_path: str, data: dict, plan: "SamplingPlan | 
             for m_index, path in enumerate(paths):
                 out_loa[row, m_index], body = line_of_action(path, state, ground)
                 attachment[m_index] = body
-        if progress:
-            print(f"  anthropometry {d_index + 1}/{draws.shape[0]}", flush=True)
+        reporter.update(d_index + 1)
 
     updated = dict(data)
     updated["line_of_action"] = out_loa
