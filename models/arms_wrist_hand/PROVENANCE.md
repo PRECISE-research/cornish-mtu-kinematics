@@ -43,3 +43,24 @@ handled by OpenSim at sampling time.
 Onboarded **scale-free** (`n_scales = 0`): the built-in anthropometric segment set is
 lower-limb (Rajagopal), so no arm segments are scaled. To add anthropometric scaling later,
 re-run `cornish-mtu-add-model` with `--scaled-segments <arm bodies>`.
+
+## Accuracy & known limitation (first pass, 3000 poses)
+
+Held-out accuracy is excellent in the median (length median-relative ~0.013%, line of action
+median ~3°), but two multi-articular muscles carry a large **systematic** error:
+
+| muscle | length bias | span |
+|---|---|---|
+| FDPI (flexor digitorum profundus, index) | ~+13 mm | 6 DOF |
+| ECRL (extensor carpi radialis longus) | ~+9 mm | wrist |
+
+An audit (fine live-OpenSim sweeps + `classify_transitions`) shows their length curves are
+**smooth** — no C0 jumps, no C1 kinks — and the surrogate error is a near-**constant offset**
+(std ≈ 0 across every spanned coordinate), i.e. the sub-networks for the 6–7-DOF finger/wrist
+groups learned the right *shape* but the wrong absolute *level*. This is **undersampling /
+under-fit of the high-dimensional groups**, not a wrap artefact (only `FPL`/`cmc_flexion` shows
+genuine wrap kinks, and its error there is small).
+
+**Fix:** rebuild with many more poses (e.g. `cornish-mtu-add-model --poses 15000 … --scaled-segments ""`);
+the smooth, learnable target means added coverage of the high-DOF groups removes the bias. This
+first pass is retained as a working scale-free demonstration.
