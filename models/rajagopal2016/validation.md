@@ -7,9 +7,36 @@ Predicted vs OpenSim. **Aggregate** figures use the held-out split of the cached
 - Source model: `Rajagopal2016.osim` (sha256 `3f5c5f23e486…`)
 - OpenSim: version 4.5.2-2025-06-25-ee2f2a2, build date 14:03:28 Oct 23 2025
 - Muscles: 80 · Coordinates: 10 · Scale segments: 14
-- Held-out samples scored: 18000
+
+### Training data
+
+- Samples: **120,000** total — 102,000 for training, 18,000 held out (15%, seed 20260721)
+- Poses: **400** per scaled model, Latin-hypercube sampled across each coordinate's range of motion
+- Anthropometric scaling: **300 scaled models**, per-segment factors spanning **0.850–1.150** (uniform per segment) over 14 segments
+- Network: 2×256 silu sub-networks per muscle group, 300 epochs
+
+Scale factors are sampled per segment and uniform within a segment (the same factor on x, y and z). The surrogate takes them as inputs, so a subject is represented by choosing them rather than by refitting.
+
+| segment | min | median | max |
+|---|---|---|---|
+| `pelvis` | 0.851 | 1.000 | 1.149 |
+| `femur_r` | 0.850 | 1.000 | 1.149 |
+| `tibia_r` | 0.850 | 1.000 | 1.150 |
+| `talus_r` | 0.850 | 1.000 | 1.150 |
+| `calcn_r` | 0.850 | 1.000 | 1.149 |
+| `toes_r` | 0.850 | 1.000 | 1.149 |
+| `patella_r` | 0.850 | 1.000 | 1.149 |
+| `femur_l` | 0.850 | 1.000 | 1.150 |
+| `tibia_l` | 0.851 | 1.000 | 1.149 |
+| `talus_l` | 0.850 | 1.000 | 1.150 |
+| `calcn_l` | 0.851 | 1.000 | 1.149 |
+| `toes_l` | 0.850 | 1.000 | 1.150 |
+| `patella_l` | 0.851 | 1.000 | 1.149 |
+| `torso` | 0.850 | 1.000 | 1.149 |
 
 ## Aggregate accuracy (held-out)
+
+Scored on 18,000 held-out samples (the full held-out split).
 
 | quantity | MAE | p95 | max | median rel |
 |---|---|---|---|---|

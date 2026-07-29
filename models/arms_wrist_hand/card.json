@@ -115,11 +115,11 @@
     "huber_delta": 1.0
   },
   "metrics": {
-    "length_mae_m": 0.0006409612847853076,
-    "length_max_m": 0.4604012072086334,
-    "length_median_rel": 5.0429338443791494e-05,
-    "moment_arm_mae_m": 0.00012198530794855601,
-    "moment_arm_max_m": 0.2734001576900482
+    "length_mae_m": 0.0006417605032908516,
+    "length_max_m": 0.46037840843200684,
+    "length_median_rel": 4.833272032556124e-05,
+    "moment_arm_mae_m": 0.0001307292907775757,
+    "moment_arm_max_m": 0.2733907997608185
   },
   "samples": {
     "filename": "samples.npz",

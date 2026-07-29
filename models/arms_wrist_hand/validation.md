@@ -7,14 +7,22 @@ Predicted vs OpenSim. **Aggregate** figures use the held-out split of the cached
 - Source model: `Hand_Wrist_Model_for_development.osim` (sha256 `9a88909ca27d…`)
 - OpenSim: version 4.5.2-2025-06-25-ee2f2a2, build date 14:03:28 Oct 23 2025
 - Muscles: 43 · Coordinates: 23 · Scale segments: 0
-- Held-out samples scored: 2250
+
+### Training data
+
+- Samples: **15,000** total — 12,750 for training, 2,250 held out (15%, seed 20260721)
+- Poses: **15,000**, Latin-hypercube sampled across each coordinate's range of motion
+- Anthropometric scaling: **none** (scale-free model; trained at the source model's own dimensions)
+- Network: 2×256 silu sub-networks per muscle group, 300 epochs
 
 ## Aggregate accuracy (held-out)
 
+Scored on 2,250 held-out samples (the full held-out split).
+
 | quantity | MAE | p95 | max | median rel |
 |---|---|---|---|---|
-| length | 0.641 mm | 0.517 mm | 460.40 mm | 0.005% |
-| moment arm | 0.122 mm | 0.349 mm | 273.40 mm | — |
+| length | 0.642 mm | 0.528 mm | 460.38 mm | 0.005% |
+| moment arm | 0.131 mm | 0.385 mm | 273.39 mm | — |
 
 Cornish et al. report median ~0.1% (length) and <0.4% (moment arm). **p95 is the honest headline**: a fraction of a percent of sampled poses are anatomically impossible, and OpenSim's path degenerates there, which sets `max`.
 

@@ -35,6 +35,53 @@ def _held_out_split(n: int, seed: int, fraction: float) -> np.ndarray:
     return order[:n_val].numpy()
 
 
+def _sampling_summary(data: dict, validation_fraction: float) -> dict:
+    """What the surrogate was fitted on: dataset size, pose/scale split, scale range.
+
+    The pose and anthropometry counts are not stored anywhere, so they are recovered from
+    the dataset itself: every distinct row of `scale_factors` is one scaled model, and the
+    dataset is that many anthropometries x the pose set, so the pose count follows. A
+    model built scale-free (`n_scales == 0`) reports no anthropometric range.
+
+    The held-out count comes from the recorded validation FRACTION, not from however many
+    rows a caller chose to score, so a capped run still reports the real training split.
+    """
+    total = int(data["coordinates"].shape[0])
+    scales = np.asarray(data["scale_factors"])
+    n_scale_inputs = int(scales.shape[1])
+    held_out = int(total * float(validation_fraction))
+
+    summary = {
+        "total": total,
+        "train": total - held_out,
+        "held_out": held_out,
+        "n_scale_inputs": n_scale_inputs,
+        "segments": [str(s) for s in data.get("scaled_segments", [])],
+    }
+    if n_scale_inputs == 0:
+        summary["anthropometries"] = 1
+        summary["poses"] = total
+        summary["scale_range"] = None
+        return summary
+
+    draws = np.unique(scales, axis=0)
+    summary["anthropometries"] = int(draws.shape[0])
+    summary["poses"] = total // max(int(draws.shape[0]), 1)
+    summary["scale_range"] = (float(scales.min()), float(scales.max()))
+
+    # Per-segment ranges, from the distinct scaled models rather than from every row (a
+    # row repeats its anthropometry once per pose, which would not change min/max but
+    # makes the median meaningless).
+    names = [str(s) for s in data.get("scaled_segments", [])]
+    if len(names) == n_scale_inputs:
+        summary["per_segment"] = [                       # (name, min, median, max)
+            (names[j], float(draws[:, j].min()), float(np.median(draws[:, j])),
+             float(draws[:, j].max()))
+            for j in range(n_scale_inputs)
+        ]
+    return summary
+
+
 def _angular_error_deg(pred_loa: np.ndarray, true_loa: np.ndarray) -> np.ndarray:
     dot = np.clip((pred_loa * true_loa).sum(-1), -1.0, 1.0)
     return np.degrees(np.arccos(dot))
@@ -175,7 +222,10 @@ def generate_report(name: str, out_dir: str | None = None, max_scatter: int = 60
         live_note = (f"live per-muscle section skipped: source model "
                      f"{card.source_osim} not present (run cornish-mtu-fetch-model)")
 
-    return _write_markdown(name, card, metrics, out_dir, model, live_done, live_note)
+    sampling = _sampling_summary(
+        data, card.samples.get("validation_fraction",
+                               card.training.get("validation_fraction", 0.15)))
+    return _write_markdown(name, card, metrics, out_dir, model, live_done, live_note, sampling)
 
 
 # -- plot helpers -----------------------------------------------------------
@@ -421,7 +471,19 @@ def _plot_per_muscle(model, data, osim_path, plot_dir, plt, muscles=None, n=60):
 # -- markdown ---------------------------------------------------------------
 
 
-def _write_markdown(name, card, metrics, out_dir, model, live_done, live_note) -> str:
+def _write_markdown(name, card, metrics, out_dir, model, live_done, live_note,
+                    sampling) -> str:
+    if sampling["scale_range"] is None:
+        anthropometry = ("- Anthropometric scaling: **none** (scale-free model; "
+                         "trained at the source model's own dimensions)")
+    else:
+        lo, hi = sampling["scale_range"]
+        anthropometry = (
+            f"- Anthropometric scaling: **{sampling['anthropometries']} scaled models**, "
+            f"per-segment factors spanning **{lo:.3f}–{hi:.3f}** "
+            f"(uniform per segment) over {len(sampling['segments'])} segments")
+
+    training = card.training or {}
     lines = [
         f"# Validation — `{name}`",
         "",
@@ -436,9 +498,42 @@ def _write_markdown(name, card, metrics, out_dir, model, live_done, live_note) -
         f"- OpenSim: {card.opensim_version}",
         f"- Muscles: {card.n_muscles} · Coordinates: {card.n_coordinates} · "
         f"Scale segments: {card.n_scales}",
-        f"- Held-out samples scored: {metrics['n_val']}",
         "",
+        "### Training data",
+        "",
+        f"- Samples: **{sampling['total']:,}** total — {sampling['train']:,} for training, "
+        f"{sampling['held_out']:,} held out "
+        f"({100 * sampling['held_out'] / max(sampling['total'], 1):.0f}%, "
+        f"seed {card.samples.get('seed', training.get('seed', '?'))})",
+        f"- Poses: **{sampling['poses']:,}**"
+        + (" per scaled model" if sampling["scale_range"] else "")
+        + ", Latin-hypercube sampled across each coordinate's range of motion",
+        anthropometry,
+        f"- Network: {training.get('hidden_layers', '?')}×{training.get('hidden_width', '?')} "
+        f"{training.get('activation', '?')} sub-networks per muscle group, "
+        f"{training.get('epochs', '?')} epochs",
+        "",
+    ]
+
+    per_segment = sampling.get("per_segment")
+    if per_segment:
+        lines += [
+            "Scale factors are sampled per segment and uniform within a segment (the same "
+            "factor on x, y and z). The surrogate takes them as inputs, so a subject is "
+            "represented by choosing them rather than by refitting.",
+            "",
+            "| segment | min | median | max |",
+            "|---|---|---|---|",
+        ]
+        lines += [f"| `{name}` | {lo:.3f} | {mid:.3f} | {hi:.3f} |"
+                  for name, lo, mid, hi in per_segment]
+        lines.append("")
+
+    lines += [
         "## Aggregate accuracy (held-out)",
+        "",
+        f"Scored on {metrics['n_val']:,} held-out samples "
+        f"({'the full held-out split' if metrics['n_val'] >= sampling['held_out'] else 'a capped subset'}).",
         "",
         "| quantity | MAE | p95 | max | median rel |",
         "|---|---|---|---|---|",
