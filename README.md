@@ -13,7 +13,7 @@ ship with the package and are loaded by name; the package also reads OpenSim mot
 existing OpenSim/CEINMS workflows.
 
 The surrogate architecture is that of **Cornish et al. (2024)** (see
-[Citation](#citation)); this is an independent PyTorch implementation.
+[Citation](#citation)); this is a PyTorch implementation from the authors' group.
 
 ## Features
 
@@ -197,8 +197,8 @@ If you use this package, please cite the method it implements:
 Original (TensorFlow) implementation:
 <https://github.com/BradleyCornish/Real-time_musculotendon_kinematics>
 
-`cornish-mtu` is an independent PyTorch implementation of that architecture and is not
-affiliated with the original authors.
+`cornish-mtu` is a PyTorch implementation of this method, developed and maintained by the
+authors' group.
 
 ## License
 
