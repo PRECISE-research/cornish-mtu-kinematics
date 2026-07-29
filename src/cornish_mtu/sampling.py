@@ -220,7 +220,9 @@ def build_plan(model_path: str,
 # The line-of-action definition lives in cornish_mtu.opensim.reference (it is also
 # what the validation sweeps use); imported here so sampling and validation share one
 # definition rather than two copies that could drift.
-from cornish_mtu.opensim.reference import line_of_action as _line_of_action  # noqa: E402
+from cornish_mtu.opensim.reference import line_of_action  # noqa: E402
+
+_line_of_action = line_of_action
 
 
 def sample(model_path: str, n_poses: int = 500, n_scales: int = 20,
@@ -262,6 +264,10 @@ def sample(model_path: str, n_poses: int = 500, n_scales: int = 20,
     out_lmt = np.zeros((total, n_muscles), dtype=np.float32)
     out_r = np.zeros((total, n_muscles, n_coords), dtype=np.float32)
     out_loa = np.zeros((total, n_muscles, 3), dtype=np.float32)
+    # The body each muscle's line of action is expressed in (its most distal attachment).
+    # Recorded so a consumer can transform back to ground, and so the frame the surrogate
+    # was trained in is never in doubt.
+    attachment = [""] * n_muscles
 
     row = 0
     for s_index in range(n_scales):
@@ -282,6 +288,7 @@ def sample(model_path: str, n_poses: int = 500, n_scales: int = 20,
 
         muscles = model.getMuscles()
         coordinates = model.getCoordinateSet()
+        ground = model.getGround()
         coord_objects = [coordinates.get(n) for n in plan.coordinate_names]
         paths = [muscles.get(n).getGeometryPath() for n in plan.muscle_names]
 
@@ -296,7 +303,8 @@ def sample(model_path: str, n_poses: int = 500, n_scales: int = 20,
             out_coords[row] = [c.getValue(state) for c in coord_objects]
             for m_index, path in enumerate(paths):
                 out_lmt[row, m_index] = path.getLength(state)
-                out_loa[row, m_index] = _line_of_action(path, state)
+                out_loa[row, m_index], body = _line_of_action(path, state, ground)
+                attachment[m_index] = body
                 for c_index, coord in enumerate(coord_objects):
                     if mask[m_index, c_index]:
                         out_r[row, m_index, c_index] = path.computeMomentArm(state, coord)
@@ -308,6 +316,7 @@ def sample(model_path: str, n_poses: int = 500, n_scales: int = 20,
         "lmt": out_lmt,
         "moment_arms": out_r,
         "line_of_action": out_loa,
+        "line_of_action_frame": np.array(attachment),
         "spanned_mask": mask,
         "coordinate_names": np.array(plan.coordinate_names),
         "muscle_names": np.array(plan.muscle_names),
@@ -316,6 +325,67 @@ def sample(model_path: str, n_poses: int = 500, n_scales: int = 20,
         "opensim_version": np.array(opensim_version_and_date()),
         "seed": np.array(seed),
     }
+
+
+def recompute_line_of_action(model_path: str, data: dict, plan: "SamplingPlan | None" = None,
+                             progress: bool = True) -> dict:
+    """Refill an existing dataset's `line_of_action` in the ATTACHMENT BODY frame.
+
+    Re-poses OpenSim over the samples already recorded, so lengths and moment arms are
+    untouched (and no moment arm is recomputed, which is what makes this far cheaper than
+    re-sampling). Use it to migrate a dataset built when the line of action was stored in
+    the ground frame -- see `opensim.reference.line_of_action` for why the frame matters.
+    """
+    plan = plan or build_plan(model_path)
+    coords_out = data["coordinates"]
+    scale_rows = data["scale_factors"]
+    total = coords_out.shape[0]
+    muscle_names = [str(m) for m in data["muscle_names"]]
+    coord_names = [str(c) for c in data["coordinate_names"]]
+    segments = [str(s) for s in data.get("scaled_segments", [])]
+
+    out_loa = np.zeros((total, len(muscle_names), 3), dtype=np.float32)
+    attachment = [""] * len(muscle_names)
+
+    # Group rows by their anthropometry: building a scaled model is the expensive step, so
+    # each distinct scale draw is built once and all of its poses are swept under it.
+    draws, inverse = np.unique(scale_rows, axis=0, return_inverse=True)
+    for d_index in range(draws.shape[0]):
+        rows = np.flatnonzero(inverse == d_index)
+        model = osim.Model(model_path)
+        state = model.initSystem()
+        if segments:
+            scales = osim.ScaleSet()
+            for seg_index, segment in enumerate(segments):
+                factor = float(draws[d_index, seg_index])
+                entry = osim.Scale()
+                entry.setSegmentName(segment)
+                entry.setScaleFactors(osim.Vec3(factor, factor, factor))
+                entry.setApply(True)
+                scales.cloneAndAppend(entry)
+            if not model.scale(state, scales, True, -1.0):
+                raise RuntimeError(f"OpenSim refused to scale draw {d_index}")
+            state = model.initSystem()
+
+        ground = model.getGround()
+        coord_objects = [model.getCoordinateSet().get(n) for n in coord_names]
+        paths = [model.getMuscles().get(n).getGeometryPath() for n in muscle_names]
+
+        for row in rows:
+            for c_index, coord in enumerate(coord_objects):
+                coord.setValue(state, float(coords_out[row, c_index]), False)
+            model.assemble(state)
+            model.realizePosition(state)
+            for m_index, path in enumerate(paths):
+                out_loa[row, m_index], body = line_of_action(path, state, ground)
+                attachment[m_index] = body
+        if progress:
+            print(f"  anthropometry {d_index + 1}/{draws.shape[0]}", flush=True)
+
+    updated = dict(data)
+    updated["line_of_action"] = out_loa
+    updated["line_of_action_frame"] = np.array(attachment)
+    return updated
 
 
 def main() -> None:

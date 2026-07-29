@@ -16,23 +16,42 @@ import numpy as np
 from cornish_mtu.opensim.env import osim
 
 
-def line_of_action(path, state) -> np.ndarray:
-    """Unit vector of the force the path applies at its most distal active point, in ground.
+def line_of_action(path, state, ground=None):
+    """Unit line of action at the most distal active point, in its ATTACHMENT BODY frame.
+
+    Returns ``(unit_vector, body_name)``.
 
     `getPointForceDirections` returns MORE entries than the path has active points,
     with trailing zeros; the last NON-ZERO direction is where force is actually
     applied and respects wrapping (the pull leaves the wrap surface, not the straight
     line between defined points). Taking "the last" would give zero for most muscles.
+
+    **The frame matters, and it is the attachment body's -- not ground.** OpenSim reports
+    the direction in ground, where it rotates with the whole proximal chain: measured on
+    `gasmed_r`, flexing the KNEE by 1.2 rad swings the ground-frame vector 68.6 deg and the
+    hip swings it 51.5 deg, even though gastrocnemius crosses neither of those joints in a
+    way that alters its path relative to the calcaneus. Expressed in the calcaneus frame
+    the same vector is unchanged by hip and knee and moves only with the ankle.
+
+    That makes the body-frame quantity a function of the coordinates the muscle actually
+    spans, which is what a per-muscle-group surrogate can represent -- and it is how
+    Cornish et al. report line of action (per attachment body).
     """
     directions = osim.ArrayPointForceDirection()
     path.getPointForceDirections(state, directions)
     for index in range(directions.getSize() - 1, -1, -1):
-        direction = directions.get(index).direction()
+        entry = directions.get(index)
+        direction = entry.direction()
         vector = np.array([direction.get(i) for i in range(3)], dtype=float)
         norm = np.linalg.norm(vector)
         if norm > 1e-9:
-            return vector / norm
-    return np.zeros(3)
+            frame = entry.frame()
+            if ground is not None:
+                local = ground.expressVectorInAnotherFrame(state, direction, frame)
+                vector = np.array([local.get(i) for i in range(3)], dtype=float)
+                norm = np.linalg.norm(vector)
+            return vector / norm, frame.getName()
+    return np.zeros(3), ""
 
 
 def sweep_by_coordinate(osim_path: str, coordinate_names, muscle_names, spanned_mask,
@@ -59,6 +78,7 @@ def sweep_by_coordinate(osim_path: str, coordinate_names, muscle_names, spanned_
     state = model.initSystem()
     coords = model.getCoordinateSet()
     muscles = model.getMuscles()
+    ground = model.getGround()          # line of action is expressed per attachment body
 
     defaults = {name: coords.get(name).getDefaultValue() for name in coordinate_names}
 
@@ -86,7 +106,7 @@ def sweep_by_coordinate(osim_path: str, coordinate_names, muscle_names, spanned_
             for j, path in enumerate(paths):
                 lmt[k, j] = path.getLength(state)
                 arm[k, j] = path.computeMomentArm(state, coord)
-                mloa[k, j] = line_of_action(path, state)
+                mloa[k, j] = line_of_action(path, state, ground)[0]
 
         coord.setValue(state, float(defaults[cname]), False)
         out[cname] = {"q": qvals, "muscles": span_names,

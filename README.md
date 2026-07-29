@@ -162,10 +162,13 @@ degenerates, and those few samples set the max. For the same reason the per-musc
 a broken y axis where a muscle or two dwarfs the rest, so both the extremes and the bulk of
 the distribution are legible.
 
-Line of action is modelled by a **separate, full-coordinate network** (`loa.pt`), not a head
-of the length/moment-arm surrogate: it is a ground-frame direction that depends on the whole
-proximal chain, not only a muscle's spanning coordinates. It agrees with OpenSim to a median
-of 1.7° (`rajagopal2016`) and 1.1° (`arms_wrist_hand`).
+Line of action is expressed in each muscle's **attachment-body frame**, as Cornish et al.
+report it. That choice is not cosmetic: in ground the vector rotates with the whole proximal
+chain — measured on `gasmed_r`, flexing the knee swings it 69° and the hip 51°, though
+gastrocnemius crosses neither in a way that alters its path relative to the calcaneus. In the
+body frame it depends only on the coordinates the muscle actually spans. It is fitted by a
+separate network (`loa.pt`) and agrees with OpenSim to a median of **0.13°**
+(`rajagopal2016`; 0.11° calcaneus, 0.13° tibia, 0.18° femur).
 
 ## Building a new model
 

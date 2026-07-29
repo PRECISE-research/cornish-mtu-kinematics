@@ -11,9 +11,9 @@ Two halves:
   surrogate overlaid on a live-OpenSim sweep at scale=1 with the other coordinates held
   at their defaults. Needs OpenSim and the bundle's `.osim`; skipped with a note otherwise.
 
-The line of action is checked explicitly (surrogate mLOA vs OpenSim). It is modelled by a
-separate full-coordinate network (`loa.pt`), because it is a ground-frame direction that
-depends on the whole proximal chain -- not only a muscle's length-spanning coordinates.
+The line of action is checked explicitly (surrogate mLOA vs OpenSim), expressed in each
+muscle's ATTACHMENT BODY frame as Cornish et al. report it -- in ground it would rotate with
+the whole proximal chain, including joints the muscle does not cross.
 """
 
 from __future__ import annotations
@@ -236,15 +236,20 @@ def generate_report(name: str, out_dir: str | None = None, max_scatter: int = 60
         idx = rng.choice(arrays[0].size, max_scatter, replace=False)
         return tuple(a.ravel()[idx] for a in arrays)
 
-    _scatter(plt, plot_dir, "length_scatter.png", *_sub(true_len, pred_len),
-             "OpenSim length (m)", "surrogate length (m)",
-             f"Musculotendon length\nRMSE {np.sqrt(((pred_len-true_len)**2).mean())*1e3:.2f} mm, "
-             f"median rel {metrics['length_median_rel']*100:.3f}%", scale=1.0)
-    _scatter(plt, plot_dir, "moment_arm_scatter.png",
-             *_sub(true_arm[:, mask], pred_arm[:, mask]),
-             "OpenSim moment arm (mm)", "surrogate moment arm (mm)",
-             f"Moment arm (spanned)\nRMSE {np.sqrt(((pred_arm[:,mask]-true_arm[:,mask])**2).mean())*1e3:.2f} mm",
-             scale=1e3)
+    _agreement_figure(
+        plt, plot_dir,
+        length=(_sub(true_len, pred_len),
+                "Musculotendon length",
+                f"MFE {metrics['length_mfe_m'][0]*1e3:.3f} mm · "
+                f"%MFE {metrics['length_mfe_pct'][0]:.3f}% · "
+                f"RMSE {np.sqrt(((pred_len - true_len) ** 2).mean())*1e3:.2f} mm",
+                "length (mm)", 1e3),
+        moment_arm=(_sub(true_arm[:, mask], pred_arm[:, mask]),
+                    "Moment arm (spanned)",
+                    f"MFE {metrics['moment_arm_mfe_m'][0]*1e3:.3f} mm · "
+                    f"%MFE {metrics['moment_arm_mfe_pct'][0]:.3f}% · "
+                    f"RMSE {np.sqrt(((pred_arm[:, mask] - true_arm[:, mask]) ** 2).mean())*1e3:.2f} mm",
+                    "moment arm (mm)", 1e3))
 
     _per_muscle_bar(plt, plot_dir, "per_muscle_rmse.png",
                     np.sqrt(((pred_len - true_len) ** 2).mean(0)) * 1e3,
@@ -281,13 +286,24 @@ def generate_report(name: str, out_dir: str | None = None, max_scatter: int = 60
 # -- plot helpers -----------------------------------------------------------
 
 
-def _scatter(plt, plot_dir, fname, x, y, xlabel, ylabel, title, scale=1.0):
-    fig, ax = plt.subplots(figsize=(4.2, 4.2))
-    ax.scatter(x * scale, y * scale, s=3, alpha=0.25, edgecolors="none")
-    lim = [min(x.min(), y.min()) * scale, max(x.max(), y.max()) * scale]
-    ax.plot(lim, lim, "k--", lw=1)
-    ax.set_xlabel(xlabel); ax.set_ylabel(ylabel); ax.set_title(title)
-    fig.tight_layout(); fig.savefig(os.path.join(plot_dir, fname), dpi=120); plt.close(fig)
+def _agreement_figure(plt, plot_dir, length, moment_arm):
+    """Surrogate vs OpenSim for both quantities in one 2x1 figure.
+
+    They answer the same question of the same model, so they belong side by side; each
+    panel's subtitle carries that quantity's MFE, %MFE and RMSE.
+    """
+    fig, axes = plt.subplots(1, 2, figsize=(9.2, 4.6))
+    for ax, ((x, y), title, stats, unit, scale) in zip(axes, (length, moment_arm)):
+        ax.scatter(x * scale, y * scale, s=3, alpha=0.25, edgecolors="none")
+        lim = [min(x.min(), y.min()) * scale, max(x.max(), y.max()) * scale]
+        ax.plot(lim, lim, "k--", lw=1, label="identity")
+        ax.set_xlabel(f"OpenSim {unit}")
+        ax.set_ylabel(f"surrogate {unit}")
+        ax.set_title(f"{title}\n{stats}", fontsize=9)
+        ax.legend(fontsize=7, loc="upper left")
+    fig.tight_layout()
+    fig.savefig(os.path.join(plot_dir, "agreement.png"), dpi=120)
+    plt.close(fig)
 
 
 def _per_muscle_bar(plt, plot_dir, fname, values, muscle_names, ylabel, title,
@@ -619,8 +635,7 @@ def _write_markdown(name, card, metrics, out_dir, model, live_done, live_note,
         "a robust (0.5–99.5 percentile) range — so %MFE here is flattered by roughly that "
         "factor relative to a model whose sampled grid contains no such poses.",
         "",
-        "![length](validation/length_scatter.png)",
-        "![moment arm](validation/moment_arm_scatter.png)",
+        "![surrogate vs OpenSim](validation/agreement.png)",
         "![per-muscle length RMSE](validation/per_muscle_rmse.png)",
         "![error distributions](validation/error_hist.png)",
         "",

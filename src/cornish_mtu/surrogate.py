@@ -261,6 +261,10 @@ def load_dataset(path: str):
         "lmt": raw["lmt"],
         "moment_arms": raw["moment_arms"],
         "line_of_action": raw["line_of_action"],
+        # The body each line of action is expressed in (absent in datasets built
+        # before it was recorded in the attachment-body frame).
+        "line_of_action_frame": (list(raw["line_of_action_frame"])
+                                 if "line_of_action_frame" in raw.files else []),
         "spanned_mask": raw["spanned_mask"],
         "coordinate_names": list(raw["coordinate_names"]),
         "muscle_names": list(raw["muscle_names"]),

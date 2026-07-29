@@ -45,7 +45,7 @@ Reported as Cornish et al. do: **MFE**, the median fitting error against OpenSim
 | length | 0.020 (0.006–0.061) mm | 0.011% (0.004–0.036) | 0.10% (0.05–0.18) |
 | moment arm | 0.043 (0.012–0.117) mm | 0.081% (0.028–0.195) | 0.25% (0.11–0.47) |
 
-Line of action — an orientation error, so **not** normalised, measured as `atan2(|a×b|, a·b)`: **1.743°** (0.976–3.245°). Reference: 0.03–0.09° per attachment body.
+Line of action — an orientation error, so **not** normalised, measured as `atan2(|a×b|, a·b)`: **0.133°** (0.074–0.225°). Reference: 0.03–0.09° per attachment body.
 
 Tail behaviour, which the medians above deliberately do not show:
 
@@ -56,14 +56,13 @@ Tail behaviour, which the medians above deliberately do not show:
 
 A fraction of a percent of sampled poses are anatomically impossible, and OpenSim's muscle path degenerates there; those samples set `max` and inflate the mean, which is why the median is the headline and the mean is shown beside it. They also widen the peak-to-peak range that %MFE divides by — measured at 1.1–1.2× a robust (0.5–99.5 percentile) range — so %MFE here is flattered by roughly that factor relative to a model whose sampled grid contains no such poses.
 
-![length](validation/length_scatter.png)
-![moment arm](validation/moment_arm_scatter.png)
+![surrogate vs OpenSim](validation/agreement.png)
 ![per-muscle length RMSE](validation/per_muscle_rmse.png)
 ![error distributions](validation/error_hist.png)
 
 ## Line of action
 
-Surrogate mLOA vs OpenSim on the held-out split: **median 1.74°**, p95 7.80°. (An untrained loa head reads ~90°, i.e. random — this is the check that catches it.)
+Surrogate mLOA vs OpenSim on the held-out split: **median 0.13°**, p95 0.60°. (An untrained loa head reads ~90°, i.e. random — this is the check that catches it.)
 
 ![line of action](validation/loa_error_hist.png)
 ![per-muscle mLOA error](validation/per_muscle_loa_error.png)

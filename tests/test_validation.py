@@ -27,7 +27,7 @@ def test_aggregate_report_is_engine_free(tmp_path):
     assert os.path.exists(report)
 
     plot_dir = tmp_path / "validation"
-    for png in ("length_scatter.png", "moment_arm_scatter.png", "loa_error_hist.png",
+    for png in ("agreement.png", "loa_error_hist.png",
                 "per_muscle_rmse.png", "per_muscle_loa_error.png", "error_hist.png"):
         assert (plot_dir / png).exists(), f"missing plot {png}"
     assert not (plot_dir / "rom_curves.png").exists(), "the mixed-scale ROM plot was removed"
@@ -36,7 +36,7 @@ def test_aggregate_report_is_engine_free(tmp_path):
     assert "rajagopal2016" in text and "Rajagopal2016.osim" in text
     assert "## Aggregate accuracy" in text
     assert "## Line of action" in text
-    assert "validation/length_scatter.png" in text
+    assert "validation/agreement.png" in text
 
 
 def test_line_of_action_is_trustworthy():
