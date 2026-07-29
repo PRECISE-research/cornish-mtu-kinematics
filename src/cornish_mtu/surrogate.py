@@ -59,6 +59,45 @@ class SurrogateConfig:
     seed: int = 20260721
     validation_fraction: float = 0.15
 
+    # -- outlier robustness ------------------------------------------------
+    # OpenSim returns degenerate musculotendon lengths at anatomically impossible
+    # sampled poses (e.g. a finger MCP hyperextended while the PIP is flexed, where
+    # the tendon path over a wrap surface breaks down). Measured on the shipped
+    # models, those samples are a fraction of a percent of the data but took 94%
+    # (ARMS) and 55% (Rajagopal) of the squared error -- so a plain MSE fits the
+    # garbage and under-fits the real range, and they also inflate the per-muscle
+    # `std` used to normalise the loss by 4-6x. Both defences are on by default:
+    #   robust_scaling -> normalise by a median/MAD scale instead of mean/std
+    #   huber_delta    -> Huber instead of MSE on the normalised residual, so no
+    #                     single sample can dominate the gradient
+    robust_scaling: bool = True
+    huber_delta: float = 1.0
+
+
+def robust_scale(x: torch.Tensor, dim: int = 0, floor: float = 1e-6) -> torch.Tensor:
+    """Outlier-resistant stand-in for `std`: 1.4826 x median absolute deviation.
+
+    The constant makes this equal the standard deviation for Gaussian data, so it is a
+    drop-in replacement, but a handful of extreme samples cannot inflate it. That matters
+    here because the per-muscle scale is used BOTH to normalise the training loss and as
+    the network's output normalisation: measured on the ARMS hand model, degenerate
+    samples inflated it 4x (FDPI: 61.7 mm against 15.9 mm without them), which silently
+    down-weighted exactly the muscles that were fitting worst.
+    """
+    median = x.median(dim=dim).values
+    mad = (x - median.unsqueeze(dim)).abs().median(dim=dim).values
+    return (1.4826 * mad).clamp_min(floor)
+
+
+def _huber(residual: torch.Tensor, delta: float) -> torch.Tensor:
+    """Mean Huber loss of an already-normalised residual.
+
+    Quadratic within `delta` (so normal samples behave exactly as under MSE), linear
+    beyond it -- which is the point: a degenerate target 20 scales away contributes ~20x
+    a normal sample's gradient instead of ~400x.
+    """
+    return torch.nn.functional.huber_loss(residual, torch.zeros_like(residual), delta=delta)
+
 
 class Standardiser(nn.Module):
     """Zero-mean, unit-variance transform held as buffers.
@@ -655,13 +694,23 @@ def train_grouped(dataset: dict, groups, config: SurrogateConfig,
     n_val = int(n * config.validation_fraction)
     val_idx, train_idx = order[:n_val], order[n_val:]
 
+    # Inputs come from the sampler's own hypercube (uniform by construction), so plain
+    # mean/std is right for them. The OUTPUT statistics are the ones a few degenerate
+    # OpenSim lengths distort, so those use a median/MAD scale when robust_scaling is on.
+    if config.robust_scaling:
+        length_centre = lengths[train_idx].median(dim=0).values
+        length_spread = robust_scale(lengths[train_idx])
+    else:
+        length_centre = lengths[train_idx].mean(0)
+        length_spread = lengths[train_idx].std(0)
+
     stats = {
         "coord_mean": coordinates[train_idx].mean(0),
         "coord_std": coordinates[train_idx].std(0),
         "scale_mean": scales[train_idx].mean(0),
         "scale_std": scales[train_idx].std(0),
-        "length_mean": lengths[train_idx].mean(0),
-        "length_std": lengths[train_idx].std(0),
+        "length_mean": length_centre,
+        "length_std": length_spread,
     }
 
     model = GroupedMtuSurrogate(
@@ -670,7 +719,8 @@ def train_grouped(dataset: dict, groups, config: SurrogateConfig,
     ).to(device)
 
     length_scale = stats["length_std"].clamp_min(1e-6).to(device)
-    arm_scale = arms[train_idx].std(0).clamp_min(1e-6).to(device)
+    arm_scale = (robust_scale(arms[train_idx]) if config.robust_scaling
+                 else arms[train_idx].std(0).clamp_min(1e-6)).to(device)
     mask_device = mask.to(device)
 
     optimiser = torch.optim.AdamW(model.parameters(), lr=config.learning_rate,
@@ -693,11 +743,17 @@ def train_grouped(dataset: dict, groups, config: SurrogateConfig,
             target_arm = arms[batch].to(device)
 
             predicted_length, _ = model(q, s_in)
-            loss_length = (((predicted_length - target_length) / length_scale) ** 2).mean()
+            length_error = (predicted_length - target_length) / length_scale
 
             predicted_arm = model.moment_arms(q, s_in, create_graph=True)
             arm_error = ((predicted_arm - target_arm) / arm_scale)[:, mask_device]
-            loss_arm = (arm_error ** 2).mean()
+
+            if config.huber_delta and config.huber_delta > 0:
+                loss_length = _huber(length_error, config.huber_delta)
+                loss_arm = _huber(arm_error, config.huber_delta)
+            else:
+                loss_length = (length_error ** 2).mean()
+                loss_arm = (arm_error ** 2).mean()
 
             loss = loss_length + config.moment_arm_weight * loss_arm
             optimiser.zero_grad(set_to_none=True)

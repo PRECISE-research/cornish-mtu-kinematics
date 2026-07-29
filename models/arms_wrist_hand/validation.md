@@ -11,12 +11,12 @@ Predicted vs OpenSim. **Aggregate** figures use the held-out split of the cached
 
 ## Aggregate accuracy (held-out)
 
-| quantity | MAE | max | median rel |
-|---|---|---|---|
-| length | 1.092 mm | 450.17 mm | 0.004% |
-| moment arm | 0.142 mm | 273.05 mm | — |
+| quantity | MAE | p95 | max | median rel |
+|---|---|---|---|---|
+| length | 0.641 mm | 0.517 mm | 460.40 mm | 0.005% |
+| moment arm | 0.122 mm | 0.349 mm | 273.40 mm | — |
 
-Cornish et al. report median ~0.1% (length) and <0.4% (moment arm).
+Cornish et al. report median ~0.1% (length) and <0.4% (moment arm). **p95 is the honest headline**: a fraction of a percent of sampled poses are anatomically impossible, and OpenSim's path degenerates there, which sets `max`.
 
 ![length](validation/length_scatter.png)
 ![moment arm](validation/moment_arm_scatter.png)

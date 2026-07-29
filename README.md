@@ -116,10 +116,12 @@ runtime registrations via `register_model(name, path)`.
 | `rajagopal2016` | 80 | 10 (lower limb) | per-segment | Rajagopal et al. (2016) full-body model |
 | `arms_wrist_hand` | 43 | 23 (wrist + hand) | none (scale-free) | ARMS Wrist & Hand Model v4.3 |
 
-`arms_wrist_hand` is an initial scale-free build (a first pass proving the pipeline on a
-high-DOF hand model): typical accuracy is excellent (length median-relative ~0.01%, line of
-action median ~3°), but the worst-case error has a tail from undersampling the 23-DOF space —
-rebuild with more `--poses` for production use.
+`arms_wrist_hand` is built scale-free from 15 000 poses: length MAE 0.64 mm, median-relative
+0.005%, line of action median 1.1°. Its reported *max* error is large by design — uniform
+sampling over 23 finger/wrist coordinates generates anatomically impossible postures where
+OpenSim's tendon path degenerates, and the surrogate correctly declines to follow them. Use
+median/p95 for this model; see its
+[provenance](models/arms_wrist_hand/PROVENANCE.md) for the measurements.
 
 Each bundle contains:
 
@@ -173,6 +175,14 @@ muscles that span the same coordinates, with a musculotendon-length head (from w
 moment arm is differentiated). The line of action is a separate full-coordinate network
 (see [Validation](#validation)). Training and sampling are scriptable directly via
 `cornish_mtu.sampling` and `cornish_mtu.cli.train` if finer control is needed.
+
+**Robust objective (default).** Sampling a model's full range of motion inevitably produces
+some anatomically impossible poses, where OpenSim's muscle path can degenerate and return an
+extreme length. Left unchecked those few samples dominate a least-squares objective — measured
+here at 94% (hand) and 55% (lower limb) of the total squared error — and distort the per-muscle
+normalisation. Training therefore normalises by a median/MAD scale and uses a Huber loss
+(`SurrogateConfig.robust_scaling`, `huber_delta`), so no single sample can dominate. No data is
+discarded.
 
 ## Command-line tools
 

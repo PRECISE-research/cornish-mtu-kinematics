@@ -47,9 +47,14 @@ def _metrics(pred_len, true_len, pred_arm, true_arm, mask, loa_deg) -> dict:
     return {
         "n_val": int(true_len.shape[0]),
         "length_mae_m": float(err_len.mean()),
+        # p95 alongside mean/max deliberately: a fraction of a percent of samples sit at
+        # anatomically impossible poses where OpenSim's path degenerates, and they set the
+        # max (and skew the mean). p95 says what the model does on the data you will use.
+        "length_p95_m": float(np.percentile(err_len, 95)),
         "length_max_m": float(err_len.max()),
         "length_median_rel": float(np.median(rel)),
         "moment_arm_mae_m": float(arm_err.mean()),
+        "moment_arm_p95_m": float(np.percentile(arm_err, 95)),
         "moment_arm_max_m": float(arm_err.max()),
         "loa_median_deg": float(np.median(loa_deg)),
         "loa_p95_deg": float(np.percentile(loa_deg, 95)),
@@ -321,14 +326,18 @@ def _write_markdown(name, card, metrics, out_dir, model, live_done, live_note) -
         "",
         "## Aggregate accuracy (held-out)",
         "",
-        "| quantity | MAE | max | median rel |",
-        "|---|---|---|---|",
-        f"| length | {metrics['length_mae_m']*1e3:.3f} mm | {metrics['length_max_m']*1e3:.2f} mm "
+        "| quantity | MAE | p95 | max | median rel |",
+        "|---|---|---|---|---|",
+        f"| length | {metrics['length_mae_m']*1e3:.3f} mm "
+        f"| {metrics['length_p95_m']*1e3:.3f} mm | {metrics['length_max_m']*1e3:.2f} mm "
         f"| {metrics['length_median_rel']*100:.3f}% |",
         f"| moment arm | {metrics['moment_arm_mae_m']*1e3:.3f} mm "
+        f"| {metrics['moment_arm_p95_m']*1e3:.3f} mm "
         f"| {metrics['moment_arm_max_m']*1e3:.2f} mm | — |",
         "",
-        "Cornish et al. report median ~0.1% (length) and <0.4% (moment arm).",
+        "Cornish et al. report median ~0.1% (length) and <0.4% (moment arm). **p95 is the "
+        "honest headline**: a fraction of a percent of sampled poses are anatomically "
+        "impossible, and OpenSim's path degenerates there, which sets `max`.",
         "",
         "![length](validation/length_scatter.png)",
         "![moment arm](validation/moment_arm_scatter.png)",

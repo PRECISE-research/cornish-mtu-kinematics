@@ -110,14 +110,16 @@
     "moment_arm_weight": 1.0,
     "loa_weight": 0.1,
     "seed": 20260721,
-    "validation_fraction": 0.15
+    "validation_fraction": 0.15,
+    "robust_scaling": true,
+    "huber_delta": 1.0
   },
   "metrics": {
-    "length_mae_m": 0.0010921892368208222,
-    "length_max_m": 0.45017170906066895,
-    "length_median_rel": 3.6238237953512e-05,
-    "moment_arm_mae_m": 0.00014220922753085952,
-    "moment_arm_max_m": 0.27304592728614807
+    "length_mae_m": 0.0006409612847853076,
+    "length_max_m": 0.4604012072086334,
+    "length_median_rel": 5.0429338443791494e-05,
+    "moment_arm_mae_m": 0.00012198530794855601,
+    "moment_arm_max_m": 0.2734001576900482
   },
   "samples": {
     "filename": "samples.npz",
@@ -139,7 +141,9 @@
       "moment_arm_weight": 1.0,
       "loa_weight": 0.1,
       "seed": 20260721,
-      "validation_fraction": 0.15
+      "validation_fraction": 0.15,
+      "robust_scaling": true,
+      "huber_delta": 1.0
     }
   },
   "created": "2026-07-29",

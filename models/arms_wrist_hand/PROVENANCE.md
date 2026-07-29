@@ -44,23 +44,42 @@ Onboarded **scale-free** (`n_scales = 0`): the built-in anthropometric segment s
 lower-limb (Rajagopal), so no arm segments are scaled. To add anthropometric scaling later,
 re-run `cornish-mtu-add-model` with `--scaled-segments <arm bodies>`.
 
-## Accuracy & known limitation (first pass, 3000 poses)
+## Accuracy
 
-Held-out accuracy is excellent in the median (length median-relative ~0.013%, line of action
-median ~3°), but two multi-articular muscles carry a large **systematic** error:
+Built from **15 000 poses**, trained with the robust (median/MAD scaling + Huber) objective.
+Held-out: length MAE **0.64 mm**, length median-relative **0.005%**, moment-arm MAE **0.12 mm**,
+line of action median **1.1°**.
 
-| muscle | length bias | span |
+### The degenerate-pose caveat (why `max` is large and should stay large)
+
+Uniform Latin-hypercube sampling over 23 independent wrist/finger coordinates inevitably
+produces **anatomically impossible hand postures** — e.g. the index MCP hyperextended while the
+PIP is flexed and abducted to its limit — and OpenSim's tendon path over the carpal wrap
+surfaces degenerates there, returning musculotendon lengths up to **2.5× the muscle's median**
+(FDPI ranges 338–926 mm about a 377 mm median). Those samples are ~0.2% of the dataset.
+
+They are the reason the reported `max` error is hundreds of millimetres while p95 is small: the
+surrogate deliberately does **not** follow the degenerate excursions. That is the desired
+behaviour — the poses cannot be reached by a hand — so `max` is not a meaningful accuracy figure
+for this model; use median / p95.
+
+### Why the training objective had to change
+
+Under a plain MSE those ~0.2% of entries carried **93.7%** of the total squared error, and they
+inflated the per-muscle `std` used to normalise the loss by ~4× (FDPI 61.7 mm against 15.9 mm
+without them). The network therefore spent its capacity on unreachable poses and under-fit the
+usable range. Two facts established this rather than the initially-assumed undersampling:
+
+- rebuilding at **5× the poses** (3 000 → 15 000) left FDPI/ECRL untouched and made `max` *worse*
+  (uniform sampling adds proportionally more degenerate poses);
+- the fix — robust scaling + Huber, discarding no data — improved them by more than an order of
+  magnitude at identical sample count:
+
+| muscle | before (MSE) | after (robust) |
 |---|---|---|
-| FDPI (flexor digitorum profundus, index) | ~+13 mm | 6 DOF |
-| ECRL (extensor carpi radialis longus) | ~+9 mm | wrist |
+| FDPI median error | 12.3 mm | **0.68 mm** |
+| ECRL median error | 10.3 mm | **0.38 mm** |
 
-An audit (fine live-OpenSim sweeps + `classify_transitions`) shows their length curves are
-**smooth** — no C0 jumps, no C1 kinks — and the surrogate error is a near-**constant offset**
-(std ≈ 0 across every spanned coordinate), i.e. the sub-networks for the 6–7-DOF finger/wrist
-groups learned the right *shape* but the wrong absolute *level*. This is **undersampling /
-under-fit of the high-dimensional groups**, not a wrap artefact (only `FPL`/`cmc_flexion` shows
-genuine wrap kinks, and its error there is small).
-
-**Fix:** rebuild with many more poses (e.g. `cornish-mtu-add-model --poses 15000 … --scaled-segments ""`);
-the smooth, learnable target means added coverage of the high-DOF groups removes the bias. This
-first pass is retained as a working scale-free demonstration.
+(An earlier note in this file attributed the error to a constant bias from undersampling. That
+was measured on a single default-slice sweep and is **withdrawn**: over the full held-out set the
+signed mean error was only +1.1 mm, i.e. the error was pose-dependent, not an offset.)
