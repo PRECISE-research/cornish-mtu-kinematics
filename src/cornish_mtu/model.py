@@ -132,9 +132,13 @@ class MtuBatchResult:
 class MtuModel:
     """A loaded surrogate presented with OpenSim-like named access."""
 
-    def __init__(self, surrogate, card: ModelCard):
+    def __init__(self, surrogate, card: ModelCard, loa_net=None):
         self.surrogate = surrogate
         self.card = card
+        # Line of action is a separate full-coordinate network (see surrogate.LineOfActionNet):
+        # the grouped length/moment-arm surrogate cannot represent a ground-frame direction that
+        # turns with proximal coordinates it never sees. Optional so older/loa-free bundles load.
+        self.loa_net = loa_net
 
         # The surrogate is the source of truth for muscle/coordinate order; the card
         # must agree, or the two were paired wrongly (silently wrong lmt/moment arms).
@@ -239,13 +243,26 @@ class MtuModel:
         return out[0] if was_1d else out
 
     def line_of_action(self, q, scales=None) -> np.ndarray:
-        """Unit line of action per muscle; -> (N, n_muscles, 3) or (n_muscles, 3)."""
+        """Unit line of action per muscle; -> (N, n_muscles, 3) or (n_muscles, 3).
+
+        Uses the dedicated full-coordinate `loa_net` when present (the accurate path).
+        Falls back to the primary surrogate's loa head only for legacy bundles that ship
+        no loa network -- that head is not trained and should not be relied on.
+        """
         qt, was_1d = self._as_batch(q, self.n_coordinates, "q")
         st = self._scales_tensor(scales, qt.shape[0])
-        with torch.enable_grad():
-            _length, loa = self.surrogate(qt, st)
+        with torch.no_grad():
+            if self.loa_net is not None:
+                loa = self.loa_net(qt, st)
+            else:
+                _length, loa = self.surrogate(qt, st)
         out = loa.detach().cpu().numpy().astype(float)
         return out[0] if was_1d else out
+
+    @property
+    def has_line_of_action(self) -> bool:
+        """True when a trained line-of-action network is attached."""
+        return self.loa_net is not None
 
     def lengthening_speed(self, q, qdot, scales=None) -> np.ndarray:
         """L_dot = (dlmt/dq).qdot = -(r . qdot); -> (N, n_muscles) or (n_muscles,).

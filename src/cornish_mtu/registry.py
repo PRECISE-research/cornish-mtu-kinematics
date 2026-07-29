@@ -81,11 +81,18 @@ def load_card(name: str) -> ModelCard:
 
 
 def load_model(name: str, device: str = "cpu"):
-    """Load a bundle into an `MtuModel`. Needs only `card.json` + `surrogate.pt`."""
+    """Load a bundle into an `MtuModel`.
+
+    Needs `card.json` + `surrogate.pt` (length + moment arm). If the bundle also ships
+    `loa.pt` (the dedicated line-of-action network) it is attached for `line_of_action`.
+    """
     from cornish_mtu.model import MtuModel
     from cornish_mtu.surrogate import load as load_surrogate
+    from cornish_mtu.surrogate import load_loa
 
     bundle = bundle_dir(name)
     card = ModelCard.from_json(str(bundle / "card.json"))
     surrogate = load_surrogate(str(bundle / "surrogate.pt"), device=device)
-    return MtuModel(surrogate, card)
+    loa_path = bundle / "loa.pt"
+    loa_net = load_loa(str(loa_path), device=device) if loa_path.is_file() else None
+    return MtuModel(surrogate, card, loa_net=loa_net)

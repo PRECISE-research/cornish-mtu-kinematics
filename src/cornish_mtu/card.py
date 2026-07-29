@@ -44,6 +44,8 @@ class ModelCard:
     metrics: dict = field(default_factory=dict)
     # {filename, sha256, seed, validation_fraction} -- enough to recover the held-out split.
     samples: dict = field(default_factory=dict)
+    # Line of action is a separate network (loa.pt); this records its presence + config.
+    loa: dict = field(default_factory=dict)
 
     created: str = ""
     notes: str = ""

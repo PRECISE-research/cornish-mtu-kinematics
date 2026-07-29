@@ -151,6 +151,23 @@
     "seed": 20260721,
     "validation_fraction": 0.15
   },
+  "loa": {
+    "trained": true,
+    "network": "LineOfActionNet (full coordinates)",
+    "training": {
+      "hidden_layers": 2,
+      "hidden_width": 256,
+      "activation": "silu",
+      "learning_rate": 0.001,
+      "weight_decay": 1e-06,
+      "batch_size": 512,
+      "epochs": 300,
+      "moment_arm_weight": 1.0,
+      "loa_weight": 0.1,
+      "seed": 20260721,
+      "validation_fraction": 0.15
+    }
+  },
   "created": "2026-07-28",
   "notes": "Grouped surrogate (one sub-network per muscle group). Aggregate accuracy beats Cornish et al.; the worst-case error is on wrapping muscles (glmax1/gasmed) at ROM extremes -- see validation.md.",
   "card_version": 1

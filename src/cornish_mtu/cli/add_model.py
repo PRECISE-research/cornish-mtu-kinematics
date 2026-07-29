@@ -49,6 +49,10 @@ def main() -> None:
     ap.add_argument("--samples", default=None,
                     help="reuse an existing samples.npz instead of sampling OpenSim "
                          "(e.g. to retrain an existing model without re-sampling)")
+    ap.add_argument("--loa-only", action="store_true",
+                    help="retrofit an EXISTING bundle: keep its surrogate.pt (length + moment "
+                         "arm), (re)train ONLY the line-of-action network -> loa.pt, and refresh "
+                         "the card + validation report. Requires --samples.")
     args = ap.parse_args()
 
     # OpenSim-backed imports deferred so --help stays engine-free.
@@ -56,8 +60,8 @@ def main() -> None:
     from cornish_mtu.registry import default_models_root
     from cornish_mtu.sampling import build_plan, sample
     from cornish_mtu.surrogate import (
-        SurrogateConfig, derive_groups, evaluate, load_dataset, restrict_to_coordinates,
-        save, train_grouped,
+        SurrogateConfig, derive_groups, evaluate, load, load_dataset,
+        restrict_to_coordinates, save, save_loa, train_grouped, train_loa,
     )
     from cornish_mtu.card import ModelCard
     from cornish_mtu.validation import generate_report
@@ -88,16 +92,41 @@ def main() -> None:
 
     data = restrict_to_coordinates(data, plan.coordinate_names)
     groups = derive_groups(plan.spanned)
-    print(f"{len(groups)} muscle groups; training...")
 
     cfg = SurrogateConfig(hidden_layers=args.layers, hidden_width=args.width,
                           activation=args.activation, batch_size=args.batch_size,
                           epochs=args.epochs, seed=args.seed)
+
+    # -- retrofit an existing bundle with just the line-of-action network ----
+    if args.loa_only:
+        surrogate_path = os.path.join(bundle, "surrogate.pt")
+        card_path = os.path.join(bundle, "card.json")
+        if not (os.path.exists(surrogate_path) and os.path.exists(card_path)):
+            raise SystemExit("--loa-only needs an existing bundle (surrogate.pt + card.json)")
+        _ = load(surrogate_path)  # sanity: the primary loads
+        print("training line-of-action network (retrofit; keeping length + moment arm)...")
+        loa_net, _lh, _ls = train_loa(data, cfg, device=args.device)
+        save_loa(loa_net, os.path.join(bundle, "loa.pt"), data)
+
+        card = ModelCard.from_json(card_path)
+        card.loa = {"trained": True, "network": "LineOfActionNet (full coordinates)",
+                    "training": {**cfg.__dict__}}
+        card.to_json(card_path)
+        print("writing validation report...")
+        generate_report(args.name)
+        print(f"done (loa-only): {bundle}")
+        return
+
+    # -- full build: length + moment arm, then line of action ----------------
+    print(f"{len(groups)} muscle groups; training length + moment arm...")
     model, _history, split = train_grouped(data, groups, cfg, device=args.device)
     metrics = evaluate(model, data, split["validation"].numpy(), device=args.device)
     print("validation:", {k: round(v, 6) for k, v in metrics.items()})
-
     save(model, os.path.join(bundle, "surrogate.pt"), data, metrics)
+
+    print("training line-of-action network (full coordinates)...")
+    loa_net, _lh, _ls = train_loa(data, cfg, device=args.device)
+    save_loa(loa_net, os.path.join(bundle, "loa.pt"), data)
 
     card = ModelCard(
         name=args.name,
@@ -115,6 +144,8 @@ def main() -> None:
                  "seed": cfg.seed, "validation_fraction": cfg.validation_fraction},
         created=datetime.date.today().isoformat(),
         notes="Built by cornish-mtu-add-model.",
+        loa={"trained": True, "network": "LineOfActionNet (full coordinates)",
+             "training": {**cfg.__dict__}},
     )
     card.to_json(os.path.join(bundle, "card.json"))
 

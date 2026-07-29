@@ -642,12 +642,12 @@ def train_grouped(dataset: dict, groups, config: SurrogateConfig,
     scales = torch.tensor(dataset["scale_factors"], dtype=torch.float32)
     lengths = torch.tensor(dataset["lmt"], dtype=torch.float32)
     arms = torch.tensor(dataset["moment_arms"], dtype=torch.float32)
-    # Line of action IS trained here. Omitting it (an earlier version took
-    # `predicted_length, _ = model(...)`) left the loa head at random init, so the
-    # grouped surrogate's mLOA was ~90 deg off OpenSim -- a silent, disqualifying bug
-    # for anyone using the line of action. Guarded now by test_line_of_action_is_trustworthy.
-    loa = torch.tensor(dataset["line_of_action"], dtype=torch.float32)
     mask = torch.tensor(dataset["spanned_mask"], dtype=torch.bool)
+    # NB: line of action is NOT trained here. It is a ground-frame direction that
+    # depends on the whole proximal chain's orientation -- not just the coordinates a
+    # muscle's LENGTH spans -- so the grouped, per-span design cannot represent it (the
+    # target varies with inputs each sub-network never sees). It is trained instead by a
+    # separate full-coordinate network (`LineOfActionNet` / `train_loa`).
 
     n = coordinates.shape[0]
     generator = torch.Generator().manual_seed(config.seed)
@@ -682,7 +682,7 @@ def train_grouped(dataset: dict, groups, config: SurrogateConfig,
     history = []
     for epoch in range(config.epochs):
         model.train()
-        totals = np.zeros(3)
+        totals = np.zeros(2)
         count = 0
         perm = train_idx[torch.randperm(len(train_idx), generator=generator)]
         for start in range(0, len(perm), config.batch_size):
@@ -691,34 +691,150 @@ def train_grouped(dataset: dict, groups, config: SurrogateConfig,
             s_in = scales[batch].to(device)
             target_length = lengths[batch].to(device)
             target_arm = arms[batch].to(device)
-            target_loa = loa[batch].to(device)
 
-            predicted_length, predicted_loa = model(q, s_in)
+            predicted_length, _ = model(q, s_in)
             loss_length = (((predicted_length - target_length) / length_scale) ** 2).mean()
 
             predicted_arm = model.moment_arms(q, s_in, create_graph=True)
             arm_error = ((predicted_arm - target_arm) / arm_scale)[:, mask_device]
             loss_arm = (arm_error ** 2).mean()
 
-            loss_loa = torch.nn.functional.mse_loss(predicted_loa, target_loa)
-
-            loss = (loss_length
-                    + config.moment_arm_weight * loss_arm
-                    + config.loa_weight * loss_loa)
+            loss = loss_length + config.moment_arm_weight * loss_arm
             optimiser.zero_grad(set_to_none=True)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 5.0)
             optimiser.step()
 
-            totals += [loss_length.item(), loss_arm.item(), loss_loa.item()]
+            totals += [loss_length.item(), loss_arm.item()]
             count += 1
 
         record = {"epoch": epoch, "length": totals[0] / max(count, 1),
-                  "arm": totals[1] / max(count, 1), "loa": totals[2] / max(count, 1)}
-        schedule.step(record["length"] + record["arm"] + record["loa"])
+                  "arm": totals[1] / max(count, 1)}
+        schedule.step(record["length"] + record["arm"])
         history.append(record)
         if progress and (epoch % 10 == 0 or epoch == config.epochs - 1):
-            print(f"  epoch {epoch:4d}  lmt {record['length']:.4e}  "
-                  f"r {record['arm']:.4e}  loa {record['loa']:.4e}")
+            print(f"  epoch {epoch:4d}  lmt {record['length']:.4e}  r {record['arm']:.4e}")
 
     return model, history, {"train": train_idx, "validation": val_idx}
+
+
+# ---------------------------------------------------------------------------
+# Line of action -- a separate, full-coordinate network
+# ---------------------------------------------------------------------------
+
+
+class LineOfActionNet(nn.Module):
+    """Muscle line of action (unit vector, in ground) from ALL coordinates + scales.
+
+    The line of action is a direction in the GROUND frame, so it depends on the whole
+    proximal chain's orientation -- not only the coordinates a muscle's length spans.
+    A single full-coordinate network can represent that; the grouped, per-span
+    length/moment-arm surrogate cannot (its sub-networks never see the proximal
+    coordinates the direction turns with). So this is trained independently, and the
+    length + moment-arm surrogate is left untouched.
+    """
+
+    def __init__(self, n_coordinates, n_scales, n_muscles, config,
+                 input_mean=None, input_std=None):
+        super().__init__()
+        self.n_coordinates = n_coordinates
+        self.n_scales = n_scales
+        self.n_muscles = n_muscles
+        self.config = config
+
+        n_in = n_coordinates + n_scales
+        self.input_norm = Standardiser(
+            input_mean if input_mean is not None else torch.zeros(n_in),
+            input_std if input_std is not None else torch.ones(n_in),
+        )
+        act = {"gelu": nn.GELU, "silu": nn.SiLU, "tanh": nn.Tanh}[config.activation]
+        layers: list[nn.Module] = [nn.Linear(n_in, config.hidden_width), act()]
+        for _ in range(config.hidden_layers - 1):
+            layers += [nn.Linear(config.hidden_width, config.hidden_width), act()]
+        self.trunk = nn.Sequential(*layers)
+        self.head = nn.Linear(config.hidden_width, n_muscles * 3)
+
+    def forward(self, coordinates: torch.Tensor, scales: torch.Tensor) -> torch.Tensor:
+        features = self.input_norm(torch.cat([coordinates, scales], dim=-1))
+        loa = self.head(self.trunk(features)).reshape(*features.shape[:-1], self.n_muscles, 3)
+        return loa / loa.norm(dim=-1, keepdim=True).clamp_min(1e-8)
+
+
+def train_loa(dataset: dict, config: SurrogateConfig, device: str = "cuda",
+              progress: bool = True):
+    """Train the standalone line-of-action network on the FULL coordinate vector.
+
+    Direction loss `1 - cos(angle)` between predicted and OpenSim unit vectors -- the
+    natural, well-conditioned objective for unit outputs. Reuses `SurrogateConfig` for
+    architecture/optimisation; independent of the length/moment-arm surrogate.
+    """
+    torch.manual_seed(config.seed)
+    device = device if torch.cuda.is_available() else "cpu"
+
+    coordinates = torch.tensor(dataset["coordinates"], dtype=torch.float32)
+    scales = torch.tensor(dataset["scale_factors"], dtype=torch.float32)
+    loa = torch.tensor(dataset["line_of_action"], dtype=torch.float32)
+
+    n = coordinates.shape[0]
+    generator = torch.Generator().manual_seed(config.seed)
+    order = torch.randperm(n, generator=generator)
+    n_val = int(n * config.validation_fraction)
+    val_idx, train_idx = order[:n_val], order[n_val:]
+
+    full = torch.cat([coordinates[train_idx], scales[train_idx]], dim=-1)
+    net = LineOfActionNet(
+        coordinates.shape[1], scales.shape[1], loa.shape[1], config,
+        input_mean=full.mean(0), input_std=full.std(0),
+    ).to(device)
+
+    optimiser = torch.optim.AdamW(net.parameters(), lr=config.learning_rate,
+                                  weight_decay=config.weight_decay)
+    schedule = torch.optim.lr_scheduler.CosineAnnealingLR(optimiser, T_max=config.epochs)
+
+    history = []
+    for epoch in range(config.epochs):
+        net.train()
+        total = 0.0
+        count = 0
+        perm = train_idx[torch.randperm(len(train_idx), generator=generator)]
+        for start in range(0, len(perm), config.batch_size):
+            batch = perm[start:start + config.batch_size]
+            q = coordinates[batch].to(device)
+            s = scales[batch].to(device)
+            target = loa[batch].to(device)
+            predicted = net(q, s)
+            loss = (1.0 - (predicted * target).sum(-1)).mean()   # mean (1 - cos)
+            optimiser.zero_grad(set_to_none=True)
+            loss.backward()
+            optimiser.step()
+            total += loss.item()
+            count += 1
+        schedule.step()
+        record = {"epoch": epoch, "loa": total / max(count, 1)}
+        history.append(record)
+        if progress and (epoch % 10 == 0 or epoch == config.epochs - 1):
+            print(f"  epoch {epoch:4d}  loa(1-cos) {record['loa']:.4e}")
+
+    return net, history, {"train": train_idx, "validation": val_idx}
+
+
+def save_loa(net: LineOfActionNet, path: str, dataset: dict) -> None:
+    torch.save({
+        "state_dict": net.state_dict(),
+        "config": asdict(net.config),
+        "n_coordinates": net.n_coordinates,
+        "n_scales": net.n_scales,
+        "n_muscles": net.n_muscles,
+        "coordinate_names": dataset["coordinate_names"],
+        "muscle_names": dataset["muscle_names"],
+    }, path)
+
+
+def load_loa(path: str, device: str = "cpu") -> LineOfActionNet:
+    blob = torch.load(path, map_location=device, weights_only=False)
+    net = LineOfActionNet(blob["n_coordinates"], blob["n_scales"], blob["n_muscles"],
+                          SurrogateConfig(**blob["config"]))
+    net.load_state_dict(blob["state_dict"])
+    net.to(device)
+    net.eval()
+    return net

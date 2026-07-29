@@ -1,0 +1,171 @@
+# Validation — `rajagopal2016`
+
+Predicted vs OpenSim. **Aggregate** figures use the held-out split of the cached samples (engine-free); the **per-muscle length-vs-DOF** figures are live OpenSim sweeps at scale=1 with other coordinates held at their defaults. Figures follow Cornish et al. (2024).
+
+## Provenance
+
+- Source model: `Rajagopal2016.osim` (sha256 `3f5c5f23e486…`)
+- OpenSim: version 4.5.2-2025-06-25-ee2f2a2, build date 14:03:28 Oct 23 2025
+- Muscles: 80 · Coordinates: 10 · Scale segments: 14
+- Held-out samples scored: 18000
+
+## Aggregate accuracy (held-out)
+
+| quantity | MAE | max | median rel |
+|---|---|---|---|
+| length | 0.192 mm | 236.50 mm | 0.033% |
+| moment arm | 0.163 mm | 53.88 mm | — |
+
+Cornish et al. report median ~0.1% (length) and <0.4% (moment arm).
+
+![length](validation/length_scatter.png)
+![moment arm](validation/moment_arm_scatter.png)
+![per-muscle length RMSE](validation/per_muscle_rmse.png)
+![error distributions](validation/error_hist.png)
+
+## Line of action
+
+Surrogate mLOA vs OpenSim on the held-out split: **median 1.74°**, p95 7.80°. (An untrained loa head reads ~90°, i.e. random — this is the check that catches it.)
+
+![line of action](validation/loa_error_hist.png)
+![per-muscle mLOA error](validation/per_muscle_loa_error.png)
+
+## Per-muscle length vs DOF (live OpenSim, scale=1)
+
+Surrogate (dashed) vs live OpenSim (solid), one panel per spanned coordinate, other coordinates at their defaults.
+
+<details><summary><b>group: hip_adduction_r, hip_flexion_r, hip_rotation_r</b> (18 muscles)</summary>
+
+![addbrev_r](validation/muscles/addbrev_r.png)
+![addlong_r](validation/muscles/addlong_r.png)
+![addmagDist_r](validation/muscles/addmagDist_r.png)
+![addmagIsch_r](validation/muscles/addmagIsch_r.png)
+![addmagMid_r](validation/muscles/addmagMid_r.png)
+![addmagProx_r](validation/muscles/addmagProx_r.png)
+![glmax1_r](validation/muscles/glmax1_r.png)
+![glmax2_r](validation/muscles/glmax2_r.png)
+![glmax3_r](validation/muscles/glmax3_r.png)
+![glmed1_r](validation/muscles/glmed1_r.png)
+![glmed2_r](validation/muscles/glmed2_r.png)
+![glmed3_r](validation/muscles/glmed3_r.png)
+![glmin1_r](validation/muscles/glmin1_r.png)
+![glmin2_r](validation/muscles/glmin2_r.png)
+![glmin3_r](validation/muscles/glmin3_r.png)
+![iliacus_r](validation/muscles/iliacus_r.png)
+![piri_r](validation/muscles/piri_r.png)
+![psoas_r](validation/muscles/psoas_r.png)
+
+</details>
+
+<details><summary><b>group: hip_adduction_l, hip_flexion_l, hip_rotation_l</b> (18 muscles)</summary>
+
+![addbrev_l](validation/muscles/addbrev_l.png)
+![addlong_l](validation/muscles/addlong_l.png)
+![addmagDist_l](validation/muscles/addmagDist_l.png)
+![addmagIsch_l](validation/muscles/addmagIsch_l.png)
+![addmagMid_l](validation/muscles/addmagMid_l.png)
+![addmagProx_l](validation/muscles/addmagProx_l.png)
+![glmax1_l](validation/muscles/glmax1_l.png)
+![glmax2_l](validation/muscles/glmax2_l.png)
+![glmax3_l](validation/muscles/glmax3_l.png)
+![glmed1_l](validation/muscles/glmed1_l.png)
+![glmed2_l](validation/muscles/glmed2_l.png)
+![glmed3_l](validation/muscles/glmed3_l.png)
+![glmin1_l](validation/muscles/glmin1_l.png)
+![glmin2_l](validation/muscles/glmin2_l.png)
+![glmin3_l](validation/muscles/glmin3_l.png)
+![iliacus_l](validation/muscles/iliacus_l.png)
+![piri_l](validation/muscles/piri_l.png)
+![psoas_l](validation/muscles/psoas_l.png)
+
+</details>
+
+<details><summary><b>group: ankle_angle_r</b> (9 muscles)</summary>
+
+![edl_r](validation/muscles/edl_r.png)
+![ehl_r](validation/muscles/ehl_r.png)
+![fdl_r](validation/muscles/fdl_r.png)
+![fhl_r](validation/muscles/fhl_r.png)
+![perbrev_r](validation/muscles/perbrev_r.png)
+![perlong_r](validation/muscles/perlong_r.png)
+![soleus_r](validation/muscles/soleus_r.png)
+![tibant_r](validation/muscles/tibant_r.png)
+![tibpost_r](validation/muscles/tibpost_r.png)
+
+</details>
+
+<details><summary><b>group: ankle_angle_l</b> (9 muscles)</summary>
+
+![edl_l](validation/muscles/edl_l.png)
+![ehl_l](validation/muscles/ehl_l.png)
+![fdl_l](validation/muscles/fdl_l.png)
+![fhl_l](validation/muscles/fhl_l.png)
+![perbrev_l](validation/muscles/perbrev_l.png)
+![perlong_l](validation/muscles/perlong_l.png)
+![soleus_l](validation/muscles/soleus_l.png)
+![tibant_l](validation/muscles/tibant_l.png)
+![tibpost_l](validation/muscles/tibpost_l.png)
+
+</details>
+
+<details><summary><b>group: hip_adduction_r, hip_flexion_r, hip_rotation_r, knee_angle_r</b> (7 muscles)</summary>
+
+![bflh_r](validation/muscles/bflh_r.png)
+![grac_r](validation/muscles/grac_r.png)
+![recfem_r](validation/muscles/recfem_r.png)
+![sart_r](validation/muscles/sart_r.png)
+![semimem_r](validation/muscles/semimem_r.png)
+![semiten_r](validation/muscles/semiten_r.png)
+![tfl_r](validation/muscles/tfl_r.png)
+
+</details>
+
+<details><summary><b>group: hip_adduction_l, hip_flexion_l, hip_rotation_l, knee_angle_l</b> (7 muscles)</summary>
+
+![bflh_l](validation/muscles/bflh_l.png)
+![grac_l](validation/muscles/grac_l.png)
+![recfem_l](validation/muscles/recfem_l.png)
+![sart_l](validation/muscles/sart_l.png)
+![semimem_l](validation/muscles/semimem_l.png)
+![semiten_l](validation/muscles/semiten_l.png)
+![tfl_l](validation/muscles/tfl_l.png)
+
+</details>
+
+<details><summary><b>group: knee_angle_r</b> (4 muscles)</summary>
+
+![bfsh_r](validation/muscles/bfsh_r.png)
+![vasint_r](validation/muscles/vasint_r.png)
+![vaslat_r](validation/muscles/vaslat_r.png)
+![vasmed_r](validation/muscles/vasmed_r.png)
+
+</details>
+
+<details><summary><b>group: knee_angle_l</b> (4 muscles)</summary>
+
+![bfsh_l](validation/muscles/bfsh_l.png)
+![vasint_l](validation/muscles/vasint_l.png)
+![vaslat_l](validation/muscles/vaslat_l.png)
+![vasmed_l](validation/muscles/vasmed_l.png)
+
+</details>
+
+<details><summary><b>group: ankle_angle_r, knee_angle_r</b> (2 muscles)</summary>
+
+![gaslat_r](validation/muscles/gaslat_r.png)
+![gasmed_r](validation/muscles/gasmed_r.png)
+
+</details>
+
+<details><summary><b>group: ankle_angle_l, knee_angle_l</b> (2 muscles)</summary>
+
+![gaslat_l](validation/muscles/gaslat_l.png)
+![gasmed_l](validation/muscles/gasmed_l.png)
+
+</details>
+
+## Known limitation
+
+The largest errors are on **wrapping muscles** (e.g. `glmax1`, `gasmed`) at range-of-motion extremes, where the surrogate smooths OpenSim's wrapping discontinuities (algorithm artefacts) rather than reproducing them. Aggregate accuracy still beats the reference. See the B1/C1 xfails in the test suite.
+
+_Notes: Grouped surrogate (one sub-network per muscle group). Aggregate accuracy beats Cornish et al.; the worst-case error is on wrapping muscles (glmax1/gasmed) at ROM extremes -- see validation.md._

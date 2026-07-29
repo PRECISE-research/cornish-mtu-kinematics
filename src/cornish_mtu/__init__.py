@@ -26,6 +26,7 @@ from cornish_mtu.registry import (
 )
 from cornish_mtu.surrogate import (
     GroupedMtuSurrogate,
+    LineOfActionNet,
     MtuSurrogate,
     Standardiser,
     SurrogateConfig,
@@ -33,10 +34,13 @@ from cornish_mtu.surrogate import (
     evaluate,
     load,
     load_dataset,
+    load_loa,
     restrict_to_coordinates,
     save,
+    save_loa,
     train,
     train_grouped,
+    train_loa,
 )
 
 __all__ = [
@@ -51,6 +55,7 @@ __all__ = [
     "ModelCard",
     # low-level surrogate
     "GroupedMtuSurrogate",
+    "LineOfActionNet",
     "MtuSurrogate",
     "Standardiser",
     "SurrogateConfig",
@@ -58,10 +63,13 @@ __all__ = [
     "evaluate",
     "load",
     "load_dataset",
+    "load_loa",
     "restrict_to_coordinates",
     "save",
+    "save_loa",
     "train",
     "train_grouped",
+    "train_loa",
     # lazily provided (import OpenSim on first access) -- see __getattr__
     "build_plan",
     "sample",

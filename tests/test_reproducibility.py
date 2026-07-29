@@ -85,22 +85,37 @@ def test_grouped_training_pipeline_round_trips(smoke_samples_path, tmp_path):
                           reloaded.moment_arms(q, s).detach(), atol=1e-10)
 
 
-def test_grouped_training_trains_the_loa_head(smoke_samples_path):
-    """train_grouped must optimise the line-of-action head, not discard it.
+def test_train_loa_learns_a_learnable_direction():
+    """The standalone line-of-action network reduces its 1-cos loss on a learnable target.
 
-    The shipped surrogate once had a random mLOA (~89 deg off OpenSim) because
-    train_grouped took `predicted_length, _ = model(...)`. This guards against that
-    regression: the loa term must appear in the history and fall over training.
+    Line of action is a separate full-coordinate network (`train_loa`), not a head of the
+    grouped length/moment-arm surrogate -- because it is a ground-frame direction that
+    depends on all coordinates, not just a muscle's spanning set. This uses a synthetic
+    dataset whose line of action IS a deterministic function of every coordinate (so it is
+    learnable) and guards that the net actually trains. Engine-free, no data files.
     """
-    data = load_dataset(smoke_samples_path)
-    groups = derive_groups(_spanned_from_dataset(data))
-    cfg = SurrogateConfig(hidden_layers=2, hidden_width=32, activation="silu",
-                          batch_size=32, epochs=12, seed=20260721)
-    _model, history, _split = train_grouped(data, groups, cfg, device="cpu", progress=False)
+    import numpy as np
 
-    assert "loa" in history[0], "train_grouped must track the loa loss"
-    assert history[-1]["loa"] < history[0]["loa"], (
-        "the loa loss did not decrease -- the loa head is not being trained")
+    from cornish_mtu.surrogate import train_loa
+
+    rng = np.random.default_rng(0)
+    n, n_coord, n_muscle = 400, 4, 3
+    coords = rng.standard_normal((n, n_coord)).astype("float32")
+    mixing = rng.standard_normal((n_muscle, 3, n_coord))
+    raw = np.einsum("mxc,nc->nmx", mixing, coords)
+    loa = (raw / np.linalg.norm(raw, axis=-1, keepdims=True)).astype("float32")
+    data = {
+        "coordinates": coords,
+        "scale_factors": np.ones((n, 1), "float32"),
+        "line_of_action": loa,
+        "coordinate_names": np.array([f"c{i}" for i in range(n_coord)]),
+        "muscle_names": np.array([f"m{i}" for i in range(n_muscle)]),
+    }
+    cfg = SurrogateConfig(hidden_layers=2, hidden_width=64, activation="silu",
+                          batch_size=64, epochs=40, seed=1)
+    _net, history, _split = train_loa(data, cfg, device="cpu", progress=False)
+    assert history[-1]["loa"] < 0.5 * history[0]["loa"], (
+        "the line-of-action network failed to learn a learnable target")
 
 
 @pytest.mark.skipif(not SLOW,

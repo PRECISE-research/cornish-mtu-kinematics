@@ -142,7 +142,13 @@ cornish-mtu-validate rajagopal2016             # full report (live section requi
 cornish-mtu-validate rajagopal2016 --no-live   # aggregate report only, no OpenSim required
 ```
 
-The report is written to `models/<name>/validation.md`.
+The report is written to `models/<name>/validation.md` — see
+[the Rajagopal report](models/rajagopal2016/validation.md).
+
+Line of action is modelled by a **separate, full-coordinate network** (`loa.pt`), not a head
+of the length/moment-arm surrogate: it is a ground-frame direction that depends on the whole
+proximal chain, not only a muscle's spanning coordinates. On Rajagopal it agrees with OpenSim
+to a **median 1.7°**.
 
 ## Building a new model
 
