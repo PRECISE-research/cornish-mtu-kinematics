@@ -91,6 +91,16 @@ def _metrics(pred_len, true_len, pred_arm, true_arm, mask, loa_deg) -> dict:
     err_len = np.abs(pred_len - true_len)
     rel = err_len / np.clip(np.abs(true_len), 1e-6, None)
     arm_err = np.abs(pred_arm - true_arm)[:, mask]
+
+    # Relative moment-arm error cannot be pointwise |dr|/|r| the way length's can: a
+    # moment arm legitimately crosses zero, and dividing by it there produces an
+    # arbitrarily large number that says nothing about accuracy. It is normalised instead
+    # by each (muscle, coordinate) pair's PEAK |moment arm| over the same samples -- the
+    # magnitude that pair actually reaches -- so the figure reads as "error as a fraction
+    # of what this moment arm is worth". Length keeps the pointwise definition, since
+    # musculotendon length is strictly positive and far from zero.
+    peak = np.abs(true_arm).max(axis=0)
+    arm_rel = (np.abs(pred_arm - true_arm) / np.clip(peak, 1e-6, None))[:, mask]
     return {
         "n_val": int(true_len.shape[0]),
         "length_mae_m": float(err_len.mean()),
@@ -103,6 +113,7 @@ def _metrics(pred_len, true_len, pred_arm, true_arm, mask, loa_deg) -> dict:
         "moment_arm_mae_m": float(arm_err.mean()),
         "moment_arm_p95_m": float(np.percentile(arm_err, 95)),
         "moment_arm_max_m": float(arm_err.max()),
+        "moment_arm_median_rel": float(np.median(arm_rel)),
         "loa_median_deg": float(np.median(loa_deg)),
         "loa_p95_deg": float(np.percentile(loa_deg, 95)),
     }
@@ -542,11 +553,18 @@ def _write_markdown(name, card, metrics, out_dir, model, live_done, live_note,
         f"| {metrics['length_median_rel']*100:.3f}% |",
         f"| moment arm | {metrics['moment_arm_mae_m']*1e3:.3f} mm "
         f"| {metrics['moment_arm_p95_m']*1e3:.3f} mm "
-        f"| {metrics['moment_arm_max_m']*1e3:.2f} mm | — |",
+        f"| {metrics['moment_arm_max_m']*1e3:.2f} mm "
+        f"| {metrics['moment_arm_median_rel']*100:.3f}% |",
         "",
         "Cornish et al. report median ~0.1% (length) and <0.4% (moment arm). **p95 is the "
         "honest headline**: a fraction of a percent of sampled poses are anatomically "
         "impossible, and OpenSim's path degenerates there, which sets `max`.",
+        "",
+        "The two relative errors are normalised differently, of necessity. Length is "
+        "pointwise (`|Δl| / l`), which is well defined because musculotendon length is "
+        "strictly positive. A moment arm legitimately passes through zero, so the same "
+        "ratio would be unbounded there; it is normalised instead by each "
+        "muscle-coordinate pair's **peak |moment arm|** over the same samples.",
         "",
         "![length](validation/length_scatter.png)",
         "![moment arm](validation/moment_arm_scatter.png)",

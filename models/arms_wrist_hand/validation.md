@@ -22,9 +22,11 @@ Scored on 2,250 held-out samples (the full held-out split).
 | quantity | MAE | p95 | max | median rel |
 |---|---|---|---|---|
 | length | 0.642 mm | 0.528 mm | 460.38 mm | 0.005% |
-| moment arm | 0.131 mm | 0.385 mm | 273.39 mm | — |
+| moment arm | 0.131 mm | 0.385 mm | 273.39 mm | 0.331% |
 
 Cornish et al. report median ~0.1% (length) and <0.4% (moment arm). **p95 is the honest headline**: a fraction of a percent of sampled poses are anatomically impossible, and OpenSim's path degenerates there, which sets `max`.
+
+The two relative errors are normalised differently, of necessity. Length is pointwise (`|Δl| / l`), which is well defined because musculotendon length is strictly positive. A moment arm legitimately passes through zero, so the same ratio would be unbounded there; it is normalised instead by each muscle-coordinate pair's **peak |moment arm|** over the same samples.
 
 ![length](validation/length_scatter.png)
 ![moment arm](validation/moment_arm_scatter.png)
