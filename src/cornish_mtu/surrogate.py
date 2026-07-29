@@ -642,6 +642,11 @@ def train_grouped(dataset: dict, groups, config: SurrogateConfig,
     scales = torch.tensor(dataset["scale_factors"], dtype=torch.float32)
     lengths = torch.tensor(dataset["lmt"], dtype=torch.float32)
     arms = torch.tensor(dataset["moment_arms"], dtype=torch.float32)
+    # Line of action IS trained here. Omitting it (an earlier version took
+    # `predicted_length, _ = model(...)`) left the loa head at random init, so the
+    # grouped surrogate's mLOA was ~90 deg off OpenSim -- a silent, disqualifying bug
+    # for anyone using the line of action. Guarded now by test_line_of_action_is_trustworthy.
+    loa = torch.tensor(dataset["line_of_action"], dtype=torch.float32)
     mask = torch.tensor(dataset["spanned_mask"], dtype=torch.bool)
 
     n = coordinates.shape[0]
@@ -677,7 +682,7 @@ def train_grouped(dataset: dict, groups, config: SurrogateConfig,
     history = []
     for epoch in range(config.epochs):
         model.train()
-        totals = np.zeros(2)
+        totals = np.zeros(3)
         count = 0
         perm = train_idx[torch.randperm(len(train_idx), generator=generator)]
         for start in range(0, len(perm), config.batch_size):
@@ -686,28 +691,34 @@ def train_grouped(dataset: dict, groups, config: SurrogateConfig,
             s_in = scales[batch].to(device)
             target_length = lengths[batch].to(device)
             target_arm = arms[batch].to(device)
+            target_loa = loa[batch].to(device)
 
-            predicted_length, _ = model(q, s_in)
+            predicted_length, predicted_loa = model(q, s_in)
             loss_length = (((predicted_length - target_length) / length_scale) ** 2).mean()
 
             predicted_arm = model.moment_arms(q, s_in, create_graph=True)
             arm_error = ((predicted_arm - target_arm) / arm_scale)[:, mask_device]
             loss_arm = (arm_error ** 2).mean()
 
-            loss = loss_length + config.moment_arm_weight * loss_arm
+            loss_loa = torch.nn.functional.mse_loss(predicted_loa, target_loa)
+
+            loss = (loss_length
+                    + config.moment_arm_weight * loss_arm
+                    + config.loa_weight * loss_loa)
             optimiser.zero_grad(set_to_none=True)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 5.0)
             optimiser.step()
 
-            totals += [loss_length.item(), loss_arm.item()]
+            totals += [loss_length.item(), loss_arm.item(), loss_loa.item()]
             count += 1
 
         record = {"epoch": epoch, "length": totals[0] / max(count, 1),
-                  "arm": totals[1] / max(count, 1)}
-        schedule.step(record["length"] + record["arm"])
+                  "arm": totals[1] / max(count, 1), "loa": totals[2] / max(count, 1)}
+        schedule.step(record["length"] + record["arm"] + record["loa"])
         history.append(record)
         if progress and (epoch % 10 == 0 or epoch == config.epochs - 1):
-            print(f"  epoch {epoch:4d}  lmt {record['length']:.4e}  r {record['arm']:.4e}")
+            print(f"  epoch {epoch:4d}  lmt {record['length']:.4e}  "
+                  f"r {record['arm']:.4e}  loa {record['loa']:.4e}")
 
     return model, history, {"train": train_idx, "validation": val_idx}

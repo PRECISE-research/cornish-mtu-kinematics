@@ -1,15 +1,18 @@
-"""Generate a per-model validation report (Cornish et al. style), engine-free.
+"""Generate a per-model validation report (Cornish et al. style).
 
-Ground truth is the **held-out split** of the bundle's cached OpenSim samples --
-recovered exactly from the card's seed + validation fraction, the same split
-`train_grouped` set aside -- so no OpenSim is needed to validate. The surrogate is
-evaluated at the *sampled* anthropometric scale factors (not scale=1), because that
-is what the recorded `lmt`/`r`/`mLOA` were computed at.
+Two halves:
 
-Writes `models/<name>/validation.md` plus the PNGs it embeds, mirroring the figures
-in Cornish et al. (2024): predicted-vs-OpenSim scatter for length and moment arm,
-line-of-action angular error, per-muscle RMSE, error distributions, and example
-ROM-sweep curves.
+* **Aggregate accuracy (engine-free)** on the held-out split of the cached OpenSim
+  samples -- recovered exactly from the card's seed -- for length, moment arm and
+  line of action. No OpenSim needed. This is where the trustworthiness numbers
+  come from, so a checkout with only torch can still validate.
+* **Per-muscle length vs DOF (live OpenSim, single scale)** -- for every muscle,
+  one 2D panel per spanned coordinate, the surrogate overlaid on a live-OpenSim
+  sweep at scale=1 with the other coordinates held at their defaults. Needs OpenSim
+  and the bundle's `.osim`; skipped with a note otherwise.
+
+The line of action is checked explicitly (surrogate mLOA vs OpenSim): it was found
+untrustworthy because `train_grouped` had not been training the loa head.
 """
 
 from __future__ import annotations
@@ -17,31 +20,26 @@ from __future__ import annotations
 import os
 
 import numpy as np
-import torch
 
 from cornish_mtu.registry import bundle_dir, load_model
 from cornish_mtu.surrogate import load_dataset, restrict_to_coordinates
 
-# (muscle, coordinate) pairs shown as ROM-sweep curves, if present in the model.
-_ROM_PAIRS = [
-    ("recfem_r", "knee_angle_r"),
-    ("gasmed_r", "ankle_angle_r"),
-    ("soleus_r", "ankle_angle_r"),
-    ("glmax1_r", "hip_flexion_r"),
-    ("psoas_r", "hip_flexion_r"),
-    ("vasint_r", "knee_angle_r"),
-]
-
 
 def _held_out_split(n: int, seed: int, fraction: float) -> np.ndarray:
     """The exact indices `train_grouped` held out (CPU RNG -> device-independent)."""
+    import torch
     generator = torch.Generator().manual_seed(int(seed))
     order = torch.randperm(n, generator=generator)
     n_val = int(n * float(fraction))
     return order[:n_val].numpy()
 
 
-def _metrics(pred_len, true_len, pred_arm, true_arm, mask):
+def _angular_error_deg(pred_loa: np.ndarray, true_loa: np.ndarray) -> np.ndarray:
+    dot = np.clip((pred_loa * true_loa).sum(-1), -1.0, 1.0)
+    return np.degrees(np.arccos(dot))
+
+
+def _metrics(pred_len, true_len, pred_arm, true_arm, mask, loa_deg) -> dict:
     err_len = np.abs(pred_len - true_len)
     rel = err_len / np.clip(np.abs(true_len), 1e-6, None)
     arm_err = np.abs(pred_arm - true_arm)[:, mask]
@@ -52,16 +50,47 @@ def _metrics(pred_len, true_len, pred_arm, true_arm, mask):
         "length_median_rel": float(np.median(rel)),
         "moment_arm_mae_m": float(arm_err.mean()),
         "moment_arm_max_m": float(arm_err.max()),
+        "loa_median_deg": float(np.median(loa_deg)),
+        "loa_p95_deg": float(np.percentile(loa_deg, 95)),
     }
 
 
-def generate_report(name: str, out_dir: str | None = None,
-                    max_scatter: int = 6000, seed: int = 0,
-                    limit: int | None = None) -> str:
+def line_of_action_error(name: str, limit: int | None = None) -> dict:
+    """Surrogate mLOA vs OpenSim ground truth on the held-out split (engine-free).
+
+    Returns median / mean / p95 angular error in degrees and the per-muscle mean.
+    Exposed separately so a test can assert the line of action is trustworthy
+    without generating the whole report.
+    """
+    model = load_model(name)
+    card = model.info
+    bundle = bundle_dir(name)
+    samples_path = os.path.join(str(bundle), card.samples.get("filename", "samples.npz"))
+    data = restrict_to_coordinates(load_dataset(samples_path), list(model.coordinate_names))
+    n = data["coordinates"].shape[0]
+    val = _held_out_split(n, card.samples.get("seed", card.training.get("seed", 0)),
+                          card.samples.get("validation_fraction",
+                                           card.training.get("validation_fraction", 0.15)))
+    if limit is not None:
+        val = val[:limit]
+    q, scales = data["coordinates"][val], data["scale_factors"][val]
+    loa_deg = _angular_error_deg(model.line_of_action(q, scales), data["line_of_action"][val])
+    return {
+        "median_deg": float(np.median(loa_deg)),
+        "mean_deg": float(loa_deg.mean()),
+        "p95_deg": float(np.percentile(loa_deg, 95)),
+        "per_muscle_deg": loa_deg.mean(0),
+        "muscle_names": list(model.muscle_names),
+    }
+
+
+def generate_report(name: str, out_dir: str | None = None, max_scatter: int = 6000,
+                    seed: int = 0, limit: int | None = None, live: bool = True,
+                    live_muscles=None, live_n: int = 60) -> str:
     """Build `validation.md` + plots for a model bundle. Returns the report path.
 
-    `limit` caps the number of held-out rows evaluated (tests use it for speed);
-    None uses the whole held-out split, which is what the shipped report does.
+    `limit` caps the held-out rows evaluated (tests use it). `live` toggles the
+    per-muscle live-OpenSim section; `live_muscles` restricts it to a subset (tests).
     """
     import matplotlib
     matplotlib.use("Agg")
@@ -74,7 +103,6 @@ def generate_report(name: str, out_dir: str | None = None,
     plot_dir = os.path.join(out_dir, "validation")
     os.makedirs(plot_dir, exist_ok=True)
 
-    # Ground truth, aligned to the surrogate's coordinate order.
     samples_path = os.path.join(str(bundle), card.samples.get("filename", "samples.npz"))
     data = restrict_to_coordinates(load_dataset(samples_path), list(model.coordinate_names))
     assert [str(m) for m in data["muscle_names"]] == list(model.muscle_names), \
@@ -87,123 +115,183 @@ def generate_report(name: str, out_dir: str | None = None,
     if limit is not None:
         val = val[:limit]
 
-    q = data["coordinates"][val]
-    scales = data["scale_factors"][val]
-    true_len = data["lmt"][val]
-    true_arm = data["moment_arms"][val]
-    true_loa = data["line_of_action"][val]
-    mask = np.asarray(data["spanned_mask"], dtype=bool)   # (n_muscles, n_coord)
+    q, scales = data["coordinates"][val], data["scale_factors"][val]
+    true_len, true_arm, true_loa = data["lmt"][val], data["moment_arms"][val], data["line_of_action"][val]
+    mask = np.asarray(data["spanned_mask"], dtype=bool)
 
     pred_len = model.length(q, scales)
     pred_arm = model.moment_arms(q, scales)
     pred_loa = model.line_of_action(q, scales)
-
-    metrics = _metrics(pred_len, true_len, pred_arm, true_arm, mask)
+    loa_deg = _angular_error_deg(pred_loa, true_loa)
+    metrics = _metrics(pred_len, true_len, pred_arm, true_arm, mask, loa_deg)
 
     rng = np.random.default_rng(seed)
 
-    def _subsample(*arrays):
-        flat = arrays[0]
-        if flat.size <= max_scatter:
+    def _sub(*arrays):
+        if arrays[0].size <= max_scatter:
             return arrays
-        idx = rng.choice(flat.size, max_scatter, replace=False)
+        idx = rng.choice(arrays[0].size, max_scatter, replace=False)
         return tuple(a.ravel()[idx] for a in arrays)
 
-    # 1. length scatter -----------------------------------------------------
-    lx, ly = _subsample(true_len, pred_len)
-    fig, ax = plt.subplots(figsize=(4.2, 4.2))
-    ax.scatter(lx, ly, s=3, alpha=0.25, edgecolors="none")
-    lim = [min(lx.min(), ly.min()), max(lx.max(), ly.max())]
-    ax.plot(lim, lim, "k--", lw=1)
-    ax.set_xlabel("OpenSim length (m)"); ax.set_ylabel("surrogate length (m)")
-    ax.set_title(f"Musculotendon length\nRMSE {np.sqrt(((pred_len-true_len)**2).mean())*1e3:.2f} mm, "
-                 f"median rel {metrics['length_median_rel']*100:.3f}%")
-    fig.tight_layout(); fig.savefig(os.path.join(plot_dir, "length_scatter.png"), dpi=120); plt.close(fig)
+    _scatter(plt, plot_dir, "length_scatter.png", *_sub(true_len, pred_len),
+             "OpenSim length (m)", "surrogate length (m)",
+             f"Musculotendon length\nRMSE {np.sqrt(((pred_len-true_len)**2).mean())*1e3:.2f} mm, "
+             f"median rel {metrics['length_median_rel']*100:.3f}%", scale=1.0)
+    _scatter(plt, plot_dir, "moment_arm_scatter.png",
+             *_sub(true_arm[:, mask], pred_arm[:, mask]),
+             "OpenSim moment arm (mm)", "surrogate moment arm (mm)",
+             f"Moment arm (spanned)\nRMSE {np.sqrt(((pred_arm[:,mask]-true_arm[:,mask])**2).mean())*1e3:.2f} mm",
+             scale=1e3)
 
-    # 2. moment-arm scatter (spanned only) ----------------------------------
-    ta = true_arm[:, mask]; pa = pred_arm[:, mask]
-    ax_x, ax_y = _subsample(ta, pa)
-    fig, ax = plt.subplots(figsize=(4.2, 4.2))
-    ax.scatter(ax_x * 1e3, ax_y * 1e3, s=3, alpha=0.25, edgecolors="none")
-    lim = [min(ax_x.min(), ax_y.min()) * 1e3, max(ax_x.max(), ax_y.max()) * 1e3]
-    ax.plot(lim, lim, "k--", lw=1)
-    ax.set_xlabel("OpenSim moment arm (mm)"); ax.set_ylabel("surrogate moment arm (mm)")
-    ax.set_title(f"Moment arm (spanned)\nRMSE {np.sqrt(((pa-ta)**2).mean())*1e3:.2f} mm")
-    fig.tight_layout(); fig.savefig(os.path.join(plot_dir, "moment_arm_scatter.png"), dpi=120); plt.close(fig)
+    _per_muscle_bar(plt, plot_dir, "per_muscle_rmse.png",
+                    np.sqrt(((pred_len - true_len) ** 2).mean(0)) * 1e3,
+                    model.muscle_names, "length RMSE (mm)", "Per-muscle length RMSE")
+    _per_muscle_bar(plt, plot_dir, "per_muscle_loa_error.png", loa_deg.mean(0),
+                    model.muscle_names, "mLOA angular error (deg)",
+                    "Per-muscle line-of-action error")
 
-    # 3. line-of-action angular error ---------------------------------------
-    dot = np.clip((pred_loa * true_loa).sum(-1), -1.0, 1.0)
-    loa_deg = np.degrees(np.arccos(dot)).ravel()
+    _error_hists(plt, plot_dir, np.abs(pred_len - true_len).ravel() * 1e3,
+                 np.abs(pred_arm - true_arm)[:, mask].ravel() * 1e3)
+    _loa_hist(plt, plot_dir, loa_deg.ravel())
+
+    # -- live per-muscle length vs DOF -------------------------------------
+    live_done = False
+    live_note = "live per-muscle section disabled"
+    osim_path = os.path.join(str(bundle), card.source_osim)
+    if live and os.path.exists(osim_path):
+        try:
+            _plot_per_muscle_length(model, data, osim_path, plot_dir, plt,
+                                    muscles=live_muscles, n=live_n)
+            live_done = True
+        except Exception as exc:  # noqa: BLE001 -- report, don't crash the whole report
+            live_note = f"live per-muscle section skipped: {exc}"
+    elif live:
+        live_note = (f"live per-muscle section skipped: source model "
+                     f"{card.source_osim} not present (run scripts/fetch_model.sh)")
+
+    return _write_markdown(name, card, metrics, out_dir, model, live_done, live_note)
+
+
+# -- plot helpers -----------------------------------------------------------
+
+
+def _scatter(plt, plot_dir, fname, x, y, xlabel, ylabel, title, scale=1.0):
+    fig, ax = plt.subplots(figsize=(4.2, 4.2))
+    ax.scatter(x * scale, y * scale, s=3, alpha=0.25, edgecolors="none")
+    lim = [min(x.min(), y.min()) * scale, max(x.max(), y.max()) * scale]
+    ax.plot(lim, lim, "k--", lw=1)
+    ax.set_xlabel(xlabel); ax.set_ylabel(ylabel); ax.set_title(title)
+    fig.tight_layout(); fig.savefig(os.path.join(plot_dir, fname), dpi=120); plt.close(fig)
+
+
+def _per_muscle_bar(plt, plot_dir, fname, values, muscle_names, ylabel, title):
+    order = np.argsort(values)[::-1]
+    colours = ["#c44e52" if k < 4 else "#4c72b0" for k in range(len(order))]
+    fig, ax = plt.subplots(figsize=(9, 3.6))
+    ax.bar(range(len(order)), values[order], color=colours)
+    ax.set_ylabel(ylabel); ax.set_xlabel("muscle (sorted, worst first)"); ax.set_title(title)
+    for k in range(min(4, len(order))):
+        ax.text(k, values[order[k]], muscle_names[order[k]], rotation=90,
+                va="bottom", ha="center", fontsize=7)
+    fig.tight_layout(); fig.savefig(os.path.join(plot_dir, fname), dpi=120); plt.close(fig)
+
+
+def _error_hists(plt, plot_dir, length_err_mm, arm_err_mm):
+    fig, axes = plt.subplots(1, 2, figsize=(9, 3.4))
+    for ax, values, label in ((axes[0], length_err_mm, "length"),
+                              (axes[1], arm_err_mm, "moment arm")):
+        ax.hist(values, bins=60, color="#55a868")
+        ax.axvline(np.median(values), color="k", ls="--", lw=1, label=f"median {np.median(values):.3f}")
+        ax.axvline(np.percentile(values, 95), color="r", ls=":", lw=1,
+                   label=f"p95 {np.percentile(values,95):.3f}")
+        ax.set_xlabel(f"{label} abs error (mm)"); ax.set_ylabel("count"); ax.legend()
+    fig.tight_layout(); fig.savefig(os.path.join(plot_dir, "error_hist.png"), dpi=120); plt.close(fig)
+
+
+def _loa_hist(plt, plot_dir, loa_deg):
     loa_deg = loa_deg[np.isfinite(loa_deg)]
     fig, ax = plt.subplots(figsize=(5.2, 3.6))
     ax.hist(loa_deg, bins=60, color="#4c72b0")
-    ax.axvline(np.median(loa_deg), color="k", ls="--", lw=1, label=f"median {np.median(loa_deg):.3f}deg")
+    ax.axvline(np.median(loa_deg), color="k", ls="--", lw=1, label=f"median {np.median(loa_deg):.2f}deg")
     ax.axvline(np.percentile(loa_deg, 95), color="r", ls=":", lw=1,
-               label=f"p95 {np.percentile(loa_deg,95):.3f}deg")
+               label=f"p95 {np.percentile(loa_deg,95):.2f}deg")
     ax.set_xlabel("line-of-action angular error (deg)"); ax.set_ylabel("count"); ax.legend()
-    ax.set_title("Line of action")
+    ax.set_title("Line of action (surrogate vs OpenSim)")
     fig.tight_layout(); fig.savefig(os.path.join(plot_dir, "loa_error_hist.png"), dpi=120); plt.close(fig)
 
-    # 4. per-muscle length RMSE ---------------------------------------------
-    per_muscle = np.sqrt(((pred_len - true_len) ** 2).mean(axis=0)) * 1e3   # mm
-    order = np.argsort(per_muscle)[::-1]
-    colours = ["#c44e52" if k < 4 else "#4c72b0" for k in range(len(order))]
-    fig, ax = plt.subplots(figsize=(9, 3.6))
-    ax.bar(range(len(order)), per_muscle[order], color=colours)
-    ax.set_ylabel("length RMSE (mm)"); ax.set_xlabel("muscle (sorted, worst first)")
-    for k in range(4):
-        ax.text(k, per_muscle[order[k]], model.muscle_names[order[k]], rotation=90,
-                va="bottom", ha="center", fontsize=7)
-    ax.set_title("Per-muscle length RMSE")
-    fig.tight_layout(); fig.savefig(os.path.join(plot_dir, "per_muscle_rmse.png"), dpi=120); plt.close(fig)
 
-    # 5. error distributions ------------------------------------------------
-    fig, axes = plt.subplots(1, 2, figsize=(9, 3.4))
-    le = np.abs(pred_len - true_len).ravel() * 1e3
-    ae = np.abs(pred_arm - true_arm)[:, mask].ravel() * 1e3
-    for axx, values, label in ((axes[0], le, "length"), (axes[1], ae, "moment arm")):
-        axx.hist(values, bins=60, color="#55a868")
-        axx.axvline(np.median(values), color="k", ls="--", lw=1, label=f"median {np.median(values):.3f}")
-        axx.axvline(np.percentile(values, 95), color="r", ls=":", lw=1,
-                    label=f"p95 {np.percentile(values,95):.3f}")
-        axx.set_xlabel(f"{label} abs error (mm)"); axx.set_ylabel("count"); axx.legend()
-    fig.tight_layout(); fig.savefig(os.path.join(plot_dir, "error_hist.png"), dpi=120); plt.close(fig)
+def _group_spanned_mask(model) -> np.ndarray:
+    """Per-muscle spanned DOFs = the coordinates of the muscle's surrogate GROUP.
 
-    # 6. representative ROM-sweep curves ------------------------------------
-    pairs = [(m, c) for m, c in _ROM_PAIRS
-             if m in model.muscle_names and c in model.coordinate_names]
-    if pairs:
-        ncol = 3; nrow = int(np.ceil(len(pairs) / ncol))
-        fig, axes = plt.subplots(nrow, ncol, figsize=(4 * ncol, 3 * nrow), squeeze=False)
-        for ax_i, (muscle, coord) in enumerate(pairs):
-            ax = axes[ax_i // ncol][ax_i % ncol]
-            ci = model.coordinate_names.index(coord)
-            mi = model.muscle_names.index(muscle)
-            lo, hi = q[:, ci].min(), q[:, ci].max()
-            sweep = np.zeros((80, model.n_coordinates))
-            sweep[:, ci] = np.linspace(lo, hi, 80)
-            curve = model.length(sweep)[:, mi]
-            ax.plot(sweep[:, ci], curve, "-", color="#c44e52", lw=1.6, label="surrogate")
-            ax.scatter(q[:, ci], true_len[:, mi], s=4, alpha=0.15, color="#4c72b0", label="OpenSim (held-out)")
-            ax.set_title(f"{muscle} vs {coord}", fontsize=9)
-            ax.set_xlabel(f"{coord} (rad)"); ax.set_ylabel("length (m)")
-            if ax_i == 0:
+    This is the authoritative set: a grouped sub-network only takes its group's
+    coordinates as input, so those are exactly the DOFs the surrogate treats each
+    muscle as spanning. It is preferred over the samples' `spanned_mask`, which can
+    be over-inclusive (e.g. the shipped Rajagopal samples mark gasmed_r as spanning
+    the hip, where its length is actually flat) and would draw meaningless panels.
+    """
+    mask = np.zeros((model.n_muscles, model.n_coordinates), dtype=bool)
+    cidx = {c: i for i, c in enumerate(model.coordinate_names)}
+    midx = {m: i for i, m in enumerate(model.muscle_names)}
+    for coords, muscles in model.surrogate.groups:
+        for muscle in muscles:
+            for coord in coords:
+                mask[midx[muscle], cidx[coord]] = True
+    return mask
+
+
+def _plot_per_muscle_length(model, data, osim_path, plot_dir, plt, muscles=None, n=60):
+    """One PNG per muscle: 2D length-vs-DOF panels, surrogate vs live OpenSim @ scale=1."""
+    from cornish_mtu.opensim.reference import sweep_by_coordinate
+
+    coordinate_names = list(model.coordinate_names)
+    muscle_names = list(model.muscle_names)
+    mask = _group_spanned_mask(model)
+
+    sweeps, defaults = sweep_by_coordinate(osim_path, coordinate_names, muscle_names, mask, n=n)
+    default_vec = np.array([defaults[c] for c in coordinate_names], dtype=float)
+
+    muscles_dir = os.path.join(plot_dir, "muscles")
+    os.makedirs(muscles_dir, exist_ok=True)
+
+    for muscle in (muscles or muscle_names):
+        mi = muscle_names.index(muscle)
+        spanned = [ci for ci, _c in enumerate(coordinate_names) if mask[mi, ci]]
+        if not spanned:
+            continue
+        fig, axes = plt.subplots(1, len(spanned), figsize=(3.3 * len(spanned), 3.0),
+                                 squeeze=False)
+        for panel, ci in enumerate(spanned):
+            cname = coordinate_names[ci]
+            sweep = sweeps[cname]
+            col = sweep["muscles"].index(muscle)
+            qv = sweep["q"]
+            grid = np.tile(default_vec, (len(qv), 1))
+            grid[:, ci] = qv
+            surrogate = model.length(grid)[:, mi]
+            ax = axes[0][panel]
+            ax.plot(qv, sweep["lmt"][:, col], "-", color="#4c72b0", lw=2.4, label="OpenSim")
+            ax.plot(qv, surrogate, "--", color="#c44e52", lw=1.6, label="surrogate")
+            ax.set_xlabel(f"{cname} (rad)")
+            if panel == 0:
+                ax.set_ylabel("length (m)")
                 ax.legend(fontsize=7)
-        for k in range(len(pairs), nrow * ncol):
-            axes[k // ncol][k % ncol].axis("off")
-        fig.tight_layout(); fig.savefig(os.path.join(plot_dir, "rom_curves.png"), dpi=120); plt.close(fig)
-
-    report = _write_markdown(name, card, metrics, out_dir, has_rom=bool(pairs))
-    return report
+        fig.suptitle(muscle, fontsize=10)
+        fig.tight_layout()
+        fig.savefig(os.path.join(muscles_dir, f"{muscle}.png"), dpi=110)
+        plt.close(fig)
 
 
-def _write_markdown(name, card, metrics, out_dir, has_rom: bool) -> str:
+# -- markdown ---------------------------------------------------------------
+
+
+def _write_markdown(name, card, metrics, out_dir, model, live_done, live_note) -> str:
     lines = [
         f"# Validation — `{name}`",
         "",
-        "Predicted vs OpenSim on the **held-out** split of the cached samples "
-        "(recovered from the training seed), at the sampled anthropometric scale factors. "
-        "Figures follow Cornish et al. (2024).",
+        "Predicted vs OpenSim. **Aggregate** figures use the held-out split of the cached "
+        "samples (engine-free); the **per-muscle length-vs-DOF** figures are live OpenSim "
+        "sweeps at scale=1 with other coordinates held at their defaults. Figures follow "
+        "Cornish et al. (2024).",
         "",
         "## Provenance",
         "",
@@ -211,12 +299,9 @@ def _write_markdown(name, card, metrics, out_dir, has_rom: bool) -> str:
         f"- OpenSim: {card.opensim_version}",
         f"- Muscles: {card.n_muscles} · Coordinates: {card.n_coordinates} · "
         f"Scale segments: {card.n_scales}",
-        f"- Training: {card.training.get('hidden_layers')}×{card.training.get('hidden_width')} "
-        f"{card.training.get('activation')} sub-nets, {card.training.get('epochs')} epochs, "
-        f"seed {card.training.get('seed')}",
         f"- Held-out samples scored: {metrics['n_val']}",
         "",
-        "## Accuracy (held-out)",
+        "## Aggregate accuracy (held-out)",
         "",
         "| quantity | MAE | max | median rel |",
         "|---|---|---|---|",
@@ -225,37 +310,49 @@ def _write_markdown(name, card, metrics, out_dir, has_rom: bool) -> str:
         f"| moment arm | {metrics['moment_arm_mae_m']*1e3:.3f} mm "
         f"| {metrics['moment_arm_max_m']*1e3:.2f} mm | — |",
         "",
-        "For reference, Cornish et al. report median ~0.1% (length) and <0.4% (moment arm).",
+        "Cornish et al. report median ~0.1% (length) and <0.4% (moment arm).",
         "",
-        "## Figures",
-        "",
-        "### Musculotendon length",
         "![length](validation/length_scatter.png)",
-        "",
-        "### Moment arm",
         "![moment arm](validation/moment_arm_scatter.png)",
+        "![per-muscle length RMSE](validation/per_muscle_rmse.png)",
+        "![error distributions](validation/error_hist.png)",
         "",
-        "### Line of action",
+        "## Line of action",
+        "",
+        f"Surrogate mLOA vs OpenSim on the held-out split: **median "
+        f"{metrics['loa_median_deg']:.2f}°**, p95 {metrics['loa_p95_deg']:.2f}°. "
+        "(An untrained loa head reads ~90°, i.e. random — this is the check that catches it.)",
+        "",
         "![line of action](validation/loa_error_hist.png)",
+        "![per-muscle mLOA error](validation/per_muscle_loa_error.png)",
         "",
-        "### Per-muscle length RMSE",
-        "![per muscle](validation/per_muscle_rmse.png)",
-        "",
-        "### Error distributions",
-        "![error histograms](validation/error_hist.png)",
+        "## Per-muscle length vs DOF (live OpenSim, scale=1)",
         "",
     ]
-    if has_rom:
-        lines += ["### Range-of-motion sweeps",
-                  "![rom curves](validation/rom_curves.png)", ""]
+    if live_done:
+        lines.append("Surrogate (dashed) vs live OpenSim (solid), one panel per spanned "
+                     "coordinate, other coordinates at their defaults.")
+        lines.append("")
+        for coords, muscles in model.surrogate.groups:
+            lines.append(f"<details><summary><b>group: {', '.join(sorted(coords))}</b> "
+                         f"({len(muscles)} muscles)</summary>")
+            lines.append("")
+            for muscle in sorted(muscles):
+                lines.append(f"![{muscle}](validation/muscles/{muscle}.png)")
+            lines.append("")
+            lines.append("</details>")
+            lines.append("")
+    else:
+        lines.append(f"_{live_note}_")
+        lines.append("")
+
     lines += [
         "## Known limitation",
         "",
         "The largest errors are on **wrapping muscles** (e.g. `glmax1`, `gasmed`) at "
-        "range-of-motion extremes. This is deliberate: the surrogate smooths OpenSim's "
-        "wrapping discontinuities (substantially algorithm artefacts), which is desirable "
-        "for a differentiable map. Aggregate accuracy still beats the reference. See the "
-        "B1/C1 xfails in the test suite for the full reasoning.",
+        "range-of-motion extremes, where the surrogate smooths OpenSim's wrapping "
+        "discontinuities (algorithm artefacts) rather than reproducing them. Aggregate "
+        "accuracy still beats the reference. See the B1/C1 xfails in the test suite.",
         "",
         f"_Notes: {card.notes}_" if card.notes else "",
     ]
@@ -271,5 +368,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("name")
     ap.add_argument("--out", default=None, help="output dir (default: the bundle)")
+    ap.add_argument("--no-live", action="store_true", help="skip the live per-muscle section")
     args = ap.parse_args()
-    print("wrote", generate_report(args.name, out_dir=args.out))
+    print("wrote", generate_report(args.name, out_dir=args.out, live=not args.no_live))

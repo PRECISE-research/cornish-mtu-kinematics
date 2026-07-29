@@ -46,6 +46,9 @@ def main() -> None:
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--models-root", default=None,
                     help="where to write the bundle (default: the repo's models/)")
+    ap.add_argument("--samples", default=None,
+                    help="reuse an existing samples.npz instead of sampling OpenSim "
+                         "(e.g. to retrain an existing model without re-sampling)")
     args = ap.parse_args()
 
     # OpenSim-backed imports deferred so --help stays engine-free.
@@ -53,7 +56,7 @@ def main() -> None:
     from cornish_mtu.registry import default_models_root
     from cornish_mtu.sampling import build_plan, sample
     from cornish_mtu.surrogate import (
-        SurrogateConfig, derive_groups, evaluate, restrict_to_coordinates,
+        SurrogateConfig, derive_groups, evaluate, load_dataset, restrict_to_coordinates,
         save, train_grouped,
     )
     from cornish_mtu.card import ModelCard
@@ -70,11 +73,18 @@ def main() -> None:
     plan = build_plan(args.osim)
     print(plan.summary())
 
-    print("sampling OpenSim (this is the slow, engine-dependent step)...")
-    data = sample(args.osim, args.poses, args.scales, args.seed, plan,
-                  edge_fraction=args.edge_fraction)
     samples_path = os.path.join(bundle, "samples.npz")
-    np.savez_compressed(samples_path, **data)
+    if args.samples:
+        print(f"reusing existing samples: {args.samples}")
+        data = load_dataset(args.samples)
+        # Ensure the bundle carries its own samples.npz (copy if reusing an external one).
+        if os.path.abspath(args.samples) != os.path.abspath(samples_path):
+            shutil.copy2(args.samples, samples_path)
+    else:
+        print("sampling OpenSim (this is the slow, engine-dependent step)...")
+        data = sample(args.osim, args.poses, args.scales, args.seed, plan,
+                      edge_fraction=args.edge_fraction)
+        np.savez_compressed(samples_path, **data)
 
     data = restrict_to_coordinates(data, plan.coordinate_names)
     groups = derive_groups(plan.spanned)

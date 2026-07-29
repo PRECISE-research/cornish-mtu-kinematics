@@ -85,6 +85,24 @@ def test_grouped_training_pipeline_round_trips(smoke_samples_path, tmp_path):
                           reloaded.moment_arms(q, s).detach(), atol=1e-10)
 
 
+def test_grouped_training_trains_the_loa_head(smoke_samples_path):
+    """train_grouped must optimise the line-of-action head, not discard it.
+
+    The shipped surrogate once had a random mLOA (~89 deg off OpenSim) because
+    train_grouped took `predicted_length, _ = model(...)`. This guards against that
+    regression: the loa term must appear in the history and fall over training.
+    """
+    data = load_dataset(smoke_samples_path)
+    groups = derive_groups(_spanned_from_dataset(data))
+    cfg = SurrogateConfig(hidden_layers=2, hidden_width=32, activation="silu",
+                          batch_size=32, epochs=12, seed=20260721)
+    _model, history, _split = train_grouped(data, groups, cfg, device="cpu", progress=False)
+
+    assert "loa" in history[0], "train_grouped must track the loa loss"
+    assert history[-1]["loa"] < history[0]["loa"], (
+        "the loa loss did not decrease -- the loa head is not being trained")
+
+
 @pytest.mark.skipif(not SLOW,
                     reason="set CORNISH_MTU_SLOW=1 to run the full 300-epoch retrain (minutes)")
 def test_shipped_checkpoint_metrics_are_reproducible(samples_path, model_path, surrogate_path):

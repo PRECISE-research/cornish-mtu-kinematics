@@ -217,32 +217,10 @@ def build_plan(model_path: str,
     )
 
 
-def _line_of_action(path, state) -> np.ndarray:
-    """Unit vector of the force the path applies at its insertion, in ground.
-
-    This is the quantity 3D joint contact force needs, and getting it from
-    OpenSim takes one piece of care: getPointForceDirections returns MORE
-    entries than the path has active points, and the trailing ones are zero.
-    addbrev_r, for instance, has two path points but four directions, of which
-    the last two are zero vectors. Taking "the last" therefore yields a zero
-    line of action for most muscles in this model.
-
-    The last NON-ZERO direction is the most distal point where force is actually
-    applied. Using the directions rather than the path points also means wrap
-    geometry is respected: for a wrapping muscle the effective pull is along the
-    path leaving the wrap surface, not along the straight line between the
-    defined points.
-    """
-    directions = osim.ArrayPointForceDirection()
-    path.getPointForceDirections(state, directions)
-
-    for index in range(directions.getSize() - 1, -1, -1):
-        direction = directions.get(index).direction()
-        vector = np.array([direction.get(i) for i in range(3)], dtype=float)
-        norm = np.linalg.norm(vector)
-        if norm > 1e-9:
-            return vector / norm
-    return np.zeros(3)
+# The line-of-action definition lives in cornish_mtu.opensim.reference (it is also
+# what the validation sweeps use); imported here so sampling and validation share one
+# definition rather than two copies that could drift.
+from cornish_mtu.opensim.reference import line_of_action as _line_of_action  # noqa: E402
 
 
 def sample(model_path: str, n_poses: int = 500, n_scales: int = 20,
