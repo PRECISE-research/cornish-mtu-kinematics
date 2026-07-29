@@ -37,7 +37,7 @@ from _paths import MODEL, SURROGATE  # noqa: E402
 
 pytestmark = [
     pytest.mark.skipif(not os.path.exists(MODEL),
-                       reason="model not fetched -- run scripts/fetch_model.sh"),
+                       reason="model not fetched -- run cornish-mtu-fetch-model"),
     pytest.mark.skipif(
         not os.path.exists(SURROGATE),
         reason="no trained surrogate -- run cornish-mtu-train (or git-lfs pull)",

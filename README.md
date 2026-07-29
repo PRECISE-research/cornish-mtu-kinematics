@@ -152,7 +152,7 @@ to a **median 1.7°**.
 
 ## Building a new model
 
-Any OpenSim model can be converted in one command (requires OpenSim / `pyopensim`):
+Any OpenSim model can be converted in one command (requires OpenSim):
 
 ```bash
 cornish-mtu-add-model --osim path/to/Model.osim --name my_model
@@ -164,9 +164,9 @@ bundle, and generates the validation report.
 
 The network follows Cornish et al.: one small feed-forward sub-network per group of
 muscles that span the same coordinates, with a musculotendon-length head (from which the
-moment arm is differentiated) and a line-of-action head. Training and sampling are
-scriptable directly via `cornish_mtu.sampling` and `cornish_mtu.cli.train` if finer
-control is needed.
+moment arm is differentiated). The line of action is a separate full-coordinate network
+(see [Validation](#validation)). Training and sampling are scriptable directly via
+`cornish_mtu.sampling` and `cornish_mtu.cli.train` if finer control is needed.
 
 ## Command-line tools
 

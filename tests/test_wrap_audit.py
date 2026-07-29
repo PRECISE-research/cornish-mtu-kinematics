@@ -24,7 +24,7 @@ from _paths import SAMPLES as DATASET  # noqa: E402
 
 pytestmark = pytest.mark.skipif(
     not os.path.exists(MODEL),
-    reason="model not fetched -- run scripts/fetch_model.sh",
+    reason="model not fetched -- run cornish-mtu-fetch-model",
 )
 
 

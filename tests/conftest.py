@@ -1,42 +1,72 @@
-"""Shared path fixtures for the surrogate battery.
+"""Shared fixtures for the surrogate battery.
 
-The accuracy/data test modules carry their own OpenSim + surrogate fixtures
-(near-verbatim from the parent platform, so their reasoning travels with them);
-these session fixtures exist for the reproducibility test and skip cleanly when
-an artefact is absent, so a checkout with only torch installed still runs the
-pure-surrogate core.
+Model/surrogate fixtures resolve the fetched `.osim` and the LFS-backed bundle and skip
+cleanly when absent, so a checkout with only torch runs the pure-surrogate core. The
+reproducibility smoke test uses a SYNTHETIC dataset built here -- no committed data file,
+no git-LFS -- so it runs anywhere.
 """
 
 import os
 
+import numpy as np
 import pytest
 
-from _paths import MODEL, SAMPLES, SMOKE_SAMPLES, SURROGATE
+from _paths import MODEL, SAMPLES, SURROGATE
 
 
 @pytest.fixture(scope="session")
 def model_path():
     if not os.path.exists(MODEL):
-        pytest.skip("model not fetched -- run scripts/fetch_model.sh")
+        pytest.skip("model not fetched -- run: cornish-mtu-fetch-model")
     return MODEL
 
 
 @pytest.fixture(scope="session")
 def surrogate_path():
     if not os.path.exists(SURROGATE):
-        pytest.skip("no surrogate at data/mtu_surrogate.pt (git-lfs pull, or cornish-mtu-train)")
+        pytest.skip("no surrogate bundle (git-lfs pull, or cornish-mtu-add-model)")
     return SURROGATE
 
 
 @pytest.fixture(scope="session")
 def samples_path():
     if not os.path.exists(SAMPLES):
-        pytest.skip("no samples at data/mtu_samples.npz (git-lfs pull, or cornish-mtu-sample)")
+        pytest.skip("no samples (git-lfs pull, or cornish-mtu-sample)")
     return SAMPLES
 
 
-@pytest.fixture(scope="session")
-def smoke_samples_path():
-    if not os.path.exists(SMOKE_SAMPLES):
-        pytest.skip("no smoke samples at data/mtu_smoke.npz (git-lfs pull)")
-    return SMOKE_SAMPLES
+@pytest.fixture
+def smoke_dataset():
+    """A tiny SYNTHETIC dataset with the training keys/shapes and a few muscle groups.
+
+    Enough to exercise the grouped train -> save -> load plumbing with no OpenSim and no
+    committed data. Muscles span overlapping coordinate subsets so `derive_groups` yields
+    several groups; values are arbitrary (this checks plumbing, not accuracy).
+    """
+    rng = np.random.default_rng(0)
+    n, n_coord, n_scale = 200, 4, 2
+    spans = [[0], [0], [1], [1], [0, 1], [2]]   # -> groups {0},{1},{0,1},{2}
+    n_muscle = len(spans)
+
+    coords = (rng.standard_normal((n, n_coord)) * 0.3).astype("float32")
+    mask = np.zeros((n_muscle, n_coord), dtype=bool)
+    for m, cs in enumerate(spans):
+        mask[m, cs] = True
+    lmt = (0.2 + 0.1 * rng.standard_normal((n, n_muscle))).astype("float32")
+    arms = (rng.standard_normal((n, n_muscle, n_coord)) * mask).astype("float32")
+    raw = rng.standard_normal((n, n_muscle, 3))
+    loa = (raw / np.linalg.norm(raw, axis=-1, keepdims=True)).astype("float32")
+
+    return {
+        "coordinates": coords,
+        "scale_factors": np.ones((n, n_scale), "float32"),
+        "lmt": lmt,
+        "moment_arms": arms,
+        "line_of_action": loa,
+        "spanned_mask": mask,
+        "coordinate_names": np.array([f"c{i}" for i in range(n_coord)]),
+        "muscle_names": np.array([f"m{i}" for i in range(n_muscle)]),
+        "scaled_segments": np.array([f"s{i}" for i in range(n_scale)]),
+        "model_sha256": np.array("synthetic"),
+        "opensim_version": np.array("synthetic"),
+    }

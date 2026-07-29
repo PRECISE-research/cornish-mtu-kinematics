@@ -1,51 +1,41 @@
-"""Access to OpenSim's Python API, normalised to match the official package.
+"""Access to OpenSim's Python API, as a single flat namespace -- cross-platform.
 
-Import `osim` from here rather than importing pyopensim directly:
+Import `osim` from here rather than importing OpenSim directly:
 
     from cornish_mtu.opensim.env import osim
-    model = osim.Model("Rajagopal2016.osim")
+    model = osim.Model("model.osim")
 
 Why this exists
 ---------------
-OpenSim is installed as `pyopensim` (see scripts/setup_opensim.sh -- conda is
-not available on this machine and the wheel needs no root). It is built from
-OpenSim's own SWIG bindings, but differs from the official `opensim` package in
-one way that matters for porting code: it keeps the SWIG submodules separate
-(pyopensim.simulation.Model) where the official package flattens everything into
-one namespace (opensim.Model). Every OpenSim example, tutorial and script in
-existence assumes the flat form, so this module flattens it back.
+OpenSim is only needed to BUILD a surrogate (sampling) or regenerate the live part of
+a validation report -- never to use a trained model. This module is the one place that
+knows how OpenSim is installed, so the rest of the package stays engine-agnostic
+(imports of `cornish_mtu` never load OpenSim).
 
-This is the only place allowed to know which distribution is installed. If the
-project later moves to the official conda package, change the import here and
-nothing downstream notices -- which is also why the OpenSim reader is confined to
-`cornish_mtu.opensim` (engine isolation, as in the parent neuromech platform).
+It supports two distributions:
+
+* the official **`opensim`** package (e.g. ``conda install -c opensim-org opensim`` on
+  Linux/macOS/Windows) -- already a single flat namespace (`opensim.Model`), used as-is;
+* the **`pyopensim`** SWIG wheel, which keeps submodules separate
+  (`pyopensim.simulation.Model`); those are flattened here to match.
 """
 
 from __future__ import annotations
 
-import pathlib
 import types
 
-_SUBMODULES = ("simbody", "common", "simulation", "actuators", "analyses", "tools")
 
-_LOAD_HINT = """
-OpenSim failed to load: {error}
+def _build_namespace():
+    """Return a flat OpenSim namespace from whichever distribution is installed."""
+    # Preferred: the official cross-platform package -- already flat.
+    try:
+        import opensim
+        if hasattr(opensim, "Model"):
+            return opensim
+    except ImportError:
+        pass
 
-If this mentions libopenblas.so.0 or libgfortran.so.5, the shared libraries are
-not on LD_LIBRARY_PATH. They are fetched into external/runtime-libs/ by
-scripts/setup_opensim.sh and put on the path by scripts/env.sh, which must be
-sourced BEFORE starting Python -- the dynamic linker reads it at process start,
-so setting it from inside Python is too late.
-
-    source scripts/env.sh
-
-If OpenSim is not installed at all:
-
-    ./scripts/setup_opensim.sh
-"""
-
-
-def _build_namespace() -> types.SimpleNamespace:
+    # Fallback: the pyopensim SWIG wheel -- flatten its submodules to match.
     try:
         import pyopensim
         from pyopensim import (  # noqa: F401
@@ -66,9 +56,20 @@ def _build_namespace() -> types.SimpleNamespace:
         for name, value in vars(module).items():
             if not name.startswith("_"):
                 setattr(flat, name, value)
-
     flat.__version__ = pyopensim.__version__
     return flat
+
+
+_LOAD_HINT = """
+OpenSim's Python package is required for this step (sampling / building a model, or the
+live section of a validation report) but could not be imported: {error}
+
+Install OpenSim (any platform), e.g.:
+
+    conda install -c opensim-org opensim
+
+OpenSim is NOT needed to use a trained surrogate -- only to build one. See the README.
+"""
 
 
 osim = _build_namespace()
@@ -77,35 +78,19 @@ osim = _build_namespace()
 def opensim_version() -> str:
     """Full OpenSim version string, including the upstream commit.
 
-    Reported by the compiled library rather than the wheel, so it identifies the
-    exact OpenSim source built. Record it with any converted model -- conversions
-    are not portable across versions silently (plan Section 2.4.11, D8).
+    Reported by the compiled library, so it identifies the exact OpenSim source.
+    Record it with any converted model -- conversions are not portable across versions.
     """
     return osim.GetVersion()
 
 
 def opensim_version_and_date() -> str:
-    """Version string plus build date, for the conversion report."""
+    """Version string plus build date, for the model card / report."""
     return osim.GetVersionAndDate()
 
 
-def require_opensim() -> types.SimpleNamespace:
-    """Return the namespace, raising with guidance if OpenSim is unusable.
-
-    Use in scripts whose whole purpose is OpenSim work, so the failure is a clear
-    message instead of an AttributeError several frames later.
-    """
+def require_opensim():
+    """Return the namespace, raising with guidance if OpenSim is unusable."""
     if not hasattr(osim, "Model"):
-        raise ImportError(_LOAD_HINT.format(error="pyopensim imported but is empty"))
+        raise ImportError(_LOAD_HINT.format(error="OpenSim imported but is empty"))
     return osim
-
-
-def opensim_library_path() -> str:
-    """Where setup_opensim.sh unpacks the shared libraries.
-
-    This file now lives at ``src/cornish_mtu/opensim/env.py``, so the repo root is
-    four levels up (opensim -> cornish_mtu -> src -> repo), not two as it was when
-    the module sat directly under ``osim_convert/``.
-    """
-    repo_root = pathlib.Path(__file__).resolve().parents[3]
-    return str(repo_root / "external" / "runtime-libs")

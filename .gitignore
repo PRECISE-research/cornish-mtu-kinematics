@@ -11,18 +11,18 @@ dist/
 .venv/
 venv/
 
-# OpenSim runtime shared libraries -- fetched, not committed (scripts/env.sh puts them
-# on LD_LIBRARY_PATH). Same convention as neuromech's external/runtime-libs/.
-external/runtime-libs/
 opensim.log
 
-# The fetched reference .osim model + its geometry -- pulled by scripts/fetch_model.sh,
-# not committed (upstream owns it; see models/PROVENANCE.md).
+# The fetched reference .osim model + its geometry -- pulled by `cornish-mtu-fetch-model`,
+# not committed (upstream owns it; see each model's PROVENANCE.md).
 models/*/*.osim
 models/*/Geometry/
 
-# Training history sidecars written next to a checkpoint
-data/*_history.json
+# Scratch / working data (not part of the package).
+data/
+
+# CI is left to the consumer; not tracked here.
+.github/
 
 # Claude Code project files -- local agent config, not part of the project.
 CLAUDE.md

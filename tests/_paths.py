@@ -15,7 +15,7 @@ REPO = os.path.dirname(_HERE)
 MODEL_NAME = "rajagopal2016"
 BUNDLE = os.path.join(REPO, "models", "rajagopal2016")
 
-#: Reference model, fetched by scripts/fetch_model.sh (not committed).
+#: Reference model, fetched by cornish-mtu-fetch-model (not committed).
 MODEL = os.path.join(BUNDLE, "Rajagopal2016.osim")
 #: Shipped grouped surrogate checkpoint (git-LFS), inside the bundle.
 SURROGATE = os.path.join(BUNDLE, "surrogate.pt")
@@ -23,8 +23,6 @@ SURROGATE = os.path.join(BUNDLE, "surrogate.pt")
 CARD = os.path.join(BUNDLE, "card.json")
 #: Training samples used to fit the shipped checkpoint (git-LFS), inside the bundle.
 SAMPLES = os.path.join(BUNDLE, "samples.npz")
-#: Small smoke dataset for fast pipeline checks (git-LFS).
-SMOKE_SAMPLES = os.path.join(REPO, "data", "mtu_smoke.npz")
 
 #: sha256 of the reference Rajagopal2016.osim the shipped surrogate was trained on.
 RAJAGOPAL_SHA256 = "3f5c5f23e486073f2ad2aa4a4967ffe2fcdd582b1e355512bc54f70c36376bf4"

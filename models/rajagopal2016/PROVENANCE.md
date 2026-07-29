@@ -1,7 +1,7 @@
 # Rajagopal et al. (2016) full-body model — provenance and structure
 
 Target model for Phase 0.5 (decision D8). Model files are **not committed**;
-`scripts/fetch_models.sh` re-fetches them and verifies the checksum below.
+`cornish-mtu-fetch-model` re-fetches them and verifies the checksum below.
 
 ## Source
 

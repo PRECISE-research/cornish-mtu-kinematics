@@ -11,8 +11,9 @@ Two halves:
   sweep at scale=1 with the other coordinates held at their defaults. Needs OpenSim
   and the bundle's `.osim`; skipped with a note otherwise.
 
-The line of action is checked explicitly (surrogate mLOA vs OpenSim): it was found
-untrustworthy because `train_grouped` had not been training the loa head.
+The line of action is checked explicitly (surrogate mLOA vs OpenSim). It is modelled by a
+separate full-coordinate network (`loa.pt`), because it is a ground-frame direction that
+depends on the whole proximal chain -- not only a muscle's length-spanning coordinates.
 """
 
 from __future__ import annotations
@@ -167,7 +168,7 @@ def generate_report(name: str, out_dir: str | None = None, max_scatter: int = 60
             live_note = f"live per-muscle section skipped: {exc}"
     elif live:
         live_note = (f"live per-muscle section skipped: source model "
-                     f"{card.source_osim} not present (run scripts/fetch_model.sh)")
+                     f"{card.source_osim} not present (run cornish-mtu-fetch-model)")
 
     return _write_markdown(name, card, metrics, out_dir, model, live_done, live_note)
 

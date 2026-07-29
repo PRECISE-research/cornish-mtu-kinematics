@@ -6,8 +6,9 @@ so the artefact was produced ad hoc and could not be reproduced (recorded in the
 parent platform's audit). These tests guard the fix:
 
 * the fast one exercises the whole train_grouped -> save -> load pipeline
-  engine-free (groups from the dataset's own spanned_mask), so it runs with
-  nothing but torch + the smoke dataset and proves the plumbing round-trips;
+  engine-free on a SYNTHETIC dataset (the `smoke_dataset` fixture), so it runs with
+  nothing but torch -- no OpenSim, no git-LFS, no committed data -- and proves the
+  plumbing round-trips;
 * the slow one (opt-in) does a full retrain from the committed samples and checks
   the held-out metrics match the shipped checkpoint -- the real "it regenerates"
   claim, gated behind CORNISH_MTU_SLOW because 300 epochs takes minutes.
@@ -48,7 +49,7 @@ def _spanned_from_dataset(data) -> dict:
             for i, m in enumerate(muscles)}
 
 
-def test_grouped_training_pipeline_round_trips(smoke_samples_path, tmp_path):
+def test_grouped_training_pipeline_round_trips(smoke_dataset, tmp_path):
     """train_grouped -> save -> load reproduces the grouped surrogate exactly.
 
     Correctness of the PLUMBING is under test, not accuracy, so two epochs on a
@@ -57,7 +58,7 @@ def test_grouped_training_pipeline_round_trips(smoke_samples_path, tmp_path):
     weights upcast to double), which is exactly what the `grouped`/`groups` keys
     make possible.
     """
-    data = load_dataset(smoke_samples_path)
+    data = smoke_dataset
     groups = derive_groups(_spanned_from_dataset(data))
     assert len(groups) >= 2, "the smoke dataset should yield several muscle groups"
 

@@ -59,7 +59,7 @@ def test_live_per_muscle_panels(tmp_path):
     from _paths import MODEL
 
     if not os.path.exists(MODEL):
-        pytest.skip("source .osim not fetched -- run scripts/fetch_model.sh")
+        pytest.skip("source .osim not fetched -- run cornish-mtu-fetch-model")
 
     from cornish_mtu.validation import generate_report
 

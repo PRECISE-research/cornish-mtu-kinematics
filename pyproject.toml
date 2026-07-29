@@ -24,16 +24,15 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# OpenSim is needed ONLY to generate training data (sampling) and to run the
-# accuracy tests (Groups B/C) against ground truth. It is `pyopensim` on this
-# toolchain (SWIG wheel + runtime shared libs), installed via scripts/ -- see the
-# README; it is not a plain PyPI dependency.
-opensim = ["pyopensim"]
 # matplotlib: validation reports. pandas: optional DataFrame batch I/O (arrays otherwise).
 viz = ["matplotlib>=3.5", "pandas>=1.4"]
 dev = ["pytest>=7", "matplotlib>=3.5"]
+# NB: OpenSim is NOT a pip dependency here. It is needed only to BUILD a surrogate
+# (sampling) or regenerate the live validation section -- never to use a trained model.
+# Install it separately, e.g. `conda install -c opensim-org opensim` (any platform).
 
 [project.scripts]
+cornish-mtu-fetch-model = "cornish_mtu.fetch_model:main"
 cornish-mtu-sample = "cornish_mtu.sampling:main"
 cornish-mtu-train = "cornish_mtu.cli.train:main"
 cornish-mtu-train-single = "cornish_mtu.surrogate:main"
