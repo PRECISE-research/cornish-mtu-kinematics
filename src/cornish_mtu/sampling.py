@@ -57,7 +57,12 @@ class SamplingPlan:
     muscle_names: list[str]
     # muscle -> the coordinates it actually spans
     spanned: dict[str, list[str]]
+    #: One scale factor per entry -- these are the NAMES the surrogate takes as inputs.
     scaled_segments: list[str]
+    #: name -> the bodies that factor is applied to. Usually one body per name, but
+    #: several bodies can share a factor (e.g. a finger's phalanges scaling together),
+    #: which keeps the input dimension down where separate factors are not meaningful.
+    scale_groups: dict[str, list[str]]
     scale_range: tuple
 
     @property
@@ -163,6 +168,42 @@ def _fmt_duration(seconds: float) -> str:
     return f"{seconds // 3600}h{(seconds % 3600) // 60:02d}m"
 
 
+def normalise_scale_groups(scaled_segments) -> dict:
+    """Accept either a flat sequence of bodies or a `name -> [bodies]` mapping.
+
+    A flat sequence gives every body its own scale factor, which is the natural default
+    for a lower-limb model. It stops being natural for a hand: scaling each of a finger's
+    three phalanges independently adds input dimensions for freedom nobody wants, when a
+    finger realistically scales as a unit. Grouping keeps the anthropometry meaningful and
+    the input space small enough to sample.
+    """
+    if isinstance(scaled_segments, dict):
+        return {name: list(bodies) for name, bodies in scaled_segments.items()}
+    return {body: [body] for body in scaled_segments}
+
+
+def parse_scale_groups(spec: str) -> dict:
+    """Parse a CLI scaling spec into `name -> [bodies]`.
+
+    Comma-separated entries; an entry is either a bare body name (its own factor) or
+    `group=body1+body2+...` (one factor shared by those bodies). For example:
+
+        "humerus,ulna,radius,digit2=secondmc+2proxph+2midph+2distph"
+    """
+    groups: dict = {}
+    for entry in (part.strip() for part in spec.split(",")):
+        if not entry:
+            continue
+        if "=" in entry:
+            name, _, members = entry.partition("=")
+            bodies = [b.strip() for b in members.split("+") if b.strip()]
+            if bodies:
+                groups[name.strip()] = bodies
+        else:
+            groups[entry] = [entry]
+    return groups
+
+
 def measure_spanned_coordinates(model, state, threshold: float = 1e-5) -> dict[str, list[str]]:
     """Which coordinates actually change each muscle's length.
 
@@ -248,7 +289,11 @@ def build_plan(model_path: str,
     sampled = [c for c in sampled if c.name in used]
 
     body_names = {b.name for b in spec.bodies}
-    segments = [s for s in scaled_segments if s in body_names]
+    groups = normalise_scale_groups(scaled_segments)
+    # Keep only bodies this model has, then drop groups left with no members.
+    groups = {name: [b for b in bodies if b in body_names] for name, bodies in groups.items()}
+    groups = {name: bodies for name, bodies in groups.items() if bodies}
+    segments = list(groups)
 
     if dropped:
         print(f"  dropped {len(dropped)} coordinates no muscle spans: "
@@ -260,6 +305,7 @@ def build_plan(model_path: str,
         muscle_names=[m.name for m in spec.muscles],
         spanned=spanned,
         scaled_segments=segments,
+        scale_groups=groups,
         scale_range=scale_range,
     )
 
@@ -323,13 +369,14 @@ def sample(model_path: str, n_poses: int = 500, n_scales: int = 20,
         state = model.initSystem()
 
         scales = osim.ScaleSet()
-        for seg_index, segment in enumerate(plan.scaled_segments):
+        for seg_index, name in enumerate(plan.scaled_segments):
             factor = float(scale_draws[s_index, seg_index])
-            entry = osim.Scale()
-            entry.setSegmentName(segment)
-            entry.setScaleFactors(osim.Vec3(factor, factor, factor))
-            entry.setApply(True)
-            scales.cloneAndAppend(entry)
+            for body in plan.scale_groups[name]:
+                entry = osim.Scale()
+                entry.setSegmentName(body)
+                entry.setScaleFactors(osim.Vec3(factor, factor, factor))
+                entry.setApply(True)
+                scales.cloneAndAppend(entry)
         if not model.scale(state, scales, True, -1.0):
             raise RuntimeError(f"OpenSim refused to scale draw {s_index}")
         state = model.initSystem()
@@ -406,13 +453,14 @@ def recompute_line_of_action(model_path: str, data: dict, plan: "SamplingPlan | 
         state = model.initSystem()
         if segments:
             scales = osim.ScaleSet()
-            for seg_index, segment in enumerate(segments):
+            for seg_index, name in enumerate(segments):
                 factor = float(draws[d_index, seg_index])
-                entry = osim.Scale()
-                entry.setSegmentName(segment)
-                entry.setScaleFactors(osim.Vec3(factor, factor, factor))
-                entry.setApply(True)
-                scales.cloneAndAppend(entry)
+                for body in plan.scale_groups.get(name, [name]):
+                    entry = osim.Scale()
+                    entry.setSegmentName(body)
+                    entry.setScaleFactors(osim.Vec3(factor, factor, factor))
+                    entry.setApply(True)
+                    scales.cloneAndAppend(entry)
             if not model.scale(state, scales, True, -1.0):
                 raise RuntimeError(f"OpenSim refused to scale draw {d_index}")
             state = model.initSystem()

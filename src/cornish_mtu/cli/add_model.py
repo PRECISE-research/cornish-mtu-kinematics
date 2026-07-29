@@ -44,9 +44,12 @@ def main() -> None:
     ap.add_argument("--batch-size", type=int, default=512)
     ap.add_argument("--edge-fraction", type=float, default=0.0)
     ap.add_argument("--scaled-segments", default=None,
-                    help="comma-separated body segments to scale during sampling "
-                         "(anthropometry). Default: the built-in lower-limb set. Pass an "
-                         "empty string for none -> a scale-free (n_scales=0) surrogate.")
+                    help="body segments to scale during sampling (anthropometry), "
+                         "comma-separated. An entry is either a bare body name (its own "
+                         "scale factor) or `group=bodyA+bodyB` to give several bodies ONE "
+                         "shared factor -- e.g. a finger's phalanges, which realistically "
+                         "scale together and would otherwise each cost an input dimension. "
+                         "Default: the built-in lower-limb set. Empty string -> scale-free.")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--models-root", default=None,
                     help="where to write the bundle (default: the repo's models/)")
@@ -81,9 +84,17 @@ def main() -> None:
     if args.scaled_segments is None:
         plan = build_plan(args.osim)                       # built-in default segment set
     else:
-        segs = tuple(s.strip() for s in args.scaled_segments.split(",") if s.strip())
-        plan = build_plan(args.osim, scaled_segments=segs)  # '' -> () -> scale-free
-        print(f"scaled segments: {segs or '(none -- scale-free)'}")
+        from cornish_mtu.sampling import parse_scale_groups
+
+        groups = parse_scale_groups(args.scaled_segments)
+        plan = build_plan(args.osim, scaled_segments=groups)   # '' -> {} -> scale-free
+        if groups:
+            shared = {k: v for k, v in groups.items() if len(v) > 1}
+            print(f"scaling {len(groups)} factors over "
+                  f"{sum(len(v) for v in groups.values())} bodies"
+                  + (f"; shared: {shared}" if shared else ""))
+        else:
+            print("scaled segments: (none -- scale-free)")
     print(plan.summary())
 
     samples_path = os.path.join(bundle, "samples.npz")
