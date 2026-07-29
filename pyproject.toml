@@ -24,13 +24,18 @@ dependencies = [
 # toolchain (SWIG wheel + runtime shared libs), installed via scripts/ -- see the
 # README; it is not a plain PyPI dependency.
 opensim = ["pyopensim"]
-dev = ["pytest>=7"]
+# matplotlib: validation reports. pandas: optional DataFrame batch I/O (arrays otherwise).
+viz = ["matplotlib>=3.5", "pandas>=1.4"]
+dev = ["pytest>=7", "matplotlib>=3.5"]
 
 [project.scripts]
 cornish-mtu-sample = "cornish_mtu.sampling:main"
 cornish-mtu-train = "cornish_mtu.cli.train:main"
 cornish-mtu-train-single = "cornish_mtu.surrogate:main"
 cornish-mtu-audit = "cornish_mtu.cli.audit:main"
+cornish-mtu-add-model = "cornish_mtu.cli.add_model:main"
+cornish-mtu-validate = "cornish_mtu.cli.validate:main"
+cornish-mtu-analyze = "cornish_mtu.cli.analyze:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

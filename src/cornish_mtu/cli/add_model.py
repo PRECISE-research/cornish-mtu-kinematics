@@ -1,0 +1,123 @@
+"""Add a new surrogate to the repository from an `.osim`, in one command.
+
+Runs the whole pipeline and writes a self-contained bundle under `models/<name>/`:
+
+    build_plan -> sample (OpenSim) -> derive_groups -> train_grouped -> evaluate
+              -> save surrogate.pt + samples.npz + card.json -> validation.md
+
+Needs OpenSim (for sampling) and is the intended way to add e.g. Gait2392 later.
+
+    cornish-mtu-add-model --osim path/to/Gait2392.osim --name gait2392
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime
+import hashlib
+import os
+import shutil
+
+import numpy as np
+
+
+def _sha256(path: str) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--osim", required=True, help="source OpenSim model file")
+    ap.add_argument("--name", required=True, help="model name (the bundle directory)")
+    ap.add_argument("--poses", type=int, default=500)
+    ap.add_argument("--scales", type=int, default=20)
+    ap.add_argument("--seed", type=int, default=20260721)
+    ap.add_argument("--epochs", type=int, default=300)
+    ap.add_argument("--width", type=int, default=256)
+    ap.add_argument("--layers", type=int, default=2)
+    ap.add_argument("--activation", default="silu", choices=["gelu", "silu", "tanh"])
+    ap.add_argument("--batch-size", type=int, default=512)
+    ap.add_argument("--edge-fraction", type=float, default=0.0)
+    ap.add_argument("--device", default="cuda")
+    ap.add_argument("--models-root", default=None,
+                    help="where to write the bundle (default: the repo's models/)")
+    args = ap.parse_args()
+
+    # OpenSim-backed imports deferred so --help stays engine-free.
+    from cornish_mtu.opensim.parse import parse_model
+    from cornish_mtu.registry import default_models_root
+    from cornish_mtu.sampling import build_plan, sample
+    from cornish_mtu.surrogate import (
+        SurrogateConfig, derive_groups, evaluate, restrict_to_coordinates,
+        save, train_grouped,
+    )
+    from cornish_mtu.card import ModelCard
+    from cornish_mtu.validation import generate_report
+
+    root = args.models_root or str(default_models_root())
+    bundle = os.path.join(root, args.name)
+    os.makedirs(bundle, exist_ok=True)
+    print(f"bundle: {bundle}")
+
+    spec = parse_model(args.osim)
+    motion = {c.name: c.motion_type for c in spec.coordinates}
+
+    plan = build_plan(args.osim)
+    print(plan.summary())
+
+    print("sampling OpenSim (this is the slow, engine-dependent step)...")
+    data = sample(args.osim, args.poses, args.scales, args.seed, plan,
+                  edge_fraction=args.edge_fraction)
+    samples_path = os.path.join(bundle, "samples.npz")
+    np.savez_compressed(samples_path, **data)
+
+    data = restrict_to_coordinates(data, plan.coordinate_names)
+    groups = derive_groups(plan.spanned)
+    print(f"{len(groups)} muscle groups; training...")
+
+    cfg = SurrogateConfig(hidden_layers=args.layers, hidden_width=args.width,
+                          activation=args.activation, batch_size=args.batch_size,
+                          epochs=args.epochs, seed=args.seed)
+    model, _history, split = train_grouped(data, groups, cfg, device=args.device)
+    metrics = evaluate(model, data, split["validation"].numpy(), device=args.device)
+    print("validation:", {k: round(v, 6) for k, v in metrics.items()})
+
+    save(model, os.path.join(bundle, "surrogate.pt"), data, metrics)
+
+    card = ModelCard(
+        name=args.name,
+        source_osim=os.path.basename(args.osim),
+        source_sha256=str(data["model_sha256"]),
+        opensim_version=str(data["opensim_version"]),
+        muscle_names=list(model.muscle_names),
+        coordinate_names=list(model.coordinate_names),
+        coordinate_motion_types={c: motion.get(c, "rotational")
+                                 for c in model.coordinate_names},
+        scale_segment_names=[str(s) for s in data["scaled_segments"]],
+        training={**cfg.__dict__},
+        metrics=metrics,
+        samples={"filename": "samples.npz", "sha256": _sha256(samples_path),
+                 "seed": cfg.seed, "validation_fraction": cfg.validation_fraction},
+        created=datetime.date.today().isoformat(),
+        notes="Built by cornish-mtu-add-model.",
+    )
+    card.to_json(os.path.join(bundle, "card.json"))
+
+    # Keep the source model beside the bundle for provenance (gitignored by pattern).
+    try:
+        shutil.copy2(args.osim, os.path.join(bundle, os.path.basename(args.osim)))
+    except shutil.SameFileError:
+        pass
+
+    print("writing validation report...")
+    generate_report(args.name)
+    print(f"done: {bundle}")
+
+
+if __name__ == "__main__":
+    main()

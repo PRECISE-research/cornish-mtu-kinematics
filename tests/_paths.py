@@ -11,12 +11,18 @@ import os
 _HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(_HERE)
 
+#: The Rajagopal model bundle (surrogate + card + samples live here now).
+MODEL_NAME = "rajagopal2016"
+BUNDLE = os.path.join(REPO, "models", "rajagopal2016")
+
 #: Reference model, fetched by scripts/fetch_model.sh (not committed).
-MODEL = os.path.join(REPO, "models", "rajagopal2016", "Rajagopal2016.osim")
-#: Shipped grouped surrogate checkpoint (git-LFS).
-SURROGATE = os.path.join(REPO, "data", "mtu_surrogate.pt")
-#: Training samples used to fit the shipped checkpoint (git-LFS).
-SAMPLES = os.path.join(REPO, "data", "mtu_samples.npz")
+MODEL = os.path.join(BUNDLE, "Rajagopal2016.osim")
+#: Shipped grouped surrogate checkpoint (git-LFS), inside the bundle.
+SURROGATE = os.path.join(BUNDLE, "surrogate.pt")
+#: The bundle metadata card.
+CARD = os.path.join(BUNDLE, "card.json")
+#: Training samples used to fit the shipped checkpoint (git-LFS), inside the bundle.
+SAMPLES = os.path.join(BUNDLE, "samples.npz")
 #: Small smoke dataset for fast pipeline checks (git-LFS).
 SMOKE_SAMPLES = os.path.join(REPO, "data", "mtu_smoke.npz")
 

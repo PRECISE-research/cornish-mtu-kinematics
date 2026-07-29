@@ -1,0 +1,76 @@
+"""The metadata card that travels with each surrogate bundle.
+
+A `card.json` sits next to `surrogate.pt` in every `models/<name>/` bundle and is
+what `load_model` reads to build an `MtuModel`. It carries everything the API and
+the validation report need that is *not* weights:
+
+- provenance: the source `.osim` filename + sha256, the OpenSim version;
+- naming/order: muscle names, coordinate names, and each coordinate's motion type
+  (rotational vs translational) -- the last is required to convert OpenSim `.mot`
+  files, whose rotational columns are in degrees, to the radians the surrogate
+  expects;
+- anthropometry: the scale-segment names (the shipped Rajagopal checkpoint does
+  not store these, so the card is where they live -- backfilled from the samples);
+- reproducibility: the training config and the samples reference (filename, sha,
+  seed, validation fraction) so the held-out split can be recovered exactly for
+  validation;
+- the held-out accuracy metrics.
+
+Stdlib only -- reading a card must never require torch or OpenSim.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass, field
+
+
+@dataclass
+class ModelCard:
+    """Human-readable, machine-checked metadata for one surrogate bundle."""
+
+    name: str
+    source_osim: str
+    source_sha256: str
+    opensim_version: str
+
+    muscle_names: list[str]
+    coordinate_names: list[str]
+    # coordinate name -> "rotational" | "translational"; drives deg<->rad on .mot I/O.
+    coordinate_motion_types: dict[str, str]
+    scale_segment_names: list[str]
+
+    training: dict = field(default_factory=dict)
+    metrics: dict = field(default_factory=dict)
+    # {filename, sha256, seed, validation_fraction} -- enough to recover the held-out split.
+    samples: dict = field(default_factory=dict)
+
+    created: str = ""
+    notes: str = ""
+    card_version: int = 1
+
+    @property
+    def n_muscles(self) -> int:
+        return len(self.muscle_names)
+
+    @property
+    def n_coordinates(self) -> int:
+        return len(self.coordinate_names)
+
+    @property
+    def n_scales(self) -> int:
+        return len(self.scale_segment_names)
+
+    def to_json(self, path: str) -> None:
+        with open(path, "w") as fh:
+            json.dump(asdict(self), fh, indent=2)
+            fh.write("\n")
+
+    @classmethod
+    def from_json(cls, path: str) -> "ModelCard":
+        with open(path) as fh:
+            data = json.load(fh)
+        # Ignore unknown keys rather than crash, so a newer card stays loadable by
+        # older code for the fields it does understand.
+        known = {f for f in cls.__dataclass_fields__}
+        return cls(**{k: v for k, v in data.items() if k in known})

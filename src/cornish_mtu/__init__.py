@@ -16,6 +16,14 @@ trained checkpoint.
 
 from __future__ import annotations
 
+from cornish_mtu.card import ModelCard
+from cornish_mtu.model import MtuBatchResult, MtuModel, MtuResult
+from cornish_mtu.registry import (
+    available_models,
+    load_model,
+    model_roots,
+    register_model,
+)
 from cornish_mtu.surrogate import (
     GroupedMtuSurrogate,
     MtuSurrogate,
@@ -32,6 +40,16 @@ from cornish_mtu.surrogate import (
 )
 
 __all__ = [
+    # high-level API -- the usual entry point
+    "load_model",
+    "available_models",
+    "register_model",
+    "model_roots",
+    "MtuModel",
+    "MtuResult",
+    "MtuBatchResult",
+    "ModelCard",
+    # low-level surrogate
     "GroupedMtuSurrogate",
     "MtuSurrogate",
     "Standardiser",
