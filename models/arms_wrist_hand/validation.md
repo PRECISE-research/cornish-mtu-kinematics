@@ -7,14 +7,14 @@ Predicted vs OpenSim. **Aggregate** figures use the held-out split of the cached
 - Source model: `Hand_Wrist_Model_for_development.osim` (sha256 `9a88909ca27d…`)
 - OpenSim: version 4.5.2-2025-06-25-ee2f2a2, build date 14:03:28 Oct 23 2025
 - Muscles: 43 · Coordinates: 23 · Scale segments: 0
-- Held-out samples scored: 450
+- Held-out samples scored: 2250
 
 ## Aggregate accuracy (held-out)
 
 | quantity | MAE | max | median rel |
 |---|---|---|---|
-| length | 1.137 mm | 359.35 mm | 0.013% |
-| moment arm | 0.313 mm | 119.65 mm | — |
+| length | 1.092 mm | 450.17 mm | 0.004% |
+| moment arm | 0.142 mm | 273.05 mm | — |
 
 Cornish et al. report median ~0.1% (length) and <0.4% (moment arm).
 
@@ -25,7 +25,7 @@ Cornish et al. report median ~0.1% (length) and <0.4% (moment arm).
 
 ## Line of action
 
-Surrogate mLOA vs OpenSim on the held-out split: **median 3.07°**, p95 9.35°. (An untrained loa head reads ~90°, i.e. random — this is the check that catches it.)
+Surrogate mLOA vs OpenSim on the held-out split: **median 1.12°**, p95 3.72°. (An untrained loa head reads ~90°, i.e. random — this is the check that catches it.)
 
 ![line of action](validation/loa_error_hist.png)
 ![per-muscle mLOA error](validation/per_muscle_loa_error.png)
