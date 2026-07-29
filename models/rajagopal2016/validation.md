@@ -11,12 +11,12 @@ Predicted vs OpenSim. **Aggregate** figures use the held-out split of the cached
 
 ## Aggregate accuracy (held-out)
 
-| quantity | MAE | max | median rel |
-|---|---|---|---|
-| length | 0.192 mm | 236.50 mm | 0.033% |
-| moment arm | 0.163 mm | 53.88 mm | — |
+| quantity | MAE | p95 | max | median rel |
+|---|---|---|---|---|
+| length | 0.110 mm | 0.340 mm | 237.07 mm | 0.008% |
+| moment arm | 0.137 mm | 0.415 mm | 56.66 mm | — |
 
-Cornish et al. report median ~0.1% (length) and <0.4% (moment arm).
+Cornish et al. report median ~0.1% (length) and <0.4% (moment arm). **p95 is the honest headline**: a fraction of a percent of sampled poses are anatomically impossible, and OpenSim's path degenerates there, which sets `max`.
 
 ![length](validation/length_scatter.png)
 ![moment arm](validation/moment_arm_scatter.png)
@@ -168,4 +168,4 @@ Surrogate (dashed) vs live OpenSim (solid), one column per spanned coordinate: *
 
 Typical accuracy is excellent (see the median above), but the worst-case error is larger and concentrated in two places: **wrapping muscles** at range-of-motion extremes (where the surrogate smooths OpenSim's wrapping discontinuities rather than reproducing them), and **thinly-sampled corners** of a high-DOF coordinate space. The per-muscle RMSE figure identifies which muscles dominate for this model; more training poses shrink the sampling tail.
 
-_Notes: Grouped surrogate (one sub-network per muscle group). Aggregate accuracy beats Cornish et al.; the worst-case error is on wrapping muscles (glmax1/gasmed) at ROM extremes -- see validation.md._
+_Notes: Built by cornish-mtu-add-model._

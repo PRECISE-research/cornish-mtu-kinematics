@@ -136,14 +136,16 @@
     "moment_arm_weight": 1.0,
     "loa_weight": 0.1,
     "seed": 20260721,
-    "validation_fraction": 0.15
+    "validation_fraction": 0.15,
+    "robust_scaling": true,
+    "huber_delta": 1.0
   },
   "metrics": {
-    "length_mae_m": 0.00019162145455678303,
-    "length_max_m": 0.23649851977825165,
-    "length_median_rel": 0.0003298164810985327,
-    "moment_arm_mae_m": 0.00016316207704089936,
-    "moment_arm_max_m": 0.0538821704685688
+    "length_mae_m": 0.00011024778419070773,
+    "length_max_m": 0.23707306385040283,
+    "length_median_rel": 7.994141924427822e-05,
+    "moment_arm_mae_m": 0.0001372227502247644,
+    "moment_arm_max_m": 0.056664034724235535
   },
   "samples": {
     "filename": "samples.npz",
@@ -165,10 +167,12 @@
       "moment_arm_weight": 1.0,
       "loa_weight": 0.1,
       "seed": 20260721,
-      "validation_fraction": 0.15
+      "validation_fraction": 0.15,
+      "robust_scaling": true,
+      "huber_delta": 1.0
     }
   },
-  "created": "2026-07-28",
-  "notes": "Grouped surrogate (one sub-network per muscle group). Aggregate accuracy beats Cornish et al.; the worst-case error is on wrapping muscles (glmax1/gasmed) at ROM extremes -- see validation.md.",
+  "created": "2026-07-29",
+  "notes": "Built by cornish-mtu-add-model.",
   "card_version": 1
 }

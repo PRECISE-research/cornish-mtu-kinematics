@@ -220,9 +220,21 @@ reference.
 
 If you use this package, please cite the method it implements:
 
-> Cornish B., et al. *Real-Time Calibration-Free Musculotendon Kinematics for NMS
-> Models.* IEEE Transactions on Neural Systems and Rehabilitation Engineering, vol. 32,
-> 2024.
+> B. M. Cornish, L. E. Diamond, D. J. Saxby, Z. Xia and C. Pizzolato, "Real-Time
+> Calibration-Free Musculotendon Kinematics for Neuromusculoskeletal Models," *IEEE
+> Transactions on Neural Systems and Rehabilitation Engineering*, vol. 32, pp. 3486–3495,
+> 2024, doi: [10.1109/TNSRE.2024.3455262](https://doi.org/10.1109/TNSRE.2024.3455262).
+
+```bibtex
+@ARTICLE{10669099,
+  author={Cornish, Bradley M. and Diamond, Laura E. and Saxby, David J. and Xia, Zhengliang and Pizzolato, Claudio},
+  journal={IEEE Transactions on Neural Systems and Rehabilitation Engineering},
+  title={Real-Time Calibration-Free Musculotendon Kinematics for Neuromusculoskeletal Models},
+  year={2024},
+  volume={32},
+  pages={3486-3495},
+  doi={10.1109/TNSRE.2024.3455262}}
+```
 
 Original (TensorFlow) implementation:
 <https://github.com/BradleyCornish/Real-time_musculotendon_kinematics>

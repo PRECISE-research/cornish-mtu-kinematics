@@ -74,7 +74,12 @@ class SurrogateConfig:
     huber_delta: float = 1.0
 
 
-def robust_scale(x: torch.Tensor, dim: int = 0, floor: float = 1e-6) -> torch.Tensor:
+#: Smallest scale worth normalising against, in the SI units of the quantity (m). Below
+#: this a "spread" is numerical roundoff rather than variation -- see `train_grouped`.
+_SCALE_FLOOR = 1e-6
+
+
+def robust_scale(x: torch.Tensor, dim: int = 0, floor: float = _SCALE_FLOOR) -> torch.Tensor:
     """Outlier-resistant stand-in for `std`: 1.4826 x median absolute deviation.
 
     The constant makes this equal the standard deviation for Gaussian data, so it is a
@@ -721,13 +726,40 @@ def train_grouped(dataset: dict, groups, config: SurrogateConfig,
     length_scale = stats["length_std"].clamp_min(1e-6).to(device)
     arm_scale = (robust_scale(arms[train_idx]) if config.robust_scaling
                  else arms[train_idx].std(0).clamp_min(1e-6)).to(device)
-    mask_device = mask.to(device)
+
+    # Drop moment-arm pairs that carry no learnable signal. A pair whose moment arm takes
+    # the same value (in practice exactly zero) at more than half the sampled poses has a
+    # median absolute deviation of zero, so its scale falls back to the clamp floor and
+    # EVERY residual -- including pure OpenSim assembly noise -- is divided by ~0.
+    # Measured on Rajagopal: 12 of 210 spanned pairs were like this, all of them a muscle
+    # against a joint it does not cross (gastrocnemius about the hip, admitted to the mask
+    # by the sampler's length-excursion test on LENGTH, which is a weaker condition), and
+    # they carried 99.9% of the moment-arm loss -- starving the 198 real pairs.
+    #
+    # The separation is not a judgement call: those pairs' spread is ~1e-16 m (float32
+    # roundoff) while the smallest genuine pair is 1.1e-3 m, thirteen orders of magnitude
+    # apart, so the existing clamp floor sits cleanly between them. Excluding them removes
+    # no information -- there is nothing to learn from a constant -- and the muscle's own
+    # length head still constrains its arm to stay near zero there.
+    spread = robust_scale(arms[train_idx], floor=0.0)
+    learnable = mask & (spread > _SCALE_FLOOR)
+    dropped = int((mask & ~learnable).sum())
+    if dropped and progress:
+        print(f"  moment arm: {dropped} of {int(mask.sum())} spanned pairs have no spread "
+              f"over the sampled poses and are excluded from the loss")
+    mask_device = learnable.to(device)
 
     optimiser = torch.optim.AdamW(model.parameters(), lr=config.learning_rate,
                                   weight_decay=config.weight_decay)
-    schedule = torch.optim.lr_scheduler.ReduceLROnPlateau(
-        optimiser, factor=0.1, patience=20, min_lr=1e-6
-    )
+    # Cosine annealing, NOT ReduceLROnPlateau. The plateau scheduler watches the loss
+    # VALUE, and with heavy-tailed targets that value is set by a handful of degenerate
+    # samples rather than by progress: measured on Rajagopal the moment-arm term sat at
+    # 0.94 (its MEDIAN normalised residual was 0.007), flat from epoch 100 onward, so the
+    # scheduler read a plateau, cut the learning rate to its floor and stalled training --
+    # the moment arm ended up worse than the previous build even though length improved.
+    # A fixed schedule cannot be fooled by a metric the outliers own, and it matches what
+    # `train` and `train_loa` already use.
+    schedule = torch.optim.lr_scheduler.CosineAnnealingLR(optimiser, T_max=config.epochs)
 
     history = []
     for epoch in range(config.epochs):
@@ -766,7 +798,7 @@ def train_grouped(dataset: dict, groups, config: SurrogateConfig,
 
         record = {"epoch": epoch, "length": totals[0] / max(count, 1),
                   "arm": totals[1] / max(count, 1)}
-        schedule.step(record["length"] + record["arm"])
+        schedule.step()
         history.append(record)
         if progress and (epoch % 10 == 0 or epoch == config.epochs - 1):
             print(f"  epoch {epoch:4d}  lmt {record['length']:.4e}  r {record['arm']:.4e}")
