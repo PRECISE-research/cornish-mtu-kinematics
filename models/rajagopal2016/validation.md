@@ -30,9 +30,9 @@ Surrogate mLOA vs OpenSim on the held-out split: **median 1.74°**, p95 7.80°. 
 ![line of action](validation/loa_error_hist.png)
 ![per-muscle mLOA error](validation/per_muscle_loa_error.png)
 
-## Per-muscle length vs DOF (live OpenSim, scale=1)
+## Per-muscle length & moment arm vs DOF (live OpenSim, scale=1)
 
-Surrogate (dashed) vs live OpenSim (solid), one panel per spanned coordinate, other coordinates at their defaults.
+Surrogate (dashed) vs live OpenSim (solid), one column per spanned coordinate: **musculotendon length on top, moment arm below**. Other coordinates held at their defaults.
 
 <details><summary><b>group: hip_adduction_r, hip_flexion_r, hip_rotation_r</b> (18 muscles)</summary>
 
@@ -166,6 +166,6 @@ Surrogate (dashed) vs live OpenSim (solid), one panel per spanned coordinate, ot
 
 ## Known limitation
 
-The largest errors are on **wrapping muscles** (e.g. `glmax1`, `gasmed`) at range-of-motion extremes, where the surrogate smooths OpenSim's wrapping discontinuities (algorithm artefacts) rather than reproducing them. Aggregate accuracy still beats the reference. See the B1/C1 xfails in the test suite.
+Typical accuracy is excellent (see the median above), but the worst-case error is larger and concentrated in two places: **wrapping muscles** at range-of-motion extremes (where the surrogate smooths OpenSim's wrapping discontinuities rather than reproducing them), and **thinly-sampled corners** of a high-DOF coordinate space. The per-muscle RMSE figure identifies which muscles dominate for this model; more training poses shrink the sampling tail.
 
 _Notes: Grouped surrogate (one sub-network per muscle group). Aggregate accuracy beats Cornish et al.; the worst-case error is on wrapping muscles (glmax1/gasmed) at ROM extremes -- see validation.md._

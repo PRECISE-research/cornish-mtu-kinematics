@@ -6,10 +6,10 @@ Two halves:
   samples -- recovered exactly from the card's seed -- for length, moment arm and
   line of action. No OpenSim needed. This is where the trustworthiness numbers
   come from, so a checkout with only torch can still validate.
-* **Per-muscle length vs DOF (live OpenSim, single scale)** -- for every muscle,
-  one 2D panel per spanned coordinate, the surrogate overlaid on a live-OpenSim
-  sweep at scale=1 with the other coordinates held at their defaults. Needs OpenSim
-  and the bundle's `.osim`; skipped with a note otherwise.
+* **Per-muscle length & moment arm vs DOF (live OpenSim, single scale)** -- for every
+  muscle, one column per spanned coordinate (length on top, moment arm below), the
+  surrogate overlaid on a live-OpenSim sweep at scale=1 with the other coordinates held
+  at their defaults. Needs OpenSim and the bundle's `.osim`; skipped with a note otherwise.
 
 The line of action is checked explicitly (surrogate mLOA vs OpenSim). It is modelled by a
 separate full-coordinate network (`loa.pt`), because it is a ground-frame direction that
@@ -161,8 +161,8 @@ def generate_report(name: str, out_dir: str | None = None, max_scatter: int = 60
     osim_path = os.path.join(str(bundle), card.source_osim)
     if live and os.path.exists(osim_path):
         try:
-            _plot_per_muscle_length(model, data, osim_path, plot_dir, plt,
-                                    muscles=live_muscles, n=live_n)
+            _plot_per_muscle(model, data, osim_path, plot_dir, plt,
+                             muscles=live_muscles, n=live_n)
             live_done = True
         except Exception as exc:  # noqa: BLE001 -- report, don't crash the whole report
             live_note = f"live per-muscle section skipped: {exc}"
@@ -240,8 +240,14 @@ def _group_spanned_mask(model) -> np.ndarray:
     return mask
 
 
-def _plot_per_muscle_length(model, data, osim_path, plot_dir, plt, muscles=None, n=60):
-    """One PNG per muscle: 2D length-vs-DOF panels, surrogate vs live OpenSim @ scale=1."""
+def _plot_per_muscle(model, data, osim_path, plot_dir, plt, muscles=None, n=60):
+    """One PNG per muscle: length (top row) and moment arm (bottom row) vs each spanned DOF.
+
+    Surrogate overlaid on a live-OpenSim single-scale sweep, one column per coordinate the
+    muscle spans. Both quantities come from the same by-coordinate sweep (OpenSim `lmt` and
+    `moment_arm`) and the surrogate's own `length` / `moment_arms`, so there is no extra
+    OpenSim work for the moment-arm row.
+    """
     from cornish_mtu.opensim.reference import sweep_by_coordinate
 
     coordinate_names = list(model.coordinate_names)
@@ -259,8 +265,8 @@ def _plot_per_muscle_length(model, data, osim_path, plot_dir, plt, muscles=None,
         spanned = [ci for ci, _c in enumerate(coordinate_names) if mask[mi, ci]]
         if not spanned:
             continue
-        fig, axes = plt.subplots(1, len(spanned), figsize=(3.3 * len(spanned), 3.0),
-                                 squeeze=False)
+        k = len(spanned)
+        fig, axes = plt.subplots(2, k, figsize=(3.3 * k, 5.4), squeeze=False)
         for panel, ci in enumerate(spanned):
             cname = coordinate_names[ci]
             sweep = sweeps[cname]
@@ -268,14 +274,25 @@ def _plot_per_muscle_length(model, data, osim_path, plot_dir, plt, muscles=None,
             qv = sweep["q"]
             grid = np.tile(default_vec, (len(qv), 1))
             grid[:, ci] = qv
-            surrogate = model.length(grid)[:, mi]
-            ax = axes[0][panel]
-            ax.plot(qv, sweep["lmt"][:, col], "-", color="#4c72b0", lw=2.4, label="OpenSim")
-            ax.plot(qv, surrogate, "--", color="#c44e52", lw=1.6, label="surrogate")
-            ax.set_xlabel(f"{cname} (rad)")
+
+            # top: length
+            ax_l = axes[0][panel]
+            ax_l.plot(qv, sweep["lmt"][:, col], "-", color="#4c72b0", lw=2.4, label="OpenSim")
+            ax_l.plot(qv, model.length(grid)[:, mi], "--", color="#c44e52", lw=1.6,
+                      label="surrogate")
+            ax_l.set_xlabel(f"{cname} (rad)")
             if panel == 0:
-                ax.set_ylabel("length (m)")
-                ax.legend(fontsize=7)
+                ax_l.set_ylabel("length (m)")
+                ax_l.legend(fontsize=7)
+
+            # bottom: moment arm about the same coordinate
+            ax_r = axes[1][panel]
+            ax_r.plot(qv, sweep["moment_arm"][:, col], "-", color="#4c72b0", lw=2.4)
+            ax_r.plot(qv, model.moment_arms(grid)[:, mi, ci], "--", color="#c44e52", lw=1.6)
+            ax_r.axhline(0.0, color="0.7", lw=0.6)
+            ax_r.set_xlabel(f"{cname} (rad)")
+            if panel == 0:
+                ax_r.set_ylabel("moment arm (m)")
         fig.suptitle(muscle, fontsize=10)
         fig.tight_layout()
         fig.savefig(os.path.join(muscles_dir, f"{muscle}.png"), dpi=110)
@@ -327,12 +344,13 @@ def _write_markdown(name, card, metrics, out_dir, model, live_done, live_note) -
         "![line of action](validation/loa_error_hist.png)",
         "![per-muscle mLOA error](validation/per_muscle_loa_error.png)",
         "",
-        "## Per-muscle length vs DOF (live OpenSim, scale=1)",
+        "## Per-muscle length & moment arm vs DOF (live OpenSim, scale=1)",
         "",
     ]
     if live_done:
-        lines.append("Surrogate (dashed) vs live OpenSim (solid), one panel per spanned "
-                     "coordinate, other coordinates at their defaults.")
+        lines.append("Surrogate (dashed) vs live OpenSim (solid), one column per spanned "
+                     "coordinate: **musculotendon length on top, moment arm below**. Other "
+                     "coordinates held at their defaults.")
         lines.append("")
         for coords, muscles in model.surrogate.groups:
             lines.append(f"<details><summary><b>group: {', '.join(sorted(coords))}</b> "

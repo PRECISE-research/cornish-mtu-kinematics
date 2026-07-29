@@ -30,9 +30,9 @@ Surrogate mLOA vs OpenSim on the held-out split: **median 3.07°**, p95 9.35°. 
 ![line of action](validation/loa_error_hist.png)
 ![per-muscle mLOA error](validation/per_muscle_loa_error.png)
 
-## Per-muscle length vs DOF (live OpenSim, scale=1)
+## Per-muscle length & moment arm vs DOF (live OpenSim, scale=1)
 
-Surrogate (dashed) vs live OpenSim (solid), one panel per spanned coordinate, other coordinates at their defaults.
+Surrogate (dashed) vs live OpenSim (solid), one column per spanned coordinate: **musculotendon length on top, moment arm below**. Other coordinates held at their defaults.
 
 <details><summary><b>group: deviation, flexion</b> (6 muscles)</summary>
 

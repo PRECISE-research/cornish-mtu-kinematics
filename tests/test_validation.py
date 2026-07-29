@@ -70,7 +70,7 @@ def test_live_per_muscle_panels(tmp_path):
     assert (muscles_dir / "gasmed_r.png").exists()
     # gasmed_r spans exactly knee + ankle in the surrogate group -> figure uses those.
     text = open(tmp_path / "validation.md").read()
-    assert "Per-muscle length vs DOF" in text
+    assert "moment arm vs DOF" in text  # per-muscle section now shows length + moment arm
     assert "validation/muscles/gasmed_r.png" in text
 
 
