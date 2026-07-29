@@ -83,8 +83,33 @@ def _sampling_summary(data: dict, validation_fraction: float) -> dict:
 
 
 def _angular_error_deg(pred_loa: np.ndarray, true_loa: np.ndarray) -> np.ndarray:
-    dot = np.clip((pred_loa * true_loa).sum(-1), -1.0, 1.0)
-    return np.degrees(np.arccos(dot))
+    """Angle between the predicted and reference lines of action, in degrees.
+
+    `atan2(|a x b|, a . b)` as in Cornish et al., rather than `arccos(a . b)`: the two
+    agree mathematically for unit vectors, but arccos is ill-conditioned exactly where
+    these errors live -- its derivative diverges as the angle approaches zero, so a
+    near-perfect prediction is where it loses the most precision.
+
+    Deliberately NOT normalised: this is an orientation error, and a dimensionless
+    denominator has no meaning for it.
+    """
+    cross = np.linalg.norm(np.cross(pred_loa, true_loa), axis=-1)
+    dot = (pred_loa * true_loa).sum(-1)
+    return np.degrees(np.arctan2(cross, dot))
+
+
+def _mfe_row(label, absolute, percent, scale, unit, reference) -> str:
+    """One `| quantity | MFE (IQR) | %MFE (IQR) | reference |` row."""
+    med, lo, hi = absolute
+    pmed, plo, phi = percent
+    return (f"| {label} | {med*scale:.3f} ({lo*scale:.3f}–{hi*scale:.3f}) {unit} "
+            f"| {pmed:.3f}% ({plo:.3f}–{phi:.3f}) | {reference} |")
+
+
+def _median_iqr(x: np.ndarray):
+    """Median with interquartile range -- the paper's summary, chosen because these
+    residuals are not normally distributed, so mean +- SD would misdescribe them."""
+    return (float(np.median(x)), float(np.percentile(x, 25)), float(np.percentile(x, 75)))
 
 
 def _metrics(pred_len, true_len, pred_arm, true_arm, mask, loa_deg) -> dict:
@@ -120,6 +145,14 @@ def _metrics(pred_len, true_len, pred_arm, true_arm, mask, loa_deg) -> dict:
         # above stays pointwise because that is what the model card records.
         "length_median_rel_range": float(np.median(length_rel_range)),
         "moment_arm_median_rel_range": float(np.median(arm_rel_range)),
+        # MFE / %MFE with IQR, as the paper reports them: the MEDIAN fitting error, in mm
+        # and as a percentage of the quantity's range. Median rather than mean because
+        # these residuals are not normally distributed.
+        "length_mfe_m": _median_iqr(err_len),
+        "length_mfe_pct": _median_iqr(length_rel_range * 100.0),
+        "moment_arm_mfe_m": _median_iqr(arm_err),
+        "moment_arm_mfe_pct": _median_iqr(arm_rel_range * 100.0),
+        "loa_mfe_deg": _median_iqr(loa_deg),
         "loa_median_deg": float(np.median(loa_deg)),
         "loa_p95_deg": float(np.percentile(loa_deg, 95)),
     }
@@ -552,26 +585,39 @@ def _write_markdown(name, card, metrics, out_dir, model, live_done, live_note,
         f"Scored on {metrics['n_val']:,} held-out samples "
         f"({'the full held-out split' if metrics['n_val'] >= sampling['held_out'] else 'a capped subset'}).",
         "",
-        "| quantity | MAE | p95 | max | median error (% of range) | reference |",
-        "|---|---|---|---|---|---|",
+        "Reported as Cornish et al. do: **MFE**, the median fitting error against OpenSim, "
+        "with its interquartile range, in absolute units and as **%MFE** — the same error "
+        "relative to the **range** the quantity spans over the sampled poses. Median rather "
+        "than mean because these residuals are not normally distributed.",
+        "",
+        "| quantity | MFE (IQR) | %MFE (IQR) | reference %MFE |",
+        "|---|---|---|---|",
+        _mfe_row("length", metrics["length_mfe_m"], metrics["length_mfe_pct"], 1e3, "mm",
+                 "0.10% (0.05–0.18)"),
+        _mfe_row("moment arm", metrics["moment_arm_mfe_m"], metrics["moment_arm_mfe_pct"],
+                 1e3, "mm", "0.25% (0.11–0.47)"),
+        "",
+        f"Line of action — an orientation error, so **not** normalised, measured as "
+        f"`atan2(|a×b|, a·b)`: **{metrics['loa_mfe_deg'][0]:.3f}°** "
+        f"({metrics['loa_mfe_deg'][1]:.3f}–{metrics['loa_mfe_deg'][2]:.3f}°). "
+        f"Reference: 0.03–0.09° per attachment body.",
+        "",
+        "Tail behaviour, which the medians above deliberately do not show:",
+        "",
+        "| quantity | mean | p95 | max |",
+        "|---|---|---|---|",
         f"| length | {metrics['length_mae_m']*1e3:.3f} mm "
-        f"| {metrics['length_p95_m']*1e3:.3f} mm | {metrics['length_max_m']*1e3:.2f} mm "
-        f"| {metrics['length_median_rel_range']*100:.3f}% | ~0.1% |",
+        f"| {metrics['length_p95_m']*1e3:.3f} mm | {metrics['length_max_m']*1e3:.2f} mm |",
         f"| moment arm | {metrics['moment_arm_mae_m']*1e3:.3f} mm "
         f"| {metrics['moment_arm_p95_m']*1e3:.3f} mm "
-        f"| {metrics['moment_arm_max_m']*1e3:.2f} mm "
-        f"| {metrics['moment_arm_median_rel_range']*100:.3f}% | <0.4% |",
+        f"| {metrics['moment_arm_max_m']*1e3:.2f} mm |",
         "",
-        "The relative column follows Cornish et al.: each output is normalised by its "
-        "**range** (peak-to-peak over the samples), the same normalisation their reference "
-        "implementation uses for its loss weights, so the comparison against their "
-        "published figures is like for like. It is also the only definition valid for both "
-        "quantities, since a pointwise `|Δr| / r` is unbounded where a moment arm crosses "
-        "zero — which it legitimately does.",
-        "",
-        "**p95 is the honest headline for the absolute columns**: a fraction of a percent "
-        "of sampled poses are anatomically impossible, and OpenSim's path degenerates "
-        "there, which is what sets `max`.",
+        "A fraction of a percent of sampled poses are anatomically impossible, and "
+        "OpenSim's muscle path degenerates there; those samples set `max` and inflate the "
+        "mean, which is why the median is the headline and the mean is shown beside it. "
+        "They also widen the peak-to-peak range that %MFE divides by — measured at 1.1–1.2× "
+        "a robust (0.5–99.5 percentile) range — so %MFE here is flattered by roughly that "
+        "factor relative to a model whose sampled grid contains no such poses.",
         "",
         "![length](validation/length_scatter.png)",
         "![moment arm](validation/moment_arm_scatter.png)",

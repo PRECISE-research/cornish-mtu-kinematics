@@ -19,14 +19,23 @@ Predicted vs OpenSim. **Aggregate** figures use the held-out split of the cached
 
 Scored on 2,250 held-out samples (the full held-out split).
 
-| quantity | MAE | p95 | max | median error (% of range) | reference |
-|---|---|---|---|---|---|
-| length | 0.642 mm | 0.528 mm | 460.38 mm | 0.026% | ~0.1% |
-| moment arm | 0.131 mm | 0.385 mm | 273.39 mm | 0.433% | <0.4% |
+Reported as Cornish et al. do: **MFE**, the median fitting error against OpenSim, with its interquartile range, in absolute units and as **%MFE** — the same error relative to the **range** the quantity spans over the sampled poses. Median rather than mean because these residuals are not normally distributed.
 
-The relative column follows Cornish et al.: each output is normalised by its **range** (peak-to-peak over the samples), the same normalisation their reference implementation uses for its loss weights, so the comparison against their published figures is like for like. It is also the only definition valid for both quantities, since a pointwise `|Δr| / r` is unbounded where a moment arm crosses zero — which it legitimately does.
+| quantity | MFE (IQR) | %MFE (IQR) | reference %MFE |
+|---|---|---|---|
+| length | 0.009 (0.001–0.044) mm | 0.026% (0.007–0.096) | 0.10% (0.05–0.18) |
+| moment arm | 0.029 (0.007–0.096) mm | 0.433% (0.101–1.277) | 0.25% (0.11–0.47) |
 
-**p95 is the honest headline for the absolute columns**: a fraction of a percent of sampled poses are anatomically impossible, and OpenSim's path degenerates there, which is what sets `max`.
+Line of action — an orientation error, so **not** normalised, measured as `atan2(|a×b|, a·b)`: **1.122°** (0.631–1.882°). Reference: 0.03–0.09° per attachment body.
+
+Tail behaviour, which the medians above deliberately do not show:
+
+| quantity | mean | p95 | max |
+|---|---|---|---|
+| length | 0.642 mm | 0.528 mm | 460.38 mm |
+| moment arm | 0.131 mm | 0.385 mm | 273.39 mm |
+
+A fraction of a percent of sampled poses are anatomically impossible, and OpenSim's muscle path degenerates there; those samples set `max` and inflate the mean, which is why the median is the headline and the mean is shown beside it. They also widen the peak-to-peak range that %MFE divides by — measured at 1.1–1.2× a robust (0.5–99.5 percentile) range — so %MFE here is flattered by roughly that factor relative to a model whose sampled grid contains no such poses.
 
 ![length](validation/length_scatter.png)
 ![moment arm](validation/moment_arm_scatter.png)
