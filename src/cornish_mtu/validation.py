@@ -263,28 +263,81 @@ def _per_muscle_bar(plt, plot_dir, fname, values, muscle_names, ylabel, title,
     fig.savefig(os.path.join(plot_dir, fname), dpi=120); plt.close(fig)
 
 
+def _draw_hist(fig, spec, values, xlabel, colour, unit="", break_factor: float = 5.0):
+    """Histogram into one grid slot, with a broken VALUE axis when the tail is extreme.
+
+    Error distributions here are heavy-tailed: a handful of anatomically impossible poses
+    put the maximum hundreds of times beyond the bulk, so a single linear axis renders one
+    spike at zero and nothing else. When the max exceeds `break_factor` x the 99.5th
+    percentile the x axis is split -- a wide left panel resolving the bulk and a narrow
+    right panel carrying the tail -- with diagonal break marks between. The shared y axis
+    goes logarithmic in that case, which is what makes a 5-sample tail bin visible next to
+    a 100 000-sample bulk bin without inventing a second scale.
+    """
+    values = np.asarray(values)
+    values = values[np.isfinite(values)]
+    median, p95 = float(np.median(values)), float(np.percentile(values, 95))
+    bulk_top = float(np.percentile(values, 99.5))
+    top = float(values.max())
+    split = bulk_top > 0 and top > break_factor * bulk_top
+
+    def _markers(ax_left, ax_right):
+        kw = dict(marker=[(-1, -0.6), (1, 0.6)], markersize=8, linestyle="none",
+                  color="k", mec="k", mew=1, clip_on=False)
+        ax_left.plot([1, 1], [0, 1], transform=ax_left.transAxes, **kw)
+        ax_right.plot([0, 0], [0, 1], transform=ax_right.transAxes, **kw)
+
+    if not split:
+        ax = fig.add_subplot(spec)
+        ax.hist(values, bins=60, color=colour)
+        ax.axvline(median, color="k", ls="--", lw=1, label=f"median {median:.3f}{unit}")
+        ax.axvline(p95, color="r", ls=":", lw=1, label=f"p95 {p95:.3f}{unit}")
+        ax.set_xlabel(xlabel); ax.set_ylabel("count"); ax.legend(fontsize=7)
+        return
+
+    inner = spec.subgridspec(1, 2, width_ratios=[3, 1], wspace=0.06)
+    ax_lo = fig.add_subplot(inner[0, 0])
+    ax_hi = fig.add_subplot(inner[0, 1], sharey=ax_lo)
+
+    tail = values[values > bulk_top]
+    ax_lo.hist(values[values <= bulk_top], bins=60, color=colour)
+    ax_hi.hist(tail, bins=12, color="#c44e52")
+    ax_lo.set_yscale("log")
+
+    ax_lo.set_xlim(0, bulk_top)
+    ax_hi.set_xlim(float(tail.min()) * 0.98, top * 1.02)
+    ax_lo.axvline(median, color="k", ls="--", lw=1, label=f"median {median:.3f}{unit}")
+    ax_lo.axvline(p95, color="r", ls=":", lw=1, label=f"p95 {p95:.3f}{unit}")
+    ax_lo.legend(fontsize=7)
+
+    ax_lo.spines["right"].set_visible(False)
+    ax_hi.spines["left"].set_visible(False)
+    ax_hi.tick_params(axis="y", which="both", left=False, labelleft=False)
+    ax_hi.set_title(f"tail: {tail.size} of {values.size}", fontsize=7)
+    _markers(ax_lo, ax_hi)
+
+    ax_lo.set_ylabel("count (log)")
+    ax_lo.set_xlabel(xlabel)
+    ax_lo.xaxis.set_label_coords(0.68, -0.16)
+
+
 def _error_hists(plt, plot_dir, length_err_mm, arm_err_mm):
-    fig, axes = plt.subplots(1, 2, figsize=(9, 3.4))
-    for ax, values, label in ((axes[0], length_err_mm, "length"),
-                              (axes[1], arm_err_mm, "moment arm")):
-        ax.hist(values, bins=60, color="#55a868")
-        ax.axvline(np.median(values), color="k", ls="--", lw=1, label=f"median {np.median(values):.3f}")
-        ax.axvline(np.percentile(values, 95), color="r", ls=":", lw=1,
-                   label=f"p95 {np.percentile(values,95):.3f}")
-        ax.set_xlabel(f"{label} abs error (mm)"); ax.set_ylabel("count"); ax.legend()
-    fig.tight_layout(); fig.savefig(os.path.join(plot_dir, "error_hist.png"), dpi=120); plt.close(fig)
+    fig = plt.figure(figsize=(10, 3.6))
+    outer = fig.add_gridspec(1, 2, wspace=0.30)
+    _draw_hist(fig, outer[0, 0], length_err_mm, "length abs error (mm)", "#55a868")
+    _draw_hist(fig, outer[0, 1], arm_err_mm, "moment arm abs error (mm)", "#55a868")
+    fig.subplots_adjust(left=0.08, right=0.98, top=0.90, bottom=0.20)
+    fig.savefig(os.path.join(plot_dir, "error_hist.png"), dpi=120); plt.close(fig)
 
 
 def _loa_hist(plt, plot_dir, loa_deg):
-    loa_deg = loa_deg[np.isfinite(loa_deg)]
-    fig, ax = plt.subplots(figsize=(5.2, 3.6))
-    ax.hist(loa_deg, bins=60, color="#4c72b0")
-    ax.axvline(np.median(loa_deg), color="k", ls="--", lw=1, label=f"median {np.median(loa_deg):.2f}deg")
-    ax.axvline(np.percentile(loa_deg, 95), color="r", ls=":", lw=1,
-               label=f"p95 {np.percentile(loa_deg,95):.2f}deg")
-    ax.set_xlabel("line-of-action angular error (deg)"); ax.set_ylabel("count"); ax.legend()
-    ax.set_title("Line of action (surrogate vs OpenSim)")
-    fig.tight_layout(); fig.savefig(os.path.join(plot_dir, "loa_error_hist.png"), dpi=120); plt.close(fig)
+    fig = plt.figure(figsize=(5.6, 3.8))
+    outer = fig.add_gridspec(1, 1)
+    _draw_hist(fig, outer[0, 0], loa_deg, "line-of-action angular error (deg)",
+               "#4c72b0", unit=" deg")
+    fig.suptitle("Line of action (surrogate vs OpenSim)", fontsize=11)
+    fig.subplots_adjust(left=0.14, right=0.97, top=0.88, bottom=0.20)
+    fig.savefig(os.path.join(plot_dir, "loa_error_hist.png"), dpi=120); plt.close(fig)
 
 
 def _group_spanned_mask(model) -> np.ndarray:
