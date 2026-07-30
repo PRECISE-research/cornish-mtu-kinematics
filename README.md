@@ -6,8 +6,10 @@ musculoskeletal models.
 Given generalized joint coordinates — and, optionally, anthropometric scale factors —
 `cornish-mtu` returns the **musculotendon length**, **moment arm**, and **line of
 action** of every muscle in a model. It replaces OpenSim's `GeometryPath` evaluation
-with a compact neural network that is orders of magnitude faster, fully differentiable
-(PyTorch), and requires no OpenSim installation at inference time. Pre-trained models
+with a compact neural network that is fully differentiable (PyTorch), requires no
+OpenSim installation at inference time, and evaluates a whole trial at once — **~60×
+faster than OpenSim** for length and moment arms over a 10 s trial on a single core
+(see [Performance](#performance)). Pre-trained models
 ship with the package and are loaded by name; the package also reads OpenSim motion
 (`.mot`) files and writes OpenSim MuscleAnalysis (`.sto`) files, so it drops into
 existing OpenSim/CEINMS workflows.
@@ -197,6 +199,48 @@ choices there were separated by measurement, because only one of them is reliabl
 Grouping is what wins. *Sharing* the length trunk helped one model and hurt the other, and on
 `rajagopal2016` it also cost 17% of the moment arm — so the line-of-action network is kept
 separate, which leaves the length surrogate untouched and cannot regress it at all.
+
+## Performance
+
+10 s of continuously varying coordinates at 100 Hz (1000 frames, every frame a different
+pose), `rajagopal2016` — 80 muscles, 210 muscle×coordinate pairs — **pinned to one core**,
+both sides computing the same quantities. Reproduce with `python benchmarks/speed.py`.
+
+| length + moment arm | total | per frame | vs real time | vs OpenSim |
+|---|---|---|---|---|
+| OpenSim | 17.14 s | 17.14 ms | 0.6× | 1× |
+| surrogate, one frame at a time | 8.20 s | 8.20 ms | 1.2× | 2.1× |
+| **surrogate, batched** | **0.26 s** | **0.26 ms** | **38×** | **65×** |
+
+| length only | total | per frame | vs real time | vs OpenSim |
+|---|---|---|---|---|
+| OpenSim | 0.385 s | 0.385 ms | 26× | 1× |
+| surrogate, one frame at a time | 1.89 s | 1.89 ms | 5.3× | **0.2× (slower)** |
+| **surrogate, batched** | **0.036 s** | **0.036 ms** | **281×** | **10.8×** |
+
+**Batch whenever you can.** `compute_from_motion` and the array API both accept an
+`(N, n_coordinates)` matrix and evaluate it in one pass; that is where the speedup is.
+Frame-by-frame the network is dominated by per-call overhead — a few dozen small tensor
+operations whose dispatch cost exceeds their arithmetic — and for *length alone* that
+makes it slower than OpenSim, which is stated here because it is the one case where
+this package is not the faster option.
+
+**Where the difference comes from:** OpenSim's `getLength` is already fast (0.385 ms for
+80 muscles). Almost all of its 17 ms per frame is `computeMomentArm`, roughly 80 µs per
+muscle×coordinate pair, because each is solved separately. The surrogate differentiates
+its length head instead, so the moment arm costs one backward pass over the whole model
+rather than 210 solves — which is also why it is the *derivative*, not the length, that
+this approach really accelerates.
+
+A repeat run on a different core with a different trajectory reproduced every row within
+10% (batched 59.7× rather than 65×), so treat the batched figure as ~60×.
+
+Accuracy over the same motion: length median 0.045 mm, moment arm median 0.056 mm. The
+**maxima are far larger** — 6–11 mm and 28–41 mm across the two runs — because a sweep
+that drives every coordinate to the edge of its range simultaneously visits poses where
+OpenSim's own wrapping is near-discontinuous; these are the same worst cases the
+per-model validation reports document, and they are why the reports lead with the median
+and p95. Read the tail before assuming a per-frame bound.
 
 ## Building a new model
 
