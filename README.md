@@ -8,8 +8,10 @@ Given generalized joint coordinates — and, optionally, anthropometric scale fa
 action** of every muscle in a model. It replaces OpenSim's `GeometryPath` evaluation
 with a compact neural network that is fully differentiable (PyTorch), requires no
 OpenSim installation at inference time, and evaluates a whole trial at once — **~60×
-faster than OpenSim** for length and moment arms over a 10 s trial on a single core
-(see [Performance](#performance)). Pre-trained models
+faster than OpenSim** for length and moment arms over a 10 s trial on a single core.
+For closed-loop use there is a **header-only C++ kernel** that evaluates one pose in
+**0.09 ms** with no Python and no torch runtime (see [Real-time use](#real-time-use)
+and [Performance](#performance)). Pre-trained models
 ship with the package and are loaded by name; the package also reads OpenSim motion
 (`.mot`) files and writes OpenSim MuscleAnalysis (`.sto`) files, so it drops into
 existing OpenSim/CEINMS workflows.
@@ -31,6 +33,8 @@ The surrogate architecture is that of **Cornish et al. (2024)** (see
 - **Differentiable** — the underlying network is exposed for use in gradient-based
   pipelines (optimization, calibration, learning).
 - **OpenSim file interoperability** — `.mot` in, MuscleAnalysis `.sto` out, engine-free.
+- **Real-time paths** — a fused single-pose evaluator in Python, and a header-only
+  **C++ kernel** (`cpp/cornish_mtu.hpp`) for biofeedback, wearables and control loops.
 - **Per-model validation reports** comparing the surrogate against OpenSim.
 
 ## Installation
@@ -141,6 +145,15 @@ generates unreachable hand postures where OpenSim's tendon path degenerates, and
 correctly declines to follow. Read the median/p95; see its
 [provenance](models/arms_wrist_hand/PROVENANCE.md).
 
+Repository layout:
+
+```
+src/cornish_mtu/     the Python package
+cpp/                 header-only C++ kernel (cornish_mtu.hpp) + a worked example
+models/<name>/       self-contained model bundles
+benchmarks/          OpenSim-vs-surrogate timing (speed.py)
+```
+
 Each bundle contains:
 
 ```
@@ -200,6 +213,75 @@ Grouping is what wins. *Sharing* the length trunk helped one model and hurt the 
 `rajagopal2016` it also cost 17% of the moment arm — so the line-of-action network is kept
 separate, which leaves the length surrogate untouched and cannot regress it at all.
 
+## Real-time use
+
+The array and named APIs are built for analysis: they are at their best given a whole
+trial at once. A control loop is the opposite case — one pose, now — and there the cost
+is per-call overhead rather than arithmetic. Two paths exist for it.
+
+### In Python: `RealtimeEvaluator`
+
+```python
+from cornish_mtu import load_model
+from cornish_mtu.realtime import RealtimeEvaluator
+
+model = load_model("rajagopal2016")
+fast = RealtimeEvaluator(model, compile=True)     # compile: ~15-35 s once, then 4-6x
+
+lmt, arms = fast(q)                    # q: (n_coordinates,); scales default to 1.0
+lmt, arms = fast(q, scales)            # or supply anthropometry
+```
+
+It stacks every muscle group's weights into batched matmuls and uses the closed-form
+Jacobian, so a frame is a handful of tensor operations instead of one set per group.
+Same numbers as `model.kinematics(q)`, to float32 roundoff.
+
+### In C++: `cpp/cornish_mtu.hpp`
+
+For embedded targets, real-time threads, or any host that cannot carry Python and a
+torch runtime. Export the trained weights, then include one header:
+
+```bash
+cornish-mtu-export-cpp rajagopal2016 --out rajagopal2016.cmtu
+```
+
+```cpp
+#include "cornish_mtu.hpp"
+
+cornish_mtu::Model model("rajagopal2016.cmtu");
+
+std::vector<float> q(model.n_coordinates(), 0.0f);
+std::vector<float> scales(model.n_scales(), 1.0f);
+
+model.evaluate(q.data(), scales.data());          // or evaluate(q.data()) for scales = 1
+const float* lmt  = model.length();               // n_muscles
+const float* arms = model.moment_arms();          // n_muscles x n_coordinates, row-major
+```
+
+Build it with Eigen (header-only, ~1.4× faster and a tighter p99), or with no
+dependencies at all:
+
+```bash
+g++ -O3 -march=native -I/path/to/eigen3 -I cpp/ main.cpp
+g++ -O3 -march=native -DCORNISH_MTU_NO_EIGEN -I cpp/ main.cpp
+```
+
+Properties that matter in a loop: **`evaluate` allocates nothing** (all buffers are sized
+when the file loads), muscle and coordinate ordering match the Python
+`muscle_names`/`coordinate_names`, moment arms for pairs a muscle does not span are
+exactly zero, and there is no warm-up — unlike the `compile=True` Python path.
+
+`cpp/check.cpp` is a worked example: it runs poses from stdin, and `--bench` reports
+per-frame p50/p90/p99.
+
+**It is the same evaluator, not a reimplementation of the model.** The weights are the
+trained ones, written out unchanged, and `tests/test_cpp_kernel.py` compiles the header
+and checks every length and moment arm against `MtuModel` — in both build modes, on
+every shipped model. That test is not ceremony: writing this kernel produced three
+separate bugs that each gave smooth, plausible, wrong answers (scale-factor weights
+landing on padding, hidden activations aliased in place, and a mis-ordered Jacobian
+scatter), and none of them would have been visible without the comparison.
+
 ## Performance
 
 10 s of continuously varying coordinates at 100 Hz (1000 frames, every frame a different
@@ -224,6 +306,30 @@ Frame-by-frame the network is dominated by per-call overhead — a few dozen sma
 operations whose dispatch cost exceeds their arithmetic — and for *length alone* that
 makes it slower than OpenSim, which is stated here because it is the one case where
 this package is not the faster option.
+
+### One pose at a time
+
+The table above evaluates a whole trial. For a control loop the relevant number is a
+single frame, and the paths differ by two orders of magnitude. Length **and** moment arm
+together, `rajagopal2016`, 80 muscles, one pinned core, p50 of 20 000 frames:
+
+| single frame | width 256×2 (shipped) | width 128×2 |
+|---|---|---|
+| `model.length(q)` + `model.moment_arms(q)` | 8.53 ms | — |
+| `model.kinematics(q)` — one forward, closed-form Jacobian | 2.22 ms | — |
+| `RealtimeEvaluator` (Python, fused) | 0.59 ms | ~0.20 ms |
+| C++ header, no Eigen | 0.83 ms | 0.226 ms |
+| **C++ header, with Eigen** | **0.305 ms** | **0.092 ms** |
+
+So a control loop can have length and moment arms for all 80 muscles in **under 0.1 ms**
+on one core, with a p99 of 0.13 ms — the figure to design against, since a real-time
+budget is set by the worst frame rather than the median.
+
+Two things are worth knowing before optimising further. The remaining cost is
+**arithmetic, not overhead**: the C++ kernel is within a few percent of a fused-matmul
+floor at every width, so the lever is network size, not implementation. And the
+**moment-arm Jacobian is ~85% of the work** — the forward pass is nearly free by
+comparison, which is why halving the width helps so much more than it looks.
 
 **Where the difference comes from:** OpenSim's `getLength` is already fast (0.385 ms for
 80 muscles). Almost all of its 17 ms per frame is `computeMomentArm`, roughly 80 µs per
@@ -293,6 +399,7 @@ discarded.
 | `cornish-mtu-add-model` | Build a new model bundle from an `.osim` |
 | `cornish-mtu-sample` | Sample musculotendon kinematics from OpenSim |
 | `cornish-mtu-train` | Train the grouped surrogate from sampled data |
+| `cornish-mtu-export-cpp` | Write a model's weights for the C++ kernel (`.cmtu`) |
 
 ## Testing
 
@@ -303,6 +410,9 @@ pytest -q                           # full suite (accuracy/validation tests need
 ```
 
 Tests that require OpenSim or the LFS-backed data skip cleanly when those are absent.
+The C++ conformance tests (`tests/test_cpp_kernel.py`) compile `cpp/cornish_mtu.hpp` and
+check it against the Python model; they need a C++ compiler, skip without one, and cover
+the Eigen build only when Eigen is found (set `EIGEN_ROOT` to point at it).
 A small number of tests are marked `xfail`: the largest surrogate errors occur on
 wrapping muscles at the extremes of their range of motion, where the network smooths
 OpenSim's wrapping discontinuities by design; aggregate accuracy meets or exceeds the
