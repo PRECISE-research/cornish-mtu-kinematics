@@ -7,11 +7,12 @@
 //   ./check model.cmtu           < poses.txt      # one line per pose -> lmt + arms
 //   ./check model.cmtu --bench                    # p50/p99 per frame
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
-#include <algorithm>
 #include <iostream>
+#include <span>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -23,26 +24,27 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "usage: %s model.cmtu [--bench]\n", argv[0]);
         return 2;
     }
-    cornish_mtu::Model model(argv[1]);
-    const int nq = model.n_coordinates();
-    const int ns = model.n_scales();
-    const int nm = model.n_muscles();
+    cornish_mtu::Model model{argv[1]};
+    const std::size_t nq = model.coordinate_count();
+    const std::size_t ns = model.scale_count();
+    const std::size_t nm = model.muscle_count();
 
     if (argc > 2 && std::string(argv[2]) == "--bench") {
-        std::vector<float> q(nq, 0.0f), s(ns, 1.0f);
-        for (int i = 0; i < 3000; ++i) model.evaluate(q.data(), s.data());
+        const std::vector<float> q(nq, 0.0f), s(ns, 1.0f);
+        for (int i = 0; i < 3000; ++i) model.evaluate(q, s);
         const int N = 20000;
         std::vector<double> t;
         t.reserve(N);
         for (int i = 0; i < N; ++i) {
             const auto a = std::chrono::high_resolution_clock::now();
-            model.evaluate(q.data(), s.data());
+            model.evaluate(q, s);
             const auto b = std::chrono::high_resolution_clock::now();
             t.push_back(std::chrono::duration<double, std::milli>(b - a).count());
         }
         std::sort(t.begin(), t.end());
-        std::printf("p50 %.4f ms  p90 %.4f  p99 %.4f  (%d muscles, width %d x depth %d)\n",
-                    t[N / 2], t[(int)(N * 0.90)], t[(int)(N * 0.99)],
+        std::printf("p50 %.4f ms  p90 %.4f  p99 %.4f  (%zu muscles, width %zu x depth %zu)\n",
+                    t[N / 2], t[static_cast<std::size_t>(N * 0.90)],
+                    t[static_cast<std::size_t>(N * 0.99)],
                     nm, model.width(), model.depth());
         return 0;
     }
@@ -53,14 +55,12 @@ int main(int argc, char** argv) {
         if (line.empty()) continue;
         std::istringstream is(line);
         std::vector<float> q(nq), s(ns);
-        for (int i = 0; i < nq; ++i) is >> q[i];
-        for (int i = 0; i < ns; ++i) is >> s[i];
-        model.evaluate(q.data(), s.data());
+        for (float& value : q) is >> value;
+        for (float& value : s) is >> value;
+        model.evaluate(q, s);
 
-        const float* lmt = model.length();
-        const float* arms = model.moment_arms();
-        for (int i = 0; i < nm; ++i) std::printf("%.9g ", lmt[i]);
-        for (int i = 0; i < nm * nq; ++i) std::printf("%.9g ", arms[i]);
+        for (const float value : model.length()) std::printf("%.9g ", value);
+        for (const float value : model.moment_arms()) std::printf("%.9g ", value);
         std::printf("\n");
     }
     return 0;

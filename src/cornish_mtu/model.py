@@ -132,9 +132,13 @@ class MtuBatchResult:
 class MtuModel:
     """A loaded surrogate presented with OpenSim-like named access."""
 
-    def __init__(self, surrogate, card: ModelCard, loa_net=None):
+    def __init__(self, surrogate, card: ModelCard, loa_net=None, variant="accurate"):
         self.surrogate = surrogate
         self.card = card
+        # Which speed/accuracy tier this is. Recorded so a result can be traced back to
+        # the network that produced it -- a faster variant is a DIFFERENT, smaller model,
+        # and "which one did this come from" must not be guesswork.
+        self.variant = variant
         # Line of action is a separate full-coordinate network (see surrogate.LineOfActionNet):
         # the grouped length/moment-arm surrogate cannot represent a ground-frame direction that
         # turns with proximal coordinates it never sees. Optional so older/loa-free bundles load.
@@ -464,5 +468,8 @@ class MtuModel:
         return self.write_muscle_analysis(result, out_dir, prefix=prefix)
 
     def __repr__(self) -> str:
-        return (f"MtuModel(name={self.card.name!r}, muscles={self.n_muscles}, "
-                f"coordinates={self.n_coordinates}, scale_segments={self.n_scales})")
+        config = self.surrogate.config
+        return (f"MtuModel(name={self.card.name!r}, variant={self.variant!r}, "
+                f"muscles={self.n_muscles}, coordinates={self.n_coordinates}, "
+                f"scale_segments={self.n_scales}, "
+                f"net={config.hidden_width}x{config.hidden_layers})")

@@ -46,6 +46,11 @@ class ModelCard:
     samples: dict = field(default_factory=dict)
     # Line of action is a separate network (loa.pt); this records its presence + config.
     loa: dict = field(default_factory=dict)
+    # Speed/accuracy tiers sharing this bundle: name -> {file, width, depth, metrics,
+    # latency_ms, meets_reference}. The default tier is the most accurate one and is
+    # `surrogate.pt`; the others are smaller networks for real-time use. Empty for
+    # bundles built before variants existed, which then expose only "accurate".
+    variants: dict = field(default_factory=dict)
 
     created: str = ""
     notes: str = ""

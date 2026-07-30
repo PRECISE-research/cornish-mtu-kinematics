@@ -1,53 +1,55 @@
-// cornish_mtu.hpp -- musculotendon length + moment arm, one pose at a time.
+// cornish_mtu.hpp - musculotendon length and moment arm, one pose at a time.
 //
-// A header-only evaluator for weights trained by the Python package and written with
-// `cornish-mtu-export-cpp`. It exists for real-time use -- biofeedback, wearables, a
-// control loop -- where the Python stack's per-call overhead, not its arithmetic, is
-// the problem, and where a multi-hundred-megabyte torch runtime is not an option.
+// Header-only evaluator for weights trained by the Python package and written with
+// `cornish-mtu-export-cpp`. Intended for closed-loop use (biofeedback, wearables, a
+// control thread) where per-call overhead dominates and a torch runtime is not an
+// option.
 //
-// Measured on one core, rajagopal2016 (80 muscles, 10 groups, width 128 x depth 2),
-// length and moment arm together:
+// Measured on one core, rajagopal2016 (80 muscles, width 128 x depth 2), length and
+// moment arm together, p50 of 20000 frames:
 //
-//     Python, grouped torch                 2.215 ms
-//     Python, fused + torch.compile         0.210 ms
-//     this header, no Eigen                 0.124 ms
-//     this header, with Eigen               0.089 ms   <-- and p99 0.13 ms
+//     Python, grouped torch                 2.22  ms
+//     Python, fused + torch.compile         0.21  ms
+//     this header, no Eigen                 0.226 ms
+//     this header, with Eigen               0.092 ms   (p99 0.13 ms)
 //
-// USAGE
+// Usage:
 //
 //     #include "cornish_mtu.hpp"
-//     cornish_mtu::Model model("rajagopal2016.cmtu");
-//     std::vector<float> q(model.n_coordinates(), 0.0f);
-//     model.evaluate(q.data());                    // scales default to 1.0
-//     const float* lmt  = model.length();          // n_muscles
-//     const float* arms = model.moment_arms();     // n_muscles x n_coordinates, row-major
 //
-// `evaluate` allocates nothing: every buffer is sized once when the file is loaded.
+//     cornish_mtu::Model model{"rajagopal2016.cmtu"};
+//     std::vector<float> q(model.coordinate_count(), 0.0f);
 //
-// EIGEN
+//     model.evaluate(q);                       // scales default to 1.0
+//     std::span<const float> lmt  = model.length();
+//     std::span<const float> arms = model.moment_arms();  // row-major, muscles x coords
 //
-// Eigen is header-only and is used when available -- roughly 1.4x faster than the
-// fallback, with a tighter p99, which is what matters in a control loop. Define
-// CORNISH_MTU_NO_EIGEN to build with no dependencies at all; the fallback is plain
-// loops and produces identical results.
+// `evaluate` performs no allocation: buffers are sized when the file loads.
 //
-//     g++ -O3 -march=native -I/path/to/eigen -I cpp/ main.cpp
-//     g++ -O3 -march=native -DCORNISH_MTU_NO_EIGEN -I cpp/ main.cpp
+// Requires C++20 for std::span. Eigen is used when available and is worth ~2.5x plus a
+// tighter p99; define CORNISH_MTU_NO_EIGEN to build with no dependencies:
 //
-// A note for anyone tempted to hand-roll the maths: the first version of the fallback
-// here was **13x slower than PyTorch** at width 256, purely because its inner loops
-// strided the weight matrix instead of walking it contiguously. C++ is not fast by
-// default at these sizes; the layout is the whole game.
+//     g++ -std=c++20 -O3 -march=native -I<eigen> -Icpp/ main.cpp
+//     g++ -std=c++20 -O3 -march=native -DCORNISH_MTU_NO_EIGEN -Icpp/ main.cpp
+//
+// A note for anyone tempted to hand-roll the arithmetic: an earlier version of the
+// fallback was 13x slower than PyTorch at width 256 because its inner loops strided the
+// weight matrix instead of walking it contiguously. Layout is the whole game here.
 
 #ifndef CORNISH_MTU_HPP
 #define CORNISH_MTU_HPP
 
+#include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <fstream>
+#include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #ifndef CORNISH_MTU_NO_EIGEN
@@ -56,308 +58,347 @@
 
 namespace cornish_mtu {
 
-enum Activation { SILU = 0, GELU = 1, TANH = 2 };
+enum class Activation : std::int32_t { silu = 0, gelu = 1, tanh = 2 };
 
 namespace detail {
 
-inline float activate(float z, int kind) {
-    if (kind == SILU) return z / (1.0f + std::exp(-z));
-    if (kind == TANH) return std::tanh(z);
-    return 0.5f * z * (1.0f + std::erf(z * 0.70710678f));
+inline constexpr float inv_sqrt2 = 0.7071067811865476f;
+inline constexpr float inv_sqrt2pi = 0.3989422804014327f;
+
+[[nodiscard]] inline float activate(float z, Activation kind) noexcept {
+    switch (kind) {
+        case Activation::silu: return z / (1.0f + std::exp(-z));
+        case Activation::tanh: return std::tanh(z);
+        case Activation::gelu: return 0.5f * z * (1.0f + std::erf(z * inv_sqrt2));
+    }
+    return z;
 }
 
-inline float activate_grad(float z, int kind) {
-    if (kind == SILU) {
-        const float s = 1.0f / (1.0f + std::exp(-z));
-        return s * (1.0f + z * (1.0f - s));
+[[nodiscard]] inline float activate_grad(float z, Activation kind) noexcept {
+    switch (kind) {
+        case Activation::silu: {
+            const float s = 1.0f / (1.0f + std::exp(-z));
+            return s * (1.0f + z * (1.0f - s));
+        }
+        case Activation::tanh: {
+            const float t = std::tanh(z);
+            return 1.0f - t * t;
+        }
+        case Activation::gelu: {
+            const float cdf = 0.5f * (1.0f + std::erf(z * inv_sqrt2));
+            return cdf + z * std::exp(-0.5f * z * z) * inv_sqrt2pi;
+        }
     }
-    if (kind == TANH) {
-        const float t = std::tanh(z);
-        return 1.0f - t * t;
-    }
-    const float cdf = 0.5f * (1.0f + std::erf(z * 0.70710678f));
-    return cdf + z * std::exp(-0.5f * z * z) * 0.39894228f;
+    return 1.0f;
 }
+
+/// One muscle group: its own network over the coordinates its muscles span.
+struct Group {
+    std::vector<std::int32_t> coordinates;  ///< indices into the global coordinate vector
+    std::vector<std::int32_t> muscles;      ///< indices into the global muscle vector
+    std::vector<float> input_mean, input_std, length_mean, length_std;
+    std::vector<std::vector<float>> weights, biases;  ///< trunk, row-major (out, in)
+    std::vector<float> head_weight, head_bias;
+    std::size_t inputs = 0, muscle_count = 0;
+
+    // Scratch, sized once at load so evaluation allocates nothing. Deliberately not
+    // `mutable`: evaluating writes to a group, and hiding that behind a const reference
+    // is the misuse `mutable` exists to enable.
+    std::vector<float> x, z, h, pre, length, jac, jac_next, dact;
+};
 
 }  // namespace detail
 
-/// One muscle group: its own small network over the coordinates its muscles span.
-struct Group {
-    std::vector<int32_t> coordinates, muscles;   ///< indices into the global vectors
-    std::vector<float> input_mean, input_std, length_mean, length_std;
-    std::vector<std::vector<float>> weights, biases;   ///< trunk, row-major (out, in)
-    std::vector<float> head_w, head_b;
-    int in = 0, m = 0;
-
-    // Scratch, sized once at load: `evaluate` must not allocate.
-    mutable std::vector<float> x, z, h, zprev, lmt, jac, jac2, dact;
-};
-
+/// A loaded surrogate. Evaluates one pose into internal buffers.
 class Model {
   public:
-    explicit Model(const std::string& path) { load(path); }
+    explicit Model(std::string_view path) { load(std::string{path}); }
 
-    int n_coordinates() const { return n_coordinates_; }
-    int n_muscles() const { return n_muscles_; }
-    int n_scales() const { return n_scales_; }
-    int width() const { return width_; }
-    int depth() const { return depth_; }
+    [[nodiscard]] std::size_t coordinate_count() const noexcept { return n_coordinates_; }
+    [[nodiscard]] std::size_t muscle_count() const noexcept { return n_muscles_; }
+    [[nodiscard]] std::size_t scale_count() const noexcept { return n_scales_; }
+    [[nodiscard]] std::size_t width() const noexcept { return width_; }
+    [[nodiscard]] std::size_t depth() const noexcept { return depth_; }
 
-    /// Musculotendon length, metres, indexed as the Python `muscle_names` order.
-    const float* length() const { return length_.data(); }
-    /// Moment arm r = -dl/dq, row-major (n_muscles, n_coordinates). Pairs a muscle does
-    /// not span are exactly zero.
-    const float* moment_arms() const { return arms_.data(); }
+    /// Musculotendon length in metres, in the Python `muscle_names` order.
+    [[nodiscard]] std::span<const float> length() const noexcept { return length_; }
 
-    /// Evaluate one pose. `q` has n_coordinates entries; `scales` has n_scales, or
-    /// nullptr for an unscaled model. Allocation-free.
-    void evaluate(const float* q, const float* scales = nullptr) {
+    /// Moment arm r = -dl/dq, row-major (muscles, coordinates). Pairs a muscle does not
+    /// span are exactly zero.
+    [[nodiscard]] std::span<const float> moment_arms() const noexcept { return arms_; }
+
+    /// Moment arm of one muscle about one coordinate, bounds-checked.
+    [[nodiscard]] float moment_arm(std::size_t muscle, std::size_t coordinate) const {
+        if (muscle >= n_muscles_ || coordinate >= n_coordinates_)
+            throw std::out_of_range("cornish_mtu: moment_arm index out of range");
+        return arms_[muscle * n_coordinates_ + coordinate];
+    }
+
+    /// Evaluate one pose. `scales` may be empty, meaning an unscaled model.
+    /// Allocation-free; throws only when an input is the wrong length.
+    void evaluate(std::span<const float> q, std::span<const float> scales = {}) {
+        if (q.size() != n_coordinates_)
+            throw std::invalid_argument("cornish_mtu: expected " +
+                                        std::to_string(n_coordinates_) +
+                                        " coordinates, got " + std::to_string(q.size()));
+        if (!scales.empty() && scales.size() != n_scales_)
+            throw std::invalid_argument("cornish_mtu: expected " +
+                                        std::to_string(n_scales_) +
+                                        " scale factors, got " +
+                                        std::to_string(scales.size()));
+
         std::fill(arms_.begin(), arms_.end(), 0.0f);
-        for (const Group& g : groups_) evaluate_group(g, q, scales);
+        for (detail::Group& group : groups_) evaluate_group(group, q, scales);
     }
 
   private:
-    int n_coordinates_ = 0, n_muscles_ = 0, n_scales_ = 0, width_ = 0, depth_ = 0;
-    int activation_ = SILU;
-    std::vector<Group> groups_;
+    std::size_t n_coordinates_ = 0, n_muscles_ = 0, n_scales_ = 0, width_ = 0, depth_ = 0;
+    Activation activation_ = Activation::silu;
+    std::vector<detail::Group> groups_;
     std::vector<float> length_, arms_;
 
-    // -- loading ---------------------------------------------------------
+    // -- loading -----------------------------------------------------------
 
-    struct Reader {
-        std::ifstream in;
-        explicit Reader(const std::string& p) : in(p, std::ios::binary) {
-            if (!in) throw std::runtime_error("cornish_mtu: cannot open " + p);
+    class Reader {
+      public:
+        explicit Reader(const std::string& path) : in_{path, std::ios::binary} {
+            if (!in_) throw std::runtime_error("cornish_mtu: cannot open " + path);
         }
-        int32_t i32() {
-            int32_t v = 0;
-            in.read(reinterpret_cast<char*>(&v), 4);
-            if (!in) throw std::runtime_error("cornish_mtu: file ended early");
-            return v;
+
+        [[nodiscard]] std::int32_t i32() {
+            std::int32_t value = 0;
+            read(&value, sizeof(value));
+            return value;
         }
-        std::vector<int32_t> i32s(size_t n) {
-            std::vector<int32_t> v(n);
-            if (n) in.read(reinterpret_cast<char*>(v.data()),
-                           static_cast<std::streamsize>(n * 4));
-            if (!in) throw std::runtime_error("cornish_mtu: file ended early");
-            return v;
+
+        [[nodiscard]] std::vector<std::int32_t> i32s(std::size_t n) {
+            std::vector<std::int32_t> values(n);
+            read(values.data(), n * sizeof(std::int32_t));
+            return values;
         }
-        std::vector<float> f32s(size_t n) {
-            std::vector<float> v(n);
-            if (n) in.read(reinterpret_cast<char*>(v.data()),
-                           static_cast<std::streamsize>(n * 4));
-            if (!in) throw std::runtime_error("cornish_mtu: file ended early");
-            return v;
+
+        [[nodiscard]] std::vector<float> f32s(std::size_t n) {
+            std::vector<float> values(n);
+            read(values.data(), n * sizeof(float));
+            return values;
         }
+
+        [[nodiscard]] bool at_end() {
+            in_.peek();
+            return in_.eof();
+        }
+
+        void read_into(std::span<char> into) { read(into.data(), into.size()); }
+
+      private:
+        void read(void* into, std::size_t bytes) {
+            if (bytes == 0) return;
+            in_.read(static_cast<char*>(into), static_cast<std::streamsize>(bytes));
+            if (!in_) throw std::runtime_error("cornish_mtu: file ended early");
+        }
+
+        std::ifstream in_;
     };
 
     void load(const std::string& path) {
-        Reader r(path);
-        char magic[8] = {0};
-        r.in.read(magic, 8);
-        if (std::memcmp(magic, "CMTUW\0\0\0", 8) != 0)
+        Reader reader{path};
+        std::array<char, 8> magic{};
+        reader.read_into(magic);
+        if (std::memcmp(magic.data(), "CMTUW\0\0\0", magic.size()) != 0)
             throw std::runtime_error("cornish_mtu: " + path + " is not a .cmtu file");
-        const int32_t version = r.i32();
-        if (version != 1)
-            throw std::runtime_error("cornish_mtu: unsupported format version "
-                                     + std::to_string(version));
+        if (const std::int32_t version = reader.i32(); version != 1)
+            throw std::runtime_error("cornish_mtu: unsupported format version " +
+                                     std::to_string(version));
 
-        n_coordinates_ = r.i32();
-        n_muscles_ = r.i32();
-        n_scales_ = r.i32();
-        const int32_t n_groups = r.i32();
-        activation_ = r.i32();
-        width_ = r.i32();
-        depth_ = r.i32();
+        n_coordinates_ = static_cast<std::size_t>(reader.i32());
+        n_muscles_ = static_cast<std::size_t>(reader.i32());
+        n_scales_ = static_cast<std::size_t>(reader.i32());
+        const auto n_groups = static_cast<std::size_t>(reader.i32());
+        activation_ = static_cast<Activation>(reader.i32());
+        width_ = static_cast<std::size_t>(reader.i32());
+        depth_ = static_cast<std::size_t>(reader.i32());
 
-        groups_.resize(static_cast<size_t>(n_groups));
-        for (Group& g : groups_) {
-            const int32_t k = r.i32();
-            g.m = r.i32();
-            g.in = k + n_scales_;
-            g.coordinates = r.i32s(static_cast<size_t>(k));
-            g.muscles = r.i32s(static_cast<size_t>(g.m));
-            g.input_mean = r.f32s(static_cast<size_t>(g.in));
-            g.input_std = r.f32s(static_cast<size_t>(g.in));
-            g.length_mean = r.f32s(static_cast<size_t>(g.m));
-            g.length_std = r.f32s(static_cast<size_t>(g.m));
+        groups_.resize(n_groups);
+        for (detail::Group& group : groups_) {
+            const auto k = static_cast<std::size_t>(reader.i32());
+            group.muscle_count = static_cast<std::size_t>(reader.i32());
+            group.inputs = k + n_scales_;
 
-            for (int layer = 0; layer < depth_; ++layer) {
-                const size_t cols = layer == 0 ? static_cast<size_t>(g.in)
-                                               : static_cast<size_t>(width_);
-                g.weights.push_back(r.f32s(static_cast<size_t>(width_) * cols));
-                g.biases.push_back(r.f32s(static_cast<size_t>(width_)));
+            group.coordinates = reader.i32s(k);
+            group.muscles = reader.i32s(group.muscle_count);
+            group.input_mean = reader.f32s(group.inputs);
+            group.input_std = reader.f32s(group.inputs);
+            group.length_mean = reader.f32s(group.muscle_count);
+            group.length_std = reader.f32s(group.muscle_count);
+
+            for (std::size_t layer = 0; layer < depth_; ++layer) {
+                const std::size_t cols = layer == 0 ? group.inputs : width_;
+                group.weights.push_back(reader.f32s(width_ * cols));
+                group.biases.push_back(reader.f32s(width_));
             }
-            g.head_w = r.f32s(static_cast<size_t>(g.m) * static_cast<size_t>(width_));
-            g.head_b = r.f32s(static_cast<size_t>(g.m));
+            group.head_weight = reader.f32s(group.muscle_count * width_);
+            group.head_bias = reader.f32s(group.muscle_count);
 
-            g.x.resize(static_cast<size_t>(g.in));
-            g.z.resize(static_cast<size_t>(width_));
-            g.h.resize(static_cast<size_t>(width_));
-            g.zprev.resize(static_cast<size_t>(width_) * static_cast<size_t>(depth_));
-            g.lmt.resize(static_cast<size_t>(g.m));
-            g.jac.resize(static_cast<size_t>(g.m) * static_cast<size_t>(width_));
-            g.jac2.resize(static_cast<size_t>(g.m) * static_cast<size_t>(width_));
-            g.dact.resize(static_cast<size_t>(width_));
+            group.x.resize(group.inputs);
+            group.z.resize(width_);
+            group.h.resize(width_);
+            group.pre.resize(width_ * depth_);
+            group.length.resize(group.muscle_count);
+            group.jac.resize(group.muscle_count * width_);
+            group.jac_next.resize(group.muscle_count * std::max(width_, group.inputs));
+            group.dact.resize(width_);
         }
-        // Trailing bytes mean the reader and writer disagree about the layout, which
-        // would otherwise show up as plausible numbers from misaligned weights.
-        r.in.peek();
-        if (!r.in.eof())
-            throw std::runtime_error("cornish_mtu: " + path + " has trailing data; "
-                                     "writer and reader disagree on the layout");
 
-        length_.assign(static_cast<size_t>(n_muscles_), 0.0f);
-        arms_.assign(static_cast<size_t>(n_muscles_) *
-                     static_cast<size_t>(n_coordinates_), 0.0f);
+        // Trailing bytes mean writer and reader disagree about the layout, which would
+        // otherwise surface as plausible numbers from misaligned weights.
+        if (!reader.at_end())
+            throw std::runtime_error("cornish_mtu: " + path +
+                                     " has trailing data; writer and reader disagree "
+                                     "on the layout");
+
+        length_.assign(n_muscles_, 0.0f);
+        arms_.assign(n_muscles_ * n_coordinates_, 0.0f);
     }
 
-    // -- evaluation ------------------------------------------------------
+    // -- evaluation --------------------------------------------------------
 
-    void evaluate_group(const Group& g, const float* q, const float* scales) {
-        const int k = static_cast<int>(g.coordinates.size());
-        for (int i = 0; i < k; ++i) g.x[i] = q[g.coordinates[i]];
-        for (int i = 0; i < n_scales_; ++i)
-            g.x[k + i] = scales ? scales[i] : 1.0f;
-        for (int i = 0; i < g.in; ++i)
+    void gather_inputs(detail::Group& g, std::span<const float> q,
+                       std::span<const float> scales) const {
+        const std::size_t k = g.coordinates.size();
+        for (std::size_t i = 0; i < k; ++i)
+            g.x[i] = q[static_cast<std::size_t>(g.coordinates[i])];
+        for (std::size_t i = 0; i < n_scales_; ++i)
+            g.x[k + i] = scales.empty() ? 1.0f : scales[i];
+        for (std::size_t i = 0; i < g.inputs; ++i)
             g.x[i] = (g.x[i] - g.input_mean[i]) / g.input_std[i];
+    }
+
+    /// Seed the Jacobian with d(length)/dz of the last hidden layer, carrying the output
+    /// de-normalisation. The activation derivative depends only on the column, so it is
+    /// computed once per layer, not once per (muscle, column): the latter cost 27% of a
+    /// frame in exp() calls alone.
+    void seed_jacobian(detail::Group& g) const {
+        const std::span<const float> z_last{g.pre.data() + (depth_ - 1) * width_, width_};
+        for (std::size_t c = 0; c < width_; ++c)
+            g.dact[c] = detail::activate_grad(z_last[c], activation_);
+        for (std::size_t r = 0; r < g.muscle_count; ++r)
+            for (std::size_t c = 0; c < width_; ++c)
+                g.jac[r * width_ + c] =
+                    g.length_std[r] * g.head_weight[r * width_ + c] * g.dact[c];
+    }
+
+    void chain_through_activation(detail::Group& g, std::size_t layer) const {
+        const std::span<const float> z_prev{g.pre.data() + (layer - 1) * width_, width_};
+        for (std::size_t c = 0; c < width_; ++c)
+            g.dact[c] = detail::activate_grad(z_prev[c], activation_);
+        for (std::size_t r = 0; r < g.muscle_count; ++r)
+            for (std::size_t c = 0; c < width_; ++c)
+                g.jac[r * width_ + c] = g.jac_next[r * width_ + c] * g.dact[c];
+    }
+
+    void scatter(const detail::Group& g) {
+        const std::size_t k = g.coordinates.size();
+        for (std::size_t r = 0; r < g.muscle_count; ++r) {
+            const auto muscle = static_cast<std::size_t>(g.muscles[r]);
+            length_[muscle] = g.length[r];
+            for (std::size_t c = 0; c < k; ++c)
+                arms_[muscle * n_coordinates_ +
+                      static_cast<std::size_t>(g.coordinates[c])] =
+                    -g.jac_next[r * g.inputs + c] / g.input_std[c];
+        }
+    }
+
+    void evaluate_group(detail::Group& g, std::span<const float> q,
+                        std::span<const float> scales) {
+        gather_inputs(g, q, scales);
 
 #ifndef CORNISH_MTU_NO_EIGEN
-        using RowMat = Eigen::Matrix<float, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>;
-        using Vec = Eigen::VectorXf;
-        Eigen::Map<const Vec> x(g.x.data(), g.in);
-        Eigen::Map<Vec> z(g.z.data(), width_), h(g.h.data(), width_);
+        using RowMatrix =
+            Eigen::Matrix<float, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>;
+        using Vector = Eigen::VectorXf;
+        const auto rows = static_cast<Eigen::Index>(width_);
+        const auto muscles = static_cast<Eigen::Index>(g.muscle_count);
 
-        for (int layer = 0; layer < depth_; ++layer) {
-            const int cols = layer == 0 ? g.in : width_;
-            Eigen::Map<const RowMat> W(g.weights[layer].data(), width_, cols);
-            Eigen::Map<const Vec> b(g.biases[layer].data(), width_);
-            if (layer == 0) z.noalias() = W * x;
-            else            z.noalias() = W * h;
+        Eigen::Map<const Vector> x{g.x.data(), static_cast<Eigen::Index>(g.inputs)};
+        Eigen::Map<Vector> z{g.z.data(), rows};
+        Eigen::Map<Vector> h{g.h.data(), rows};
+
+        for (std::size_t layer = 0; layer < depth_; ++layer) {
+            const auto cols = static_cast<Eigen::Index>(layer == 0 ? g.inputs : width_);
+            Eigen::Map<const RowMatrix> w{g.weights[layer].data(), rows, cols};
+            Eigen::Map<const Vector> b{g.biases[layer].data(), rows};
+            if (layer == 0) z.noalias() = w * x;
+            else            z.noalias() = w * h;
             z += b;
-            std::copy(g.z.begin(), g.z.end(),
-                      g.zprev.begin() + static_cast<size_t>(layer) * width_);
-            for (int j = 0; j < width_; ++j) g.h[j] = detail::activate(g.z[j], activation_);
+            std::copy(g.z.begin(), g.z.end(), g.pre.begin() + layer * width_);
+            for (std::size_t j = 0; j < width_; ++j)
+                g.h[j] = detail::activate(g.z[j], activation_);
         }
 
-        Eigen::Map<const RowMat> Wh(g.head_w.data(), g.m, width_);
-        Eigen::Map<Vec> lmt(g.lmt.data(), g.m);
-        Eigen::Map<const Vec> bh(g.head_b.data(), g.m);
-        lmt.noalias() = Wh * h;
-        lmt += bh;
-        for (int r = 0; r < g.m; ++r)
-            g.lmt[r] = g.lmt[r] * g.length_std[r] + g.length_mean[r];
+        Eigen::Map<const RowMatrix> head{g.head_weight.data(), muscles, rows};
+        Eigen::Map<const Vector> head_b{g.head_bias.data(), muscles};
+        Eigen::Map<Vector> out{g.length.data(), muscles};
+        out.noalias() = head * h;
+        out += head_b;
+        for (std::size_t r = 0; r < g.muscle_count; ++r)
+            g.length[r] = g.length[r] * g.length_std[r] + g.length_mean[r];
 
-        // Closed-form Jacobian, accumulated backwards: the same chain rule autograd
-        // applies, written out. Seed carries the output de-normalisation.
-        Eigen::Map<RowMat> J(g.jac.data(), g.m, width_);
-        Eigen::Map<RowMat> J2(g.jac2.data(), g.m, width_);
-        const float* z_last = g.zprev.data() + static_cast<size_t>(depth_ - 1) * width_;
-        for (int c = 0; c < width_; ++c)
-            g.dact[c] = detail::activate_grad(z_last[c], activation_);
-        for (int r = 0; r < g.m; ++r)
-            for (int c = 0; c < width_; ++c)
-                g.jac[static_cast<size_t>(r) * width_ + c] =
-                    g.length_std[r] * g.head_w[static_cast<size_t>(r) * width_ + c]
-                    * g.dact[c];
-
-        for (int layer = depth_ - 1; layer >= 0; --layer) {
-            const int cols = layer == 0 ? g.in : width_;
-            Eigen::Map<const RowMat> W(g.weights[layer].data(), width_, cols);
-            if (layer == 0) {
-                Eigen::Map<RowMat> out(g.jac2.data(), g.m, g.in);
-                out.noalias() = J * W;
-                for (int r = 0; r < g.m; ++r) {
-                    const int muscle = g.muscles[r];
-                    for (int c = 0; c < k; ++c)
-                        arms_[static_cast<size_t>(muscle) * n_coordinates_
-                              + g.coordinates[c]] =
-                            -g.jac2[static_cast<size_t>(r) * g.in + c] / g.input_std[c];
-                }
-            } else {
-                J2.noalias() = J * W;
-                const float* zp = g.zprev.data() + static_cast<size_t>(layer - 1) * width_;
-                for (int c = 0; c < width_; ++c)
-                    g.dact[c] = detail::activate_grad(zp[c], activation_);
-                for (int r = 0; r < g.m; ++r)
-                    for (int c = 0; c < width_; ++c)
-                        g.jac[static_cast<size_t>(r) * width_ + c] =
-                            g.jac2[static_cast<size_t>(r) * width_ + c] * g.dact[c];
-            }
+        seed_jacobian(g);
+        Eigen::Map<const RowMatrix> jac{g.jac.data(), muscles, rows};
+        for (std::size_t back = depth_; back-- > 0;) {
+            const auto cols = static_cast<Eigen::Index>(back == 0 ? g.inputs : width_);
+            Eigen::Map<const RowMatrix> w{g.weights[back].data(), rows, cols};
+            Eigen::Map<RowMatrix> next{g.jac_next.data(), muscles, cols};
+            next.noalias() = jac * w;
+            if (back == 0) break;
+            chain_through_activation(g, back);
         }
 #else
-        // Dependency-free fallback. Identical results, ~1.4x slower. Every inner loop
-        // walks contiguous memory -- see the header comment about layout.
-        const float* src = g.x.data();
-        for (int layer = 0; layer < depth_; ++layer) {
-            const int cols = layer == 0 ? g.in : width_;
-            const float* W = g.weights[layer].data();
-            // z FIRST, h second. Writing h[j] inside this loop aliases `src`, which
-            // points at h for every layer after the first: entries below j would be
-            // read back already-activated. Wrong by 81 mm and perfectly smooth.
-            for (int j = 0; j < width_; ++j) {
-                const float* row = W + static_cast<size_t>(j) * cols;
-                float a = g.biases[layer][j];
-                for (int i = 0; i < cols; ++i) a += row[i] * src[i];
-                g.z[j] = a;
-                g.zprev[static_cast<size_t>(layer) * width_ + j] = a;
+        // Dependency-free fallback: identical results, ~2.5x slower.
+        std::span<const float> source{g.x};
+        for (std::size_t layer = 0; layer < depth_; ++layer) {
+            const std::size_t cols = layer == 0 ? g.inputs : width_;
+            const std::span<const float> w{g.weights[layer]};
+            // z first, h second: writing h[j] inside this loop aliases `source`, which
+            // points at h for every layer after the first, so entries below j would be
+            // read back already activated.
+            for (std::size_t j = 0; j < width_; ++j) {
+                float acc = g.biases[layer][j];
+                for (std::size_t i = 0; i < cols; ++i) acc += w[j * cols + i] * source[i];
+                g.z[j] = acc;
+                g.pre[layer * width_ + j] = acc;
             }
-            for (int j = 0; j < width_; ++j)
+            for (std::size_t j = 0; j < width_; ++j)
                 g.h[j] = detail::activate(g.z[j], activation_);
-            src = g.h.data();
+            source = std::span<const float>{g.h};
         }
-        for (int r = 0; r < g.m; ++r) {
-            const float* row = g.head_w.data() + static_cast<size_t>(r) * width_;
-            float a = g.head_b[r];
-            for (int i = 0; i < width_; ++i) a += row[i] * g.h[i];
-            g.lmt[r] = a * g.length_std[r] + g.length_mean[r];
-        }
-        const float* z_last = g.zprev.data() + static_cast<size_t>(depth_ - 1) * width_;
-        for (int c = 0; c < width_; ++c)
-            g.dact[c] = detail::activate_grad(z_last[c], activation_);
-        for (int r = 0; r < g.m; ++r)
-            for (int c = 0; c < width_; ++c)
-                g.jac[static_cast<size_t>(r) * width_ + c] =
-                    g.length_std[r] * g.head_w[static_cast<size_t>(r) * width_ + c]
-                    * g.dact[c];
 
-        for (int layer = depth_ - 1; layer >= 0; --layer) {
-            const int cols = layer == 0 ? g.in : width_;
-            const float* W = g.weights[layer].data();
-            for (int r = 0; r < g.m; ++r) {
-                const float* Jr = g.jac.data() + static_cast<size_t>(r) * width_;
-                float* out = g.jac2.data() + static_cast<size_t>(r) * cols;
-                for (int c = 0; c < cols; ++c) out[c] = 0.0f;
-                // Accumulate along i so BOTH the weight row and the output are walked
-                // contiguously. The natural c-then-i order strides the weight matrix by
-                // `cols` and is what made an earlier hand-rolled kernel 13x slower than
-                // a BLAS call at width 256.
-                for (int i = 0; i < width_; ++i) {
-                    const float jri = Jr[i];
-                    const float* Wi = W + static_cast<size_t>(i) * cols;
-                    for (int c = 0; c < cols; ++c) out[c] += jri * Wi[c];
+        for (std::size_t r = 0; r < g.muscle_count; ++r) {
+            float acc = g.head_bias[r];
+            for (std::size_t i = 0; i < width_; ++i)
+                acc += g.head_weight[r * width_ + i] * g.h[i];
+            g.length[r] = acc * g.length_std[r] + g.length_mean[r];
+        }
+
+        seed_jacobian(g);
+        for (std::size_t back = depth_; back-- > 0;) {
+            const std::size_t cols = back == 0 ? g.inputs : width_;
+            const std::span<const float> w{g.weights[back]};
+            for (std::size_t r = 0; r < g.muscle_count; ++r) {
+                const std::span<float> out{g.jac_next.data() + r * cols, cols};
+                std::fill(out.begin(), out.end(), 0.0f);
+                // Accumulate along i so both the weight row and the output are walked
+                // contiguously; the natural c-then-i order strides the weight matrix.
+                for (std::size_t i = 0; i < width_; ++i) {
+                    const float scale = g.jac[r * width_ + i];
+                    for (std::size_t c = 0; c < cols; ++c) out[c] += scale * w[i * cols + c];
                 }
             }
-            if (layer == 0) {
-                for (int r = 0; r < g.m; ++r) {
-                    const int muscle = g.muscles[r];
-                    for (int c = 0; c < k; ++c)
-                        arms_[static_cast<size_t>(muscle) * n_coordinates_
-                              + g.coordinates[c]] =
-                            -g.jac2[static_cast<size_t>(r) * g.in + c] / g.input_std[c];
-                }
-            } else {
-                const float* zp = g.zprev.data() + static_cast<size_t>(layer - 1) * width_;
-                for (int c = 0; c < width_; ++c)
-                    g.dact[c] = detail::activate_grad(zp[c], activation_);
-                for (int r = 0; r < g.m; ++r)
-                    for (int c = 0; c < width_; ++c)
-                        g.jac[static_cast<size_t>(r) * width_ + c] =
-                            g.jac2[static_cast<size_t>(r) * width_ + c] * g.dact[c];
-            }
+            if (back == 0) break;
+            chain_through_activation(g, back);
         }
 #endif
-        for (int r = 0; r < g.m; ++r) length_[g.muscles[r]] = g.lmt[r];
+        scatter(g);
     }
 };
 

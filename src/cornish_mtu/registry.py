@@ -133,11 +133,46 @@ def load_card(name: str) -> ModelCard:
     return ModelCard.from_json(str(bundle_dir(name) / "card.json"))
 
 
-def load_model(name: str, device: str = "cpu"):
+#: The default tier: the most accurate network, and what `surrogate.pt` holds.
+DEFAULT_VARIANT = "accurate"
+
+
+def available_variants(name: str) -> list[str]:
+    """Speed/accuracy tiers this bundle ships, most accurate first.
+
+    Always includes "accurate". Bundles built before variants existed have only that.
+    """
+    card = load_card(name)
+    return [DEFAULT_VARIANT] + [v for v in (card.variants or {}) if v != DEFAULT_VARIANT]
+
+
+def variant_info(name: str, variant: str) -> dict:
+    """What a tier costs and what it is worth: file, shape, metrics, measured latency."""
+    card = load_card(name)
+    if variant == DEFAULT_VARIANT and variant not in (card.variants or {}):
+        return {"file": "surrogate.pt", "metrics": card.metrics,
+                "width": card.training.get("hidden_width"),
+                "depth": card.training.get("hidden_layers")}
+    try:
+        return dict(card.variants[variant])
+    except KeyError:
+        raise KeyError(
+            f"model {name!r} has no variant {variant!r}. "
+            f"Available: {', '.join(available_variants(name))}") from None
+
+
+def load_model(name: str, device: str = "cpu", variant: str = DEFAULT_VARIANT):
     """Load a bundle into an `MtuModel`.
 
-    Needs `card.json` + `surrogate.pt` (length + moment arm). If the bundle also ships
-    `loa.pt` (the dedicated line-of-action network) it is attached for `line_of_action`.
+    Needs `card.json` + the variant's weights. If the bundle also ships `loa.pt` (the
+    dedicated line-of-action network) it is attached for `line_of_action`; the line of
+    action is its own network and is shared by every variant.
+
+    `variant` trades accuracy for latency. The tiers are per model -- see
+    `available_variants(name)` and `variant_info(name, variant)` -- and the default is
+    always the most accurate. A smaller tier is a genuinely different, smaller network,
+    not a quantisation of the same one, so its errors are larger everywhere rather than
+    only at the extremes; `variant_info` carries the measured numbers.
     """
     from cornish_mtu.model import MtuModel
     from cornish_mtu.surrogate import load as load_surrogate
@@ -145,8 +180,16 @@ def load_model(name: str, device: str = "cpu"):
 
     bundle = bundle_dir(name)
     card = ModelCard.from_json(str(bundle / "card.json"))
-    check_not_lfs_pointer(bundle / "surrogate.pt")
-    surrogate = load_surrogate(str(bundle / "surrogate.pt"), device=device)
+    filename = variant_info(name, variant).get("file", "surrogate.pt")
+
+    weights = bundle / filename
+    if not weights.is_file():
+        raise FileNotFoundError(
+            f"model {name!r} variant {variant!r} declares {filename} but the file is "
+            f"missing from {bundle}")
+    check_not_lfs_pointer(weights)
+    surrogate = load_surrogate(str(weights), device=device)
+
     loa_path = bundle / "loa.pt"
     loa_net = load_loa(str(loa_path), device=device) if loa_path.is_file() else None
-    return MtuModel(surrogate, card, loa_net=loa_net)
+    return MtuModel(surrogate, card, loa_net=loa_net, variant=variant)

@@ -55,11 +55,12 @@ def _eigen_root():
 
 def _build(tmp_path, use_eigen: bool):
     exe = str(tmp_path / ("check_eigen" if use_eigen else "check_plain"))
-    cmd = ["g++", "-O2", "-DNDEBUG", "-I", CPP, os.path.join(CPP, "check.cpp"), "-o", exe]
+    cmd = ["g++", "-std=c++20", "-O2", "-DNDEBUG", "-I", CPP,
+           os.path.join(CPP, "check.cpp"), "-o", exe]
     if use_eigen:
-        cmd[3:3] = ["-I", _eigen_root()]
+        cmd[4:4] = ["-I", _eigen_root()]
     else:
-        cmd.insert(3, "-DCORNISH_MTU_NO_EIGEN")
+        cmd.insert(4, "-DCORNISH_MTU_NO_EIGEN")
     result = subprocess.run(cmd, capture_output=True, text=True)
     if result.returncode != 0:
         pytest.fail(f"compilation failed:\n{result.stderr[:2000]}")

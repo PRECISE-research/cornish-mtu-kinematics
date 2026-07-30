@@ -20,7 +20,9 @@ from cornish_mtu.card import ModelCard
 from cornish_mtu.model import MtuBatchResult, MtuModel, MtuResult
 from cornish_mtu.registry import (
     available_models,
+    available_variants,
     load_model,
+    variant_info,
     model_roots,
     register_model,
 )
@@ -48,6 +50,8 @@ __all__ = [
     # high-level API -- the usual entry point
     "load_model",
     "available_models",
+    "available_variants",
+    "variant_info",
     "register_model",
     "model_roots",
     "MtuModel",

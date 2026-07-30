@@ -537,6 +537,25 @@ def _plot_per_muscle(model, data, osim_path, plot_dir, plt, muscles=None, n=60):
 # -- markdown ---------------------------------------------------------------
 
 
+def _model_notes(name: str) -> list:
+    """Verbatim contents of the bundle's `NOTES.md`, if it has one.
+
+    Model-specific commentary -- how this model was sampled, what its known limitations
+    are -- belongs with the model rather than in the top-level README, which should stay
+    about the package. But `validation.md` is GENERATED, so anything written into it
+    directly is destroyed by the next `cornish-mtu-validate`. `NOTES.md` is the
+    hand-written part, included here so it survives regeneration and sits next to the
+    numbers it explains.
+    """
+    from cornish_mtu.registry import bundle_dir
+
+    try:
+        notes = (bundle_dir(name) / "NOTES.md").read_text().strip()
+    except (OSError, KeyError):
+        return []
+    return ["## Notes on this model", "", notes, ""]
+
+
 def _write_markdown(name, card, metrics, out_dir, model, live_done, live_note,
                     sampling) -> str:
     if sampling["scale_range"] is None:
@@ -596,6 +615,7 @@ def _write_markdown(name, card, metrics, out_dir, model, live_done, live_note,
         lines.append("")
 
     lines += [
+        *_model_notes(name),
         "## Aggregate accuracy (held-out)",
         "",
         f"Scored on {metrics['n_val']:,} held-out samples "
