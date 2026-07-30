@@ -105,13 +105,15 @@ def main() -> None:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("model", help="registered model name, e.g. rajagopal2016")
     ap.add_argument("--out", default=None, help="output file (default <model>.cmtu)")
+    ap.add_argument("--variant", default="accurate",
+                    help="speed/accuracy tier to export (default: accurate)")
     args = ap.parse_args()
 
     import cornish_mtu
 
-    model = cornish_mtu.load_model(args.model)
+    model = cornish_mtu.load_model(args.model, variant=args.variant)
     summary = write_weights(model, args.out or f"{args.model}.cmtu")
-    print(f"wrote {summary['path']}: {summary['bytes']:,} bytes, "
+    print(f"wrote {summary['path']} ({args.variant}): {summary['bytes']:,} bytes, "
           f"{summary['groups']} groups, {summary['n_muscles']} muscles, "
           f"width {summary['width']} x depth {summary['depth']} ({summary['activation']})")
 

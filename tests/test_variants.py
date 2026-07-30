@@ -1,0 +1,152 @@
+"""Speed and accuracy tiers must be real, distinct, and correctly labelled.
+
+`load_model(name, variant=...)` picks a smaller network in exchange for latency. Three
+things can go wrong quietly and each has a test here:
+
+* the variant argument is ignored and every tier returns the default network, so a user
+  believes they are running the fast model while paying for the accurate one;
+* a tier's declared accuracy in the card does not match the weights that ship with it;
+* a bundle declares a variant whose weight file is missing, which should fail at load
+  rather than silently fall back.
+
+The tiers are genuinely different networks rather than quantisations of one, so their
+outputs differ by design. The test therefore checks they are *close but not identical*:
+identical would mean the selection did nothing.
+"""
+
+import json
+import os
+
+import numpy as np
+import pytest
+
+torch = pytest.importorskip("torch")
+
+from _paths import CARD, SURROGATE  # noqa: E402
+
+pytestmark = pytest.mark.skipif(
+    not os.path.exists(SURROGATE) or not os.path.exists(CARD),
+    reason="bundle not present (git-lfs pull)")
+
+#: Cornish et al. (2024), the tolerances every shipped tier claims to meet.
+REFERENCE_LENGTH_PCT = 0.10
+REFERENCE_MOMENT_ARM_PCT = 0.25
+
+
+def test_the_default_variant_is_the_most_accurate_one():
+    """A user who does not choose must get the best model, not the fastest."""
+    import cornish_mtu
+
+    assert cornish_mtu.available_variants("rajagopal2016")[0] == "accurate"
+    default = cornish_mtu.load_model("rajagopal2016")
+    explicit = cornish_mtu.load_model("rajagopal2016", variant="accurate")
+
+    q = np.linspace(-0.3, 0.3, default.n_coordinates)
+    assert np.array_equal(default.length(q), explicit.length(q))
+    assert default.variant == "accurate"
+
+
+def test_each_variant_loads_a_different_network():
+    """The selection must actually change the weights being evaluated."""
+    import cornish_mtu
+
+    variants = cornish_mtu.available_variants("rajagopal2016")
+    assert len(variants) >= 2, "test is vacuous with only one tier"
+
+    q = np.linspace(-0.3, 0.3, 10)
+    shapes, outputs = {}, {}
+    for name in variants:
+        model = cornish_mtu.load_model("rajagopal2016", variant=name)
+        assert model.variant == name
+        config = model.surrogate.config
+        shapes[name] = (config.hidden_width, config.hidden_layers)
+        outputs[name] = model.length(q)
+
+    assert len(set(shapes.values())) == len(variants), f"tiers share a shape: {shapes}"
+    for a, b in zip(variants, variants[1:]):
+        assert not np.array_equal(outputs[a], outputs[b]), (
+            f"{a} and {b} returned identical lengths; the variant argument did nothing")
+        # Different networks fitting the same data: close, but not the same.
+        assert np.abs(outputs[a] - outputs[b]).max() < 5e-3, (
+            f"{a} and {b} disagree by more than 5 mm, which is not a tier difference")
+
+
+def test_every_shipped_variant_meets_the_reference_it_claims():
+    """The card's accuracy claim is load-bearing: it is how a user picks a tier."""
+    import cornish_mtu
+
+    for name in cornish_mtu.available_variants("rajagopal2016"):
+        info = cornish_mtu.variant_info("rajagopal2016", name)
+        if not info.get("meets_reference"):
+            continue
+        assert info["length_mfe_pct"] <= REFERENCE_LENGTH_PCT, name
+        assert info["moment_arm_mfe_pct"] <= REFERENCE_MOMENT_ARM_PCT, name
+
+
+def test_the_declared_accuracy_matches_the_weights_that_ship():
+    """Re-measure each tier on the held-out split rather than trusting the card.
+
+    A card edited without retraining, or weights replaced without updating the card,
+    both look completely normal from the outside.
+    """
+    import cornish_mtu
+    from cornish_mtu.card import ModelCard
+    from cornish_mtu.registry import bundle_dir
+    from cornish_mtu.surrogate import load_dataset, restrict_to_coordinates
+    from cornish_mtu.validation import _metrics, _angular_error_deg
+
+    bundle = bundle_dir("rajagopal2016")
+    card = ModelCard.from_json(str(bundle / "card.json"))
+    data = restrict_to_coordinates(load_dataset(str(bundle / "samples.npz")),
+                                   list(card.coordinate_names))
+    generator = torch.Generator().manual_seed(card.training["seed"])
+    order = torch.randperm(len(data["lmt"]), generator=generator)
+    val = order[:int(len(data["lmt"]) * card.training["validation_fraction"])].numpy()[:4000]
+
+    q = torch.tensor(data["coordinates"][val], dtype=torch.float32)
+    scales = torch.tensor(data["scale_factors"][val], dtype=torch.float32)
+    placeholder = np.zeros((len(val), len(card.muscle_names), 3))
+    placeholder[..., 0] = 1.0
+
+    for name in cornish_mtu.available_variants("rajagopal2016"):
+        model = cornish_mtu.load_model("rajagopal2016", variant=name)
+        with torch.no_grad():
+            length, arms = model.surrogate.length_and_moment_arms(q, scales)
+        measured = _metrics(length.numpy(), data["lmt"][val],
+                            arms.numpy(), data["moment_arms"][val],
+                            data["spanned_mask"].astype(bool),
+                            _angular_error_deg(placeholder, placeholder))
+
+        claimed = cornish_mtu.variant_info("rajagopal2016", name)
+        for key, metric in (("length_mfe_pct", "length_mfe_pct"),
+                            ("moment_arm_mfe_pct", "moment_arm_mfe_pct")):
+            value = measured[metric]
+            value = value[0] if isinstance(value, (list, tuple)) else value
+            # A subset of the split, so allow a margin; a wrong tier is off by 2-7x.
+            assert value == pytest.approx(claimed[key], rel=0.35), (
+                f"{name}: card claims {key}={claimed[key]:.4f}, weights measure "
+                f"{value:.4f}")
+
+
+def test_a_declared_variant_with_no_weight_file_fails_at_load(tmp_path, monkeypatch):
+    """Missing weights must raise, not silently fall back to the default network."""
+    import cornish_mtu
+    from cornish_mtu.card import ModelCard
+    from cornish_mtu.registry import bundle_dir
+
+    card = ModelCard.from_json(str(bundle_dir("rajagopal2016") / "card.json"))
+    card.variants = {"ghost": {"file": "surrogate_ghost.pt", "width": 8, "depth": 1}}
+    bundle = tmp_path / "ghosted"
+    bundle.mkdir()
+    card.to_json(str(bundle / "card.json"))
+    monkeypatch.setenv("CORNISH_MTU_MODELS", str(tmp_path))
+
+    with pytest.raises(FileNotFoundError, match="surrogate_ghost.pt"):
+        cornish_mtu.load_model("ghosted", variant="ghost")
+
+
+def test_an_unknown_variant_lists_the_ones_that_exist():
+    import cornish_mtu
+
+    with pytest.raises(KeyError, match="accurate"):
+        cornish_mtu.load_model("rajagopal2016", variant="turbo")

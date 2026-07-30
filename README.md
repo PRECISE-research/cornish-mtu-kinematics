@@ -173,13 +173,38 @@ The array and named APIs are built for analysis and are at their best given a wh
 at once. A control loop is the opposite case, and there per-call overhead dominates
 rather than arithmetic.
 
+### Choosing a speed tier
+
+A model can ship several networks. `variant` selects one; the default is always the most
+accurate.
+
+```python
+cornish_mtu.available_variants("rajagopal2016")     # ['accurate', 'fast', 'extreme']
+model = cornish_mtu.load_model("rajagopal2016", variant="fast")
+cornish_mtu.variant_info("rajagopal2016", "fast")   # network, accuracy, latency
+```
+
+For `rajagopal2016`, C++ with Eigen on one core, and %MFE on held-out data:
+
+| variant | network | length %MFE | moment arm %MFE | ms/frame | p99 |
+|---|---|---|---|---|---|
+| `accurate` (default) | 256×2 | 0.0112 | 0.0813 | 0.305 | 0.33 |
+| `fast` | 128×2 | 0.0203 | 0.1419 | 0.094 | 0.13 |
+| `extreme` | 64×2 | 0.0339 | 0.2293 | 0.033 | 0.04 |
+
+Reference tolerances are 0.10% and 0.25% (Cornish et al. 2024), so all three are inside
+them. `extreme` has the least margin: its moment arm is at 92% of the budget, so check it
+against your own tolerance rather than assuming it. A tier is a separate, smaller network
+rather than a quantisation of the default, so its error is larger across the range, not
+only at the extremes. `MtuModel.variant` records which one produced a result.
+
 ### Python: `RealtimeEvaluator`
 
 ```python
 from cornish_mtu import load_model
 from cornish_mtu.realtime import RealtimeEvaluator
 
-model = load_model("rajagopal2016")
+model = load_model("rajagopal2016", variant="fast")
 fast = RealtimeEvaluator(model, compile=True)     # compile: 15-35 s once, then 4-6x
 
 lmt, arms = fast(q)                    # q: (n_coordinates,), scales default to 1.0
@@ -197,6 +222,7 @@ runtime. Export the weights, then include one header.
 
 ```bash
 cornish-mtu-export-cpp rajagopal2016 --out rajagopal2016.cmtu
+cornish-mtu-export-cpp rajagopal2016 --variant fast --out rajagopal2016_fast.cmtu
 ```
 
 ```cpp
@@ -275,17 +301,17 @@ what this approach accelerates.
 For a control loop the relevant number is a single frame. Length and moment arm together,
 `rajagopal2016`, one pinned core, p50 of 20000 frames:
 
-| single frame | width 256×2 | width 128×2 |
-|---|---|---|
-| `model.length(q)` + `model.moment_arms(q)` | 8.53 ms | |
-| `model.kinematics(q)` | 2.22 ms | |
-| `RealtimeEvaluator` (Python, fused) | 0.59 ms | 0.20 ms |
-| C++ header, no Eigen | 0.83 ms | 0.226 ms |
-| **C++ header, with Eigen** | **0.305 ms** | **0.092 ms** |
+| single frame | `accurate` 256×2 | `fast` 128×2 | `extreme` 64×2 |
+|---|---|---|---|
+| `model.length(q)` + `model.moment_arms(q)` | 8.53 ms | | |
+| `model.kinematics(q)` | 2.22 ms | | |
+| `RealtimeEvaluator` (Python, fused) | 0.59 ms | 0.20 ms | |
+| C++ header, no Eigen | 0.83 ms | 0.226 ms | 0.076 ms |
+| **C++ header, with Eigen** | **0.305 ms** | **0.094 ms** | **0.033 ms** |
 
-A control loop can therefore have length and moment arms for all 80 muscles in under
-0.1 ms on one core, p99 0.13 ms. Design against the p99: a real-time budget is set by the
-worst frame.
+A control loop can therefore have length and moment arms for all 80 muscles in 0.03 to
+0.09 ms on one core, p99 0.04 to 0.13 ms. Design against the p99: a real-time budget is
+set by the worst frame.
 
 Two things bound further optimisation. The remaining cost is arithmetic rather than
 overhead, the C++ kernel being within a few percent of a fused-matmul floor at every

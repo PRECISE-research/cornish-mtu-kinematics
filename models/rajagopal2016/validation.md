@@ -34,6 +34,18 @@ Scale factors are sampled per segment and uniform within a segment (the same fac
 | `patella_l` | 0.851 | 1.000 | 1.149 |
 | `torso` | 0.850 | 1.000 | 1.149 |
 
+## Speed and accuracy tiers
+
+`load_model(name, variant=...)` selects one of these. The accuracy figures below the table are for the default tier.
+
+| variant | network | length %MFE | moment arm %MFE | C++ ms/frame | |
+|---|---|---|---|---|---|
+| `accurate` | 256×2 | 0.0112 | 0.0813 | 0.305 | Default. Most accurate; use for analysis, calibration and training. |
+| `fast` | 128×2 | 0.0203 | 0.1419 | 0.094 | Real-time default. Meets the reference tolerances with margin. |
+| `extreme` | 64×2 | 0.0339 | 0.2293 | 0.033 | Lowest latency. Still inside the reference, but the moment arm sits at 92% of the 0.25% budget, so check it against your own tolerance. |
+
+Reference tolerances (Cornish et al. 2024): length 0.10%, moment arm 0.25%.
+
 ## Aggregate accuracy (held-out)
 
 Scored on 18,000 held-out samples (the full held-out split).

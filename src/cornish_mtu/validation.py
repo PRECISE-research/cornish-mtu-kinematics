@@ -537,6 +537,41 @@ def _plot_per_muscle(model, data, osim_path, plot_dir, plt, muscles=None, n=60):
 # -- markdown ---------------------------------------------------------------
 
 
+def _variant_table(card) -> list:
+    """Speed/accuracy tiers, if the bundle ships more than the default.
+
+    The figures below are for the default (most accurate) network. A user picking a
+    faster tier is choosing a different, smaller model, so its accuracy belongs in the
+    same report rather than only in the card.
+    """
+    variants = getattr(card, "variants", None)
+    if not variants or len(variants) < 2:
+        return []
+
+    lines = [
+        "## Speed and accuracy tiers",
+        "",
+        "`load_model(name, variant=...)` selects one of these. The accuracy figures "
+        "below the table are for the default tier.",
+        "",
+        "| variant | network | length %MFE | moment arm %MFE | C++ ms/frame | |",
+        "|---|---|---|---|---|---|",
+    ]
+    for label, spec in variants.items():
+        latency = spec.get("latency_ms", {}).get("cpp_eigen")
+        lines.append(
+            f"| `{label}` | {spec.get('width', '?')}×{spec.get('depth', '?')} "
+            f"| {spec.get('length_mfe_pct', float('nan')):.4f} "
+            f"| {spec.get('moment_arm_mfe_pct', float('nan')):.4f} "
+            f"| {latency:.3f} | {spec.get('note', '')} |")
+    lines += [
+        "",
+        "Reference tolerances (Cornish et al. 2024): length 0.10%, moment arm 0.25%.",
+        "",
+    ]
+    return lines
+
+
 def _model_notes(name: str) -> list:
     """Verbatim contents of the bundle's `NOTES.md`, if it has one.
 
@@ -615,6 +650,7 @@ def _write_markdown(name, card, metrics, out_dir, model, live_done, live_note,
         lines.append("")
 
     lines += [
+        *_variant_table(card),
         *_model_notes(name),
         "## Aggregate accuracy (held-out)",
         "",

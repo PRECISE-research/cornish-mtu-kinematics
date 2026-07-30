@@ -172,6 +172,49 @@
       "huber_delta": 1.0
     }
   },
+  "variants": {
+    "accurate": {
+      "file": "surrogate.pt",
+      "width": 256,
+      "depth": 2,
+      "length_mfe_pct": 0.0112,
+      "moment_arm_mfe_pct": 0.0813,
+      "meets_reference": true,
+      "latency_ms": {
+        "cpp_eigen": 0.305,
+        "cpp_plain": 0.829,
+        "python_fused": 0.59
+      },
+      "note": "Default. Most accurate; use for analysis, calibration and training."
+    },
+    "fast": {
+      "file": "surrogate_fast.pt",
+      "width": 128,
+      "depth": 2,
+      "length_mfe_pct": 0.0203,
+      "moment_arm_mfe_pct": 0.1419,
+      "meets_reference": true,
+      "latency_ms": {
+        "cpp_eigen": 0.094,
+        "cpp_plain": 0.226,
+        "python_fused": 0.2
+      },
+      "note": "Real-time default. Meets the reference tolerances with margin."
+    },
+    "extreme": {
+      "file": "surrogate_extreme.pt",
+      "width": 64,
+      "depth": 2,
+      "length_mfe_pct": 0.0339,
+      "moment_arm_mfe_pct": 0.2293,
+      "meets_reference": true,
+      "latency_ms": {
+        "cpp_eigen": 0.033,
+        "cpp_plain": 0.076
+      },
+      "note": "Lowest latency. Still inside the reference, but the moment arm sits at 92% of the 0.25% budget, so check it against your own tolerance."
+    }
+  },
   "created": "2026-07-29",
   "notes": "Built by cornish-mtu-add-model.",
   "card_version": 1
