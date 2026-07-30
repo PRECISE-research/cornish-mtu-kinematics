@@ -31,6 +31,46 @@ def _q_from_named(model, named):
     return q
 
 
+def test_the_array_api_rejects_a_dict_by_naming_the_alternative():
+    """A dict on the array API is the expected mistake, so it must say what to do.
+
+    The two tiers sit next to each other in the docs and the named one takes
+    `scale_factors={"femur_r": 1.05}`, so passing that dict to `length(q, scales)` is
+    the natural slip. It used to die in `float()` with a message naming neither the
+    argument nor the alternative.
+    """
+    import cornish_mtu
+
+    model = cornish_mtu.load_model("rajagopal2016")
+    q = np.zeros(model.n_coordinates)
+
+    with pytest.raises(TypeError, match="scale_segment_names"):
+        model.length(q, {"femur_r": 1.05})
+    with pytest.raises(TypeError, match="coordinate_names"):
+        model.length({"knee_angle_r": 0.5})
+
+
+def test_scale_factors_reach_the_array_api_and_change_the_length():
+    """Anthropometry is the second positional argument, in scale_segment_names order.
+
+    A scales vector that was silently ignored would look exactly like a correct call,
+    so the effect is asserted rather than the call merely succeeding.
+    """
+    import cornish_mtu
+
+    model = cornish_mtu.load_model("rajagopal2016")
+    q = np.zeros(model.n_coordinates)
+    scales = np.ones(model.n_scales)
+    scales[model.scale_segment_names.index("femur_r")] = 1.05
+
+    unscaled, scaled = model.length(q), model.length(q, scales)
+    recfem = model.muscle_names.index("recfem_r")
+    assert scaled[recfem] - unscaled[recfem] > 0.005, "a longer femur must lengthen recfem_r"
+
+    # One scale row must broadcast over a batch of poses rather than erroring.
+    assert model.length(np.tile(q, (5, 1)), scales).shape == (5, model.n_muscles)
+
+
 def test_array_shapes(model):
     q = np.zeros(model.n_coordinates)
     assert model.length(q).shape == (model.n_muscles,)

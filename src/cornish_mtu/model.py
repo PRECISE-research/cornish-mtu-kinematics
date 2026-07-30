@@ -207,6 +207,17 @@ class MtuModel:
 
         Returns (tensor, was_1d) so callers can squeeze single-pose outputs back.
         """
+        if isinstance(x, dict):
+            # The named API takes dicts; the array API takes ordered vectors. Passing a
+            # dict here otherwise died in `float()` with a message that named neither the
+            # argument nor the alternative -- and the two APIs sit side by side in the
+            # docs, so the confusion is the expected one rather than a careless one.
+            order = ("coordinate_names" if what == "q" else
+                     "scale_segment_names" if what == "scales" else "the array order")
+            raise TypeError(
+                f"{what} was a dict, but this is the array API: pass a length-{width} "
+                f"sequence in `model.{order}` order. For names, use "
+                f"`model.compute(...)`, which takes dicts.")
         t = x if isinstance(x, torch.Tensor) else torch.as_tensor(np.asarray(x, dtype=float))
         t = t.to(self._dtype)
         was_1d = t.dim() == 1

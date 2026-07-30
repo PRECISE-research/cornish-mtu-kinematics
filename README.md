@@ -65,7 +65,16 @@ q[model.coordinate_names.index("knee_angle_r")] = 0.5
 lmt  = model.length(q)                  # (n_muscles,)
 arms = model.moment_arms(q)             # (n_muscles, n_coordinates)
 loa  = model.line_of_action(q)          # (n_muscles, 3)
-# Pass an (N, n_coordinates) matrix to evaluate a batch of poses at once.
+
+# Anthropometry is the second argument: a vector in scale_segment_names order.
+# Omit it and every segment is 1.0 (the unscaled model).
+s = np.ones(model.n_scales)                             # in scale_segment_names order
+s[model.scale_segment_names.index("femur_r")] = 1.05    # 5% longer femur
+lmt_scaled = model.length(q, s)                         # recfem_r: +22.0 mm
+
+# Pass an (N, n_coordinates) matrix to evaluate a batch of poses at once; a single
+# scale row broadcasts over the batch, or pass (N, n_scales) for one per pose.
+lmt_batch = model.length(np.tile(q, (100, 1)), s)       # (100, n_muscles)
 
 # --- Named API: dicts in, named results out ---
 result = model.compute(
@@ -81,7 +90,9 @@ result.length_array                              # identical to model.length(q)
 model.surrogate    # the underlying differentiable torch module
 ```
 
-Unspecified coordinates default to 0; unspecified scale factors default to 1.0.
+Unspecified coordinates default to 0; unspecified scale factors default to 1.0. The two
+tiers differ in how they are addressed and not in what they compute: the array API takes
+ordered vectors (and rejects dicts), the named API takes dicts of names.
 
 ## OpenSim interoperability
 
