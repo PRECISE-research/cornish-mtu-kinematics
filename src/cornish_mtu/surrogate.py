@@ -181,16 +181,92 @@ class MtuSurrogate(nn.Module):
         # constrained during training.
         self.loa_head = nn.Linear(config.hidden_width, n_muscles * 3)
 
-    def forward(self, coordinates: torch.Tensor, scales: torch.Tensor):
+    def forward(self, coordinates: torch.Tensor, scales: torch.Tensor,
+                want_loa: bool = True):
         features = self.input_norm(torch.cat([coordinates, scales], dim=-1))
         hidden = self.trunk(features)
         length = self.length_norm.invert(self.length_head(hidden))
+        if not want_loa:
+            return length, None
         loa = self.loa_head(hidden).reshape(*hidden.shape[:-1], self.n_muscles, 3)
         loa = loa / loa.norm(dim=-1, keepdim=True).clamp_min(1e-8)
         return length, loa
 
     def length(self, coordinates: torch.Tensor, scales: torch.Tensor) -> torch.Tensor:
-        return self.forward(coordinates, scales)[0]
+        return self.forward(coordinates, scales, want_loa=False)[0]
+
+    def length_and_moment_arms(self, coordinates: torch.Tensor, scales: torch.Tensor,
+                               create_graph: bool = False, analytic: bool | None = None):
+        """Both from one forward pass -- see `GroupedMtuSurrogate.length_and_moment_arms`.
+
+        `analytic` defaults to "whenever no graph is wanted". Pass it explicitly to force
+        one path or the other -- which is how the conformance test gets a genuine autograd
+        reference to compare against, rather than comparing the fast path with itself.
+        """
+        if analytic is None:
+            analytic = not create_graph
+        if analytic:
+            if create_graph:
+                raise ValueError("analytic=True cannot honour create_graph=True")
+            return self._analytic(coordinates, scales)
+        coordinates = coordinates.requires_grad_(True)
+        length = self.length(coordinates, scales)
+        return length, self._arms_from(length, coordinates, create_graph)
+
+    def _analytic(self, coordinates: torch.Tensor, scales: torch.Tensor):
+        """Length and moment arm in closed form -- no autograd, no graph.
+
+        For a feed-forward net the input Jacobian is a product of the weight matrices
+        interleaved with the diagonal activation derivatives, so it can be accumulated
+        backwards with plain matmuls:
+
+            J = W_head . diag(s'(z_n)) . W_n . ... . diag(s'(z_1)) . W_1
+
+        then rescaled by the `Standardiser` buffers (the length head's output scale and
+        the input scale) and negated, since r = -dl/dq. Only the coordinate columns are
+        kept; the scale-factor columns are not moment arms.
+
+        This is the SAME quantity autograd returns -- it is the same chain rule, written
+        out -- and a test pins the two together on every shipped model. It exists because
+        autograd at batch=1 costs a backward pass plus graph construction per group,
+        profiled at 2.0 ms/frame, which a real-time budget cannot afford. Autograd
+        remains the path whenever a graph is wanted (`create_graph`, or any caller inside
+        `enable_grad`), so differentiability is untouched.
+        """
+        n_coord = self.n_coordinates
+        features = self.input_norm(torch.cat([coordinates, scales], dim=-1))
+
+        pre = []
+        hidden = features
+        for layer in self.trunk:
+            if isinstance(layer, nn.Linear):
+                hidden = layer(hidden)
+                pre.append(hidden)
+            else:
+                hidden = layer(hidden)
+        length = self.length_norm.invert(self.length_head(hidden))
+
+        # Seed with the length head, already carrying the output de-normalisation.
+        jac = self.length_head.weight * self.length_norm.std.unsqueeze(1)   # (muscle, width)
+        jac = jac.expand(coordinates.shape[0], *jac.shape)
+        linears = [l for l in self.trunk if isinstance(l, nn.Linear)]
+        for layer, z in zip(reversed(linears), reversed(pre)):
+            jac = (jac * self._activation_grad(z).unsqueeze(1)) @ layer.weight
+        # Undo the input standardisation, and drop the scale-factor columns.
+        return length, -(jac[..., :n_coord] / self.input_norm.std[:n_coord])
+
+    def _activation_grad(self, z: torch.Tensor) -> torch.Tensor:
+        kind = self.config.activation
+        if kind == "silu":
+            sig = torch.sigmoid(z)
+            return sig * (1.0 + z * (1.0 - sig))
+        if kind == "tanh":
+            return 1.0 - torch.tanh(z) ** 2
+        if kind == "gelu":                       # exact (erf) GELU, matching nn.GELU
+            root2 = 2.0 ** 0.5
+            cdf = 0.5 * (1.0 + torch.erf(z / root2))
+            return cdf + z * torch.exp(-0.5 * z * z) / (2.0 * torch.pi) ** 0.5
+        raise ValueError(f"no analytic derivative for activation {kind!r}")
 
     def moment_arms(self, coordinates: torch.Tensor, scales: torch.Tensor,
                     create_graph: bool = False) -> torch.Tensor:
@@ -224,7 +300,11 @@ class MtuSurrogate(nn.Module):
         """
         coordinates = coordinates.requires_grad_(True)
         length = self.length(coordinates, scales)
+        return self._arms_from(length, coordinates, create_graph)
 
+    def _arms_from(self, length: torch.Tensor, coordinates: torch.Tensor,
+                   create_graph: bool) -> torch.Tensor:
+        """The vectorised-seed Jacobian, shared by every caller that already has `length`."""
         eye = torch.eye(self.n_muscles, device=length.device, dtype=length.dtype)
         seeds = eye.unsqueeze(1).expand(self.n_muscles, *length.shape)
         (gradient,) = torch.autograd.grad(
@@ -627,6 +707,8 @@ class GroupedMtuSurrogate(nn.Module):
         for coords, muscles in groups:
             self.group_coordinates.append([coord_index[c] for c in coords])
             self.group_muscles.append([muscle_index[m] for m in muscles])
+            self._register_group_indices(len(self.nets), self.group_coordinates[-1],
+                                         self.group_muscles[-1])
             kwargs = {}
             if stats is not None:
                 ci = [coord_index[c] for c in coords]
@@ -641,42 +723,103 @@ class GroupedMtuSurrogate(nn.Module):
                 MtuSurrogate(len(coords), n_scales, len(muscles), config, **kwargs)
             )
 
-    def forward(self, coordinates: torch.Tensor, scales: torch.Tensor):
+    def _register_group_indices(self, k: int, coordinates: list, muscles: list) -> None:
+        """Cache each group's index tensors as buffers, built once.
+
+        These were rebuilt with `torch.tensor(...)` on every forward -- two per group per
+        call, so 20 tensor constructions per evaluation of this model. Negligible on a
+        training batch and 0.13 ms/frame when streaming one pose at a time, which is a
+        real share of a real-time budget. Buffers also follow `.to(device)`, which the
+        per-call version had to re-do by hand.
+        """
+        self.register_buffer(f"_muscle_index_{k}", torch.as_tensor(muscles,
+                                                                   dtype=torch.long),
+                             persistent=False)
+        self.register_buffer(f"_coord_index_{k}", torch.as_tensor(coordinates,
+                                                                  dtype=torch.long),
+                             persistent=False)
+        # Flat positions of this group's (muscle, coordinate) pairs in the assembled
+        # (muscle, coordinate) matrix, so the Jacobian can be scattered in one operation
+        # rather than one element at a time -- see `moment_arms`.
+        pairs = (torch.as_tensor(muscles, dtype=torch.long).unsqueeze(1) * self.n_coordinates
+                 + torch.as_tensor(coordinates, dtype=torch.long).unsqueeze(0))
+        self.register_buffer(f"_pair_index_{k}", pairs.reshape(-1), persistent=False)
+
+    def _indices(self, k: int):
+        return (getattr(self, f"_coord_index_{k}"), getattr(self, f"_muscle_index_{k}"),
+                getattr(self, f"_pair_index_{k}"))
+
+    def forward(self, coordinates: torch.Tensor, scales: torch.Tensor,
+                want_loa: bool = True):
+        """Length and, when asked for, line of action.
+
+        `want_loa=False` skips the loa head. That head is **untrained** in the shipped
+        models -- the line of action is fitted by its own `GroupedLineOfActionNet` -- so
+        evaluating it was computing and discarding a quarter of every forward pass,
+        including inside `moment_arms` where its output was never even returned.
+        """
         batch = coordinates.shape[0]
         length = coordinates.new_zeros((batch, self.n_muscles))
-        loa = coordinates.new_zeros((batch, self.n_muscles, 3))
-        for net, ci, mi in zip(self.nets, self.group_coordinates, self.group_muscles):
-            sub_length, sub_loa = net(coordinates[:, ci], scales)
-            length = length.index_copy(1, torch.tensor(mi, device=length.device), sub_length)
-            loa = loa.index_copy(1, torch.tensor(mi, device=loa.device), sub_loa)
+        loa = coordinates.new_zeros((batch, self.n_muscles, 3)) if want_loa else None
+        for k, net in enumerate(self.nets):
+            ci, mi, _ = self._indices(k)
+            sub_length, sub_loa = net(coordinates[:, ci], scales, want_loa=want_loa)
+            length = length.index_copy(1, mi, sub_length)
+            if want_loa:
+                loa = loa.index_copy(1, mi, sub_loa)
         return length, loa
 
     def length(self, coordinates: torch.Tensor, scales: torch.Tensor) -> torch.Tensor:
-        return self.forward(coordinates, scales)[0]
+        return self.forward(coordinates, scales, want_loa=False)[0]
 
     def moment_arms(self, coordinates: torch.Tensor, scales: torch.Tensor,
-                    create_graph: bool = False) -> torch.Tensor:
+                    create_graph: bool = False,
+                    analytic: bool | None = None) -> torch.Tensor:
         """Assembled from each group's own Jacobian.
 
         A muscle's moment arm about a coordinate it does not span is exactly
         zero, so only the group's own coordinates are differentiated -- which is
         both cheaper and structurally correct, rather than relying on the network
         to learn a zero.
+
+        Each group's block is scattered into the assembled matrix in ONE indexed write.
+        It used to be a `for muscle: for coordinate:` double loop, i.e. 210 separate
+        single-element tensor assignments per call on `rajagopal2016` -- profiled at
+        **1.97 ms per frame of pure Python**, the single largest cost in the streaming
+        path, and paid on every training batch as well.
         """
+        return self._moment_arms(coordinates, scales, create_graph=create_graph,
+                                 analytic=analytic)[1]
+
+    def length_and_moment_arms(self, coordinates: torch.Tensor, scales: torch.Tensor,
+                               create_graph: bool = False, analytic: bool | None = None):
+        """Both quantities from ONE forward pass.
+
+        They are almost always wanted together, and `moment_arms` computes the length
+        internally to differentiate it and then throws it away -- so asking for both
+        separately paid for the forward twice.
+        """
+        return self._moment_arms(coordinates, scales, create_graph=create_graph,
+                                 analytic=analytic)
+
+    def _moment_arms(self, coordinates: torch.Tensor, scales: torch.Tensor,
+                     create_graph: bool = False, analytic: bool | None = None):
         coordinates = coordinates.requires_grad_(True)
         batch = coordinates.shape[0]
-        arms = coordinates.new_zeros((batch, self.n_muscles, self.n_coordinates))
+        length = coordinates.new_zeros((batch, self.n_muscles))
+        arms = coordinates.new_zeros((batch, self.n_muscles * self.n_coordinates))
 
-        for net, ci, mi in zip(self.nets, self.group_coordinates, self.group_muscles):
-            sub = coordinates[:, ci]
-            sub_arms = net.moment_arms_batched(sub, scales, create_graph=create_graph)
-            for local, muscle in enumerate(mi):
-                for local_c, coordinate in enumerate(ci):
-                    arms[:, muscle, coordinate] = sub_arms[:, local, local_c]
-        return arms
+        for k, net in enumerate(self.nets):
+            ci, mi, pairs = self._indices(k)
+            sub_length, sub_arms = net.length_and_moment_arms(
+                coordinates[:, ci], scales, create_graph=create_graph, analytic=analytic)
+            length = length.index_copy(1, mi, sub_length)
+            arms = arms.index_copy(1, pairs, sub_arms.reshape(batch, -1))
+        return length, arms.reshape(batch, self.n_muscles, self.n_coordinates)
 
     def moment_arms_batched(self, coordinates: torch.Tensor, scales: torch.Tensor,
-                            create_graph: bool = False) -> torch.Tensor:
+                            create_graph: bool = False,
+                            analytic: bool | None = None) -> torch.Tensor:
         """Alias so grouped and single-network surrogates share one interface.
 
         The per-group Jacobian is already batched inside each sub-network, so
@@ -684,7 +827,8 @@ class GroupedMtuSurrogate(nn.Module):
         calls it, and its absence discarded a completed 300-epoch run: the
         weights were trained and then thrown away at the final metric.
         """
-        return self.moment_arms(coordinates, scales, create_graph=create_graph)
+        return self.moment_arms(coordinates, scales, create_graph=create_graph,
+                                analytic=analytic)
 
 
 def train_grouped(dataset: dict, groups, config: SurrogateConfig,

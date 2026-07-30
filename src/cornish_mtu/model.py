@@ -241,16 +241,22 @@ class MtuModel:
         """Musculotendon length (m). q in coordinate_names order; -> (N, n_muscles) or (n_muscles,)."""
         qt, was_1d = self._as_batch(q, self.n_coordinates, "q")
         st = self._scales_tensor(scales, qt.shape[0])
-        with torch.enable_grad():
-            out = self.surrogate.length(qt, st).detach().cpu().numpy().astype(float)
+        with torch.no_grad():
+            out = self.surrogate.length(qt, st).cpu().numpy().astype(float)
         return out[0] if was_1d else out
 
     def moment_arms(self, q, scales=None) -> np.ndarray:
-        """Moment arm r = -dlmt/dq (m); -> (N, n_muscles, n_coordinates) or (n_muscles, n_coordinates)."""
+        """Moment arm r = -dlmt/dq (m); -> (N, n_muscles, n_coordinates) or (n_muscles, n_coordinates).
+
+        Goes through the closed-form Jacobian rather than autograd -- same quantity, no
+        graph. `surrogate.moment_arms` remains the autograd reference the two are pinned
+        against.
+        """
         qt, was_1d = self._as_batch(q, self.n_coordinates, "q")
         st = self._scales_tensor(scales, qt.shape[0])
-        with torch.enable_grad():
-            out = self.surrogate.moment_arms(qt, st).detach().cpu().numpy().astype(float)
+        with torch.no_grad():
+            _length, arms = self.surrogate.length_and_moment_arms(qt, st)
+        out = arms.cpu().numpy().astype(float)
         return out[0] if was_1d else out
 
     def line_of_action(self, q, scales=None) -> np.ndarray:
@@ -270,6 +276,22 @@ class MtuModel:
         out = loa.detach().cpu().numpy().astype(float)
         return out[0] if was_1d else out
 
+    def kinematics(self, q, scales=None):
+        """Length AND moment arm from one forward pass; -> (length, moment_arms).
+
+        The pair is what callers almost always want, and computing them separately pays
+        for the forward twice -- `moment_arms` differentiates a length it then discards.
+        Prefer this in a loop; `length()` and `moment_arms()` remain for when only one
+        is needed. Shapes match those methods, including the 1-D single-pose squeeze.
+        """
+        qt, was_1d = self._as_batch(q, self.n_coordinates, "q")
+        st = self._scales_tensor(scales, qt.shape[0])
+        with torch.no_grad():
+            length, arms = self.surrogate.length_and_moment_arms(qt, st)
+        length = length.cpu().numpy().astype(float)
+        arms = arms.cpu().numpy().astype(float)
+        return (length[0], arms[0]) if was_1d else (length, arms)
+
     @property
     def has_line_of_action(self) -> bool:
         """True when a trained line-of-action network is attached."""
@@ -286,8 +308,8 @@ class MtuModel:
         if vt.shape[0] == 1 and qt.shape[0] > 1:
             vt = vt.expand(qt.shape[0], -1)
         st = self._scales_tensor(scales, qt.shape[0])
-        with torch.enable_grad():
-            arms = self.surrogate.moment_arms(qt, st).detach()
+        with torch.no_grad():
+            _length, arms = self.surrogate.length_and_moment_arms(qt, st)
         speed = -(arms * vt.unsqueeze(1)).sum(-1).cpu().numpy().astype(float)
         return speed[0] if was_1d else speed
 
@@ -314,14 +336,16 @@ class MtuModel:
                               0.0, "coordinate")
         s = self._vector_from(scale_factors, self._scale_segment_names, self._scale_index,
                               1.0, "scale factor")
-        length = self.length(q, s)
-        arms = self.moment_arms(q, s)
+        # One forward for length + moment arm, and the lengthening speed is then a
+        # matvec on the SAME Jacobian rather than a third evaluation: L_dot = -(r . qdot).
+        # This used to be four separate forward passes for a single pose.
+        length, arms = self.kinematics(q, s)
         loa = self.line_of_action(q, s)
         speed = None
         if velocities is not None:
             qdot = self._vector_from(velocities, self._coordinate_names, self._coord_index,
                                      0.0, "velocity")
-            speed = self.lengthening_speed(q, qdot, s)
+            speed = -(arms * np.asarray(qdot, dtype=float)).sum(-1)
         return MtuResult(length, arms, loa, speed, self._muscle_names, self._coordinate_names)
 
     def _matrix_from(self, motion) -> np.ndarray:
@@ -354,13 +378,12 @@ class MtuModel:
         q = self._matrix_from(motion)
         n = q.shape[0]
         s = self._batch_scales(scale_factors, n)
-        length = self.length(q, s)
-        arms = self.moment_arms(q, s)
+        length, arms = self.kinematics(q, s)          # one forward, not two
         loa = self.line_of_action(q, s)
         speed = None
         if velocities is not None:
             qdot = self._matrix_from(velocities)
-            speed = self.lengthening_speed(q, qdot, s)
+            speed = -(arms * qdot[:, None, :]).sum(-1)      # same Jacobian, no re-evaluation
         return MtuBatchResult(length, arms, loa, speed, self._muscle_names,
                               self._coordinate_names, time=None if time is None
                               else np.asarray(time, dtype=float).ravel())
