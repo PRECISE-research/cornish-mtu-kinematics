@@ -290,10 +290,26 @@ def build_plan(model_path: str,
 
     body_names = {b.name for b in spec.bodies}
     groups = normalise_scale_groups(scaled_segments)
+    requested = len(groups)
     # Keep only bodies this model has, then drop groups left with no members.
     groups = {name: [b for b in bodies if b in body_names] for name, bodies in groups.items()}
     groups = {name: bodies for name, bodies in groups.items() if bodies}
     segments = list(groups)
+
+    # Say so when the requested segments do not exist in this model. The default set is
+    # named for a lower-limb model, so pointing `build_plan` at any other one silently
+    # matched nothing and produced a SCALE-FREE surrogate -- which trains and validates
+    # perfectly well, and whose scale-factor inputs simply do nothing. That is only
+    # discoverable much later, by which point hours of sampling have been spent.
+    if requested and not groups:
+        print(f"  WARNING: none of the {requested} requested scale segments exist in this "
+              f"model, so it will be sampled SCALE-FREE (scale factors will have no "
+              f"effect). Pass --scaled-segments with names from this model's bodies: "
+              f"{', '.join(sorted(body_names))}")
+    elif requested > len(groups):
+        missing = requested - len(groups)
+        print(f"  WARNING: {missing} of {requested} requested scale segments do not exist "
+              f"in this model and were dropped; sampling {len(groups)}.")
 
     if dropped:
         print(f"  dropped {len(dropped)} coordinates no muscle spans: "

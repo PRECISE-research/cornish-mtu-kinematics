@@ -140,7 +140,7 @@
   },
   "loa": {
     "trained": true,
-    "network": "LineOfActionNet (full coordinates)",
+    "network": "GroupedLineOfActionNet (per muscle group, own trunk)",
     "training": {
       "hidden_layers": 2,
       "hidden_width": 256,

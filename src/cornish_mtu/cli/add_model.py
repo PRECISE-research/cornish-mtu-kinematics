@@ -34,8 +34,16 @@ def main() -> None:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--osim", required=True, help="source OpenSim model file")
     ap.add_argument("--name", required=True, help="model name (the bundle directory)")
-    ap.add_argument("--poses", type=int, default=500)
-    ap.add_argument("--scales", type=int, default=20)
+    # Defaults sized to what actually produced the shipped models (Rajagopal 120k
+    # samples, ARMS 250 x 400 = 100k), NOT to what runs quickly. They were 500 x 20 =
+    # 10k, an order of magnitude short, so a new model built the documented way came out
+    # measurably worse than the bundled ones with nothing to indicate why. Sampling is
+    # the slow step and reports progress; shrink both flags for a smoke test.
+    ap.add_argument("--poses", type=int, default=400,
+                    help="poses per scaled model (default 400)")
+    ap.add_argument("--scales", type=int, default=250,
+                    help="scaled models drawn from the anthropometric range "
+                         "(default 250; poses x scales = total samples)")
     ap.add_argument("--seed", type=int, default=20260721)
     ap.add_argument("--epochs", type=int, default=300)
     ap.add_argument("--width", type=int, default=256)
@@ -68,7 +76,7 @@ def main() -> None:
     from cornish_mtu.sampling import build_plan, sample
     from cornish_mtu.surrogate import (
         SurrogateConfig, derive_groups, evaluate, load, load_dataset,
-        restrict_to_coordinates, save, save_loa, train_grouped, train_loa,
+        restrict_to_coordinates, save, save_loa, train_grouped, train_loa_grouped,
     )
     from cornish_mtu.card import ModelCard
     from cornish_mtu.validation import generate_report
@@ -96,6 +104,8 @@ def main() -> None:
         else:
             print("scaled segments: (none -- scale-free)")
     print(plan.summary())
+    print(f"sampling {args.poses} poses x {args.scales} scaled models = "
+          f"{args.poses * args.scales:,} samples")
 
     samples_path = os.path.join(bundle, "samples.npz")
     if args.samples:
@@ -125,11 +135,11 @@ def main() -> None:
             raise SystemExit("--loa-only needs an existing bundle (surrogate.pt + card.json)")
         _ = load(surrogate_path)  # sanity: the primary loads
         print("training line-of-action network (retrofit; keeping length + moment arm)...")
-        loa_net, _lh, _ls = train_loa(data, cfg, device=args.device)
+        loa_net, _lh, _ls = train_loa_grouped(data, groups, cfg, device=args.device)
         save_loa(loa_net, os.path.join(bundle, "loa.pt"), data)
 
         card = ModelCard.from_json(card_path)
-        card.loa = {"trained": True, "network": "LineOfActionNet (full coordinates)",
+        card.loa = {"trained": True, "network": "GroupedLineOfActionNet (per muscle group)",
                     "training": {**cfg.__dict__}}
         card.to_json(card_path)
         print("writing validation report...")
@@ -144,8 +154,8 @@ def main() -> None:
     print("validation:", {k: round(v, 6) for k, v in metrics.items()})
     save(model, os.path.join(bundle, "surrogate.pt"), data, metrics)
 
-    print("training line-of-action network (full coordinates)...")
-    loa_net, _lh, _ls = train_loa(data, cfg, device=args.device)
+    print("training line-of-action network (grouped, own trunk)...")
+    loa_net, _lh, _ls = train_loa_grouped(data, groups, cfg, device=args.device)
     save_loa(loa_net, os.path.join(bundle, "loa.pt"), data)
 
     card = ModelCard(
@@ -164,7 +174,7 @@ def main() -> None:
                  "seed": cfg.seed, "validation_fraction": cfg.validation_fraction},
         created=datetime.date.today().isoformat(),
         notes="Built by cornish-mtu-add-model.",
-        loa={"trained": True, "network": "LineOfActionNet (full coordinates)",
+        loa={"trained": True, "network": "GroupedLineOfActionNet (per muscle group)",
              "training": {**cfg.__dict__}},
     )
     card.to_json(os.path.join(bundle, "card.json"))

@@ -170,22 +170,50 @@ Line of action is expressed in each muscle's **attachment-body frame**, as Corni
 report it. That choice is not cosmetic: in ground the vector rotates with the whole proximal
 chain — measured on `gasmed_r`, flexing the knee swings it 69° and the hip 51°, though
 gastrocnemius crosses neither in a way that alters its path relative to the calcaneus. In the
-body frame it depends only on the coordinates the muscle actually spans. It is fitted by a
-separate network (`loa.pt`) and agrees with OpenSim to a median of **0.13°**
-(`rajagopal2016`; 0.11° calcaneus, 0.13° tibia, 0.18° femur) and **0.032°**
-(`arms_wrist_hand`), the latter inside the reference's 0.03–0.09°.
+body frame it depends only on the coordinates the muscle actually spans.
+
+It is fitted by its own network (`loa.pt`), grouped by spanning coordinates exactly as the
+length surrogate is, and agrees with OpenSim to a median of **0.030°** (`rajagopal2016`) and
+**0.012°** (`arms_wrist_hand`) — both at or inside the reference's 0.03–0.09°. Two design
+choices there were separated by measurement, because only one of them is reliable:
+
+| line of action, median | `rajagopal2016` | `arms_wrist_hand` |
+|---|---|---|
+| one network over all coordinates | 0.133° | 0.032° |
+| grouped, sharing the length trunk | 0.064° | 0.086° |
+| **grouped, its own trunk** | **0.030°** | **0.012°** |
+
+Grouping is what wins. *Sharing* the length trunk helped one model and hurt the other, and on
+`rajagopal2016` it also cost 17% of the moment arm — so the line-of-action network is kept
+separate, which leaves the length surrogate untouched and cannot regress it at all.
 
 ## Building a new model
 
 Any OpenSim model can be converted in one command (requires OpenSim):
 
 ```bash
-cornish-mtu-add-model --osim path/to/Model.osim --name my_model
+cornish-mtu-add-model --osim path/to/Model.osim --name my_model \
+    --scaled-segments "femur,tibia,foot=talus+calcn+toes"
 ```
 
 This samples musculotendon length, moment arm, and line of action across the range of
 motion and a range of anthropometric scale factors, trains the surrogate, writes the
-bundle, and generates the validation report.
+bundle, and generates the validation report. Sampling is the slow step and reports
+progress; the defaults (400 poses x 250 scaled models = 100 000 samples) are sized to
+what produced the bundled models, so reduce `--poses`/`--scales` for a quick trial.
+
+**Name the scale segments for your model.** `--scaled-segments` takes body names from
+*that* model; the built-in default is a lower-limb set and will match nothing on, say, an
+upper-extremity model — which yields a scale-free surrogate whose scale-factor inputs do
+nothing. The command warns when segments do not match and lists the model's bodies.
+
+An entry is either a bare body name (its own scale factor) or `group=bodyA+bodyB`, which
+gives several bodies **one shared factor**. Grouping bodies that move as a unit is often
+necessary rather than merely tidy: wrap surfaces scale with the body they attach to, so
+scaling adjacent bones independently can leave a tendon's wrap geometry inconsistent and
+OpenSim's path solver degenerate. On the hand model, 30 independent factors produced
+musculotendon lengths up to 715 m and broke 39% of the scaled models; ten grouped factors
+(one per finger, one for the carpus, one for the forearm) produced none, and fit better.
 
 The network follows Cornish et al.: one small feed-forward sub-network per group of
 muscles that span the same coordinates, with a musculotendon-length head (from which the

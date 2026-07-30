@@ -71,10 +71,12 @@ the median fitting error, %MFE the same error relative to the quantity's range.
 |---|---|---|---|
 | length | 0.0079 mm | **0.011%** | 0.10% |
 | moment arm | 0.0110 mm | **0.114%** | 0.25% |
-| line of action | **0.032°** (IQR 0.019–0.055) | — | 0.03–0.09° |
+| line of action | **0.012°** (IQR 0.006–0.027) | — | 0.03–0.09° |
 
 All three are at or inside the published figures. The line of action is expressed in each
-muscle's attachment-body frame; in the ground frame the same model measured 1.12°.
+muscle's attachment-body frame; in the ground frame the same model measured 1.12°. It is
+fitted by a network grouped by spanning coordinates, like the length surrogate: a single
+network over all coordinates gave 0.032° on the same held-out rows.
 
 ### Remaining limitation
 

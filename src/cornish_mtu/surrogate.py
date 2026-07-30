@@ -35,6 +35,8 @@ import json
 import os
 from dataclasses import asdict, dataclass
 
+import pathlib
+
 import numpy as np
 import torch
 from torch import nn
@@ -55,7 +57,15 @@ class SurrogateConfig:
     # and, through its own gradient, against r -- so r supervision shapes the
     # same weights rather than a separate head.
     moment_arm_weight: float = 1.0
-    loa_weight: float = 0.1
+    # 0.0 by default: the line of action is fitted by its OWN network
+    # (`GroupedLineOfActionNet`), not by the head on the length trunk. Training it here
+    # was measured on both shipped models and is not reliable -- on Rajagopal it improved
+    # the direction (0.133 -> 0.064 deg) but cost 17% of the moment arm (%MFE 0.0813 ->
+    # 0.0955), while on the hand model it made the direction 2.7x WORSE (0.032 -> 0.086)
+    # for no gain elsewhere. A separate network beat both on both models (0.030 and
+    # 0.0124 deg) and cannot regress the moment arm at all, since it leaves the length
+    # surrogate untouched. Set >0 only to reproduce that experiment.
+    loa_weight: float = 0.0
     seed: int = 20260721
     validation_fraction: float = 0.15
 
@@ -254,6 +264,9 @@ def restrict_to_coordinates(dataset: dict, keep: list) -> dict:
 
 
 def load_dataset(path: str):
+    from cornish_mtu.registry import check_not_lfs_pointer
+
+    check_not_lfs_pointer(pathlib.Path(path))
     raw = np.load(path, allow_pickle=False)
     return {
         "coordinates": raw["coordinates"],
@@ -691,6 +704,21 @@ def train_grouped(dataset: dict, groups, config: SurrogateConfig,
     lengths = torch.tensor(dataset["lmt"], dtype=torch.float32)
     arms = torch.tensor(dataset["moment_arms"], dtype=torch.float32)
     mask = torch.tensor(dataset["spanned_mask"], dtype=torch.bool)
+
+    # The line of action IS trained here, in each sub-network's own head. That is only
+    # possible because it is sampled in the muscle's ATTACHMENT BODY frame: in ground the
+    # vector rotates with the entire proximal chain, so the target moved with coordinates
+    # each sub-network never sees (measured: flexing the knee swings `gasmed_r`'s ground
+    # direction 68.6 deg) and it had to be fitted by a separate full-coordinate network.
+    # In the body frame it depends only on the coordinates the muscle spans -- which are
+    # exactly this group's inputs -- so the grouped design can represent it.
+    #
+    # The loss is 1 - cos, which is the natural measure for a direction and is bounded in
+    # [0, 2]; unlike the length and moment-arm terms it needs no robust scaling, because no
+    # sample can contribute more than twice a typical one however degenerate its pose.
+    train_loa_head = "line_of_action" in dataset and config.loa_weight > 0
+    loa = (torch.tensor(dataset["line_of_action"], dtype=torch.float32)
+           if train_loa_head else None)
     # NB: line of action is NOT trained here. It is a ground-frame direction that
     # depends on the whole proximal chain's orientation -- not just the coordinates a
     # muscle's LENGTH spans -- so the grouped, per-span design cannot represent it (the
@@ -768,7 +796,7 @@ def train_grouped(dataset: dict, groups, config: SurrogateConfig,
     history = []
     for epoch in range(config.epochs):
         model.train()
-        totals = np.zeros(2)
+        totals = np.zeros(3)
         count = 0
         perm = train_idx[torch.randperm(len(train_idx), generator=generator)]
         for start in range(0, len(perm), config.batch_size):
@@ -778,11 +806,17 @@ def train_grouped(dataset: dict, groups, config: SurrogateConfig,
             target_length = lengths[batch].to(device)
             target_arm = arms[batch].to(device)
 
-            predicted_length, _ = model(q, s_in)
+            predicted_length, predicted_loa = model(q, s_in)
             length_error = (predicted_length - target_length) / length_scale
 
             predicted_arm = model.moment_arms(q, s_in, create_graph=True)
             arm_error = ((predicted_arm - target_arm) / arm_scale)[:, mask_device]
+            if arm_error.numel() == 0:
+                # Every spanned pair was excluded as having no spread, so the mean
+                # reduction below would be 0/0. The gradient contribution is genuinely
+                # zero (there is nothing to differentiate), but the reported loss would
+                # read `nan` and make a healthy run look broken.
+                arm_error = arm_error.new_zeros(1)
 
             if config.huber_delta and config.huber_delta > 0:
                 loss_length = _huber(length_error, config.huber_delta)
@@ -792,20 +826,29 @@ def train_grouped(dataset: dict, groups, config: SurrogateConfig,
                 loss_arm = (arm_error ** 2).mean()
 
             loss = loss_length + config.moment_arm_weight * loss_arm
+            loss_loa = torch.zeros((), device=device)
+            if train_loa_head:
+                target_loa = loa[batch].to(device)
+                loss_loa = (1.0 - (predicted_loa * target_loa).sum(-1)).mean()
+                loss = loss + config.loa_weight * loss_loa
             optimiser.zero_grad(set_to_none=True)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 5.0)
             optimiser.step()
 
-            totals += [loss_length.item(), loss_arm.item()]
+            totals += [loss_length.item(), loss_arm.item(), loss_loa.item()]
             count += 1
 
         record = {"epoch": epoch, "length": totals[0] / max(count, 1),
                   "arm": totals[1] / max(count, 1)}
+        if train_loa_head:
+            record["loa"] = totals[2] / max(count, 1)
         schedule.step()
         history.append(record)
         if progress and (epoch % 10 == 0 or epoch == config.epochs - 1):
-            print(f"  epoch {epoch:4d}  lmt {record['length']:.4e}  r {record['arm']:.4e}")
+            extra = f"  loa {record['loa']:.4e}" if train_loa_head else ""
+            print(f"  epoch {epoch:4d}  lmt {record['length']:.4e}  "
+                  f"r {record['arm']:.4e}{extra}")
 
     return model, history, {"train": train_idx, "validation": val_idx}
 
@@ -816,14 +859,14 @@ def train_grouped(dataset: dict, groups, config: SurrogateConfig,
 
 
 class LineOfActionNet(nn.Module):
-    """Muscle line of action (unit vector, in ground) from ALL coordinates + scales.
+    """Muscle line of action (unit vector) from ALL coordinates + scales.
 
-    The line of action is a direction in the GROUND frame, so it depends on the whole
-    proximal chain's orientation -- not only the coordinates a muscle's length spans.
-    A single full-coordinate network can represent that; the grouped, per-span
-    length/moment-arm surrogate cannot (its sub-networks never see the proximal
-    coordinates the direction turns with). So this is trained independently, and the
-    length + moment-arm surrogate is left untouched.
+    Written when the line of action was sampled in the GROUND frame, where the direction
+    turns with the whole proximal chain and a per-span network therefore cannot represent
+    it. Since it is now sampled in the muscle's ATTACHMENT BODY frame it depends only on
+    the coordinates the muscle spans, and `GroupedLineOfActionNet` below exploits exactly
+    that. Kept because it loads existing bundles and remains the right structure for a
+    ground-frame target.
     """
 
     def __init__(self, n_coordinates, n_scales, n_muscles, config,
@@ -910,7 +953,128 @@ def train_loa(dataset: dict, config: SurrogateConfig, device: str = "cuda",
     return net, history, {"train": train_idx, "validation": val_idx}
 
 
-def save_loa(net: LineOfActionNet, path: str, dataset: dict) -> None:
+class GroupedLineOfActionNet(nn.Module):
+    """Line of action fitted per muscle group, in a network of its OWN.
+
+    Two independent choices, and the measurements that separate them:
+
+    **Grouped inputs.** Each sub-network sees only the coordinates its muscles span. That
+    is legitimate only because the target is a body-frame direction (see
+    `opensim.reference.line_of_action`). Restricting the inputs removes coordinates that
+    cannot influence the answer, so the network stops having to learn that they do not.
+    Measured, median angular error on held-out data:
+
+    | line of action     | Rajagopal | hand model |
+    |--------------------|-----------|------------|
+    | full-coordinate    | 0.1327    | 0.0319     |
+    | grouped, shared    | 0.0637    | 0.0863     |
+    | grouped, own trunk | 0.0300    | 0.0124     |
+
+    The middle row is why both effects had to be separated: sharing the trunk helped one
+    model and hurt the other, so it is not an architecture that can be relied on for a
+    model whose behaviour is not yet known. Grouping with its own trunk wins on both.
+
+    **Its own trunk.** The grouped length/moment-arm surrogate has a loa head hanging off
+    the same trunk. Training it there costs the moment arm -- Rajagopal %MFE 0.0813 ->
+    0.0955 (-17%) -- and is unreliable in the other direction too: it improved Rajagopal's
+    direction 2.1x and degraded the hand model's 2.7x. Separating the two recovers the
+    moment arm exactly (the length surrogate is not retrained at all) AND fits the
+    direction better than either alternative on both models. It costs one small extra
+    network, which is why `SurrogateConfig.loa_weight` defaults to 0.
+    """
+
+    def __init__(self, groups, coordinate_names, muscle_names, n_scales, config,
+                 stats: dict | None = None):
+        super().__init__()
+        self.groups = [(list(coords), list(muscles)) for coords, muscles in groups]
+        self.coordinate_names = list(coordinate_names)
+        self.muscle_names = list(muscle_names)
+        self.n_coordinates = len(coordinate_names)
+        self.n_muscles = len(muscle_names)
+        self.n_scales = n_scales
+        self.config = config
+
+        coord_index = {n: i for i, n in enumerate(self.coordinate_names)}
+        muscle_index = {n: i for i, n in enumerate(self.muscle_names)}
+        self.group_coordinates, self.group_muscles = [], []
+        self.nets = nn.ModuleList()
+        for coords, muscles in groups:
+            ci = [coord_index[c] for c in coords]
+            self.group_coordinates.append(ci)
+            self.group_muscles.append([muscle_index[m] for m in muscles])
+            kwargs = {}
+            if stats is not None:
+                kwargs = dict(
+                    input_mean=torch.cat([stats["coord_mean"][ci], stats["scale_mean"]]),
+                    input_std=torch.cat([stats["coord_std"][ci], stats["scale_std"]]),
+                )
+            self.nets.append(
+                LineOfActionNet(len(coords), n_scales, len(muscles), config, **kwargs))
+
+    def forward(self, coordinates: torch.Tensor, scales: torch.Tensor) -> torch.Tensor:
+        loa = coordinates.new_zeros((coordinates.shape[0], self.n_muscles, 3))
+        for net, ci, mi in zip(self.nets, self.group_coordinates, self.group_muscles):
+            index = torch.tensor(mi, device=loa.device)
+            loa = loa.index_copy(1, index, net(coordinates[:, ci], scales))
+        return loa
+
+
+def train_loa_grouped(dataset: dict, groups, config: SurrogateConfig,
+                      device: str = "cuda", progress: bool = True):
+    """Train `GroupedLineOfActionNet` with the same 1 - cos objective as `train_loa`.
+
+    The split is derived from the same seed and validation fraction as the length
+    surrogate, so held-out comparisons between them are on identical rows.
+    """
+    torch.manual_seed(config.seed)
+    device = device if torch.cuda.is_available() else "cpu"
+
+    coordinates = torch.tensor(dataset["coordinates"], dtype=torch.float32)
+    scales = torch.tensor(dataset["scale_factors"], dtype=torch.float32)
+    loa = torch.tensor(dataset["line_of_action"], dtype=torch.float32)
+
+    n = coordinates.shape[0]
+    generator = torch.Generator().manual_seed(config.seed)
+    order = torch.randperm(n, generator=generator)
+    n_val = int(n * config.validation_fraction)
+    val_idx, train_idx = order[:n_val], order[n_val:]
+
+    stats = {"coord_mean": coordinates[train_idx].mean(0),
+             "coord_std": coordinates[train_idx].std(0),
+             "scale_mean": scales[train_idx].mean(0),
+             "scale_std": scales[train_idx].std(0)}
+    net = GroupedLineOfActionNet(groups, dataset["coordinate_names"],
+                                 [str(m) for m in dataset["muscle_names"]],
+                                 scales.shape[1], config, stats=stats).to(device)
+
+    optimiser = torch.optim.AdamW(net.parameters(), lr=config.learning_rate,
+                                  weight_decay=config.weight_decay)
+    schedule = torch.optim.lr_scheduler.CosineAnnealingLR(optimiser, T_max=config.epochs)
+
+    history = []
+    for epoch in range(config.epochs):
+        net.train()
+        total, count = 0.0, 0
+        perm = train_idx[torch.randperm(len(train_idx), generator=generator)]
+        for start in range(0, len(perm), config.batch_size):
+            batch = perm[start:start + config.batch_size]
+            predicted = net(coordinates[batch].to(device), scales[batch].to(device))
+            loss = (1.0 - (predicted * loa[batch].to(device)).sum(-1)).mean()
+            optimiser.zero_grad(set_to_none=True)
+            loss.backward()
+            optimiser.step()
+            total += loss.item()
+            count += 1
+        schedule.step()
+        history.append({"epoch": epoch, "loa": total / max(count, 1)})
+        if progress and (epoch % 10 == 0 or epoch == config.epochs - 1):
+            print(f"  epoch {epoch:4d}  loa(1-cos) {history[-1]['loa']:.4e}")
+
+    return net, history, {"train": train_idx, "validation": val_idx}
+
+
+def save_loa(net, path: str, dataset: dict) -> None:
+    grouped = isinstance(net, GroupedLineOfActionNet)
     torch.save({
         "state_dict": net.state_dict(),
         "config": asdict(net.config),
@@ -919,13 +1083,26 @@ def save_loa(net: LineOfActionNet, path: str, dataset: dict) -> None:
         "n_muscles": net.n_muscles,
         "coordinate_names": dataset["coordinate_names"],
         "muscle_names": dataset["muscle_names"],
+        # Persist the group structure, without which a grouped checkpoint cannot be
+        # rebuilt -- the gap that once left the shipped surrogate unreproducible.
+        "grouped": grouped,
+        "groups": [[list(c), list(m)] for c, m in net.groups] if grouped else None,
     }, path)
 
 
-def load_loa(path: str, device: str = "cpu") -> LineOfActionNet:
+def load_loa(path: str, device: str = "cpu"):
+    """Load either line-of-action network; the checkpoint says which it is."""
     blob = torch.load(path, map_location=device, weights_only=False)
-    net = LineOfActionNet(blob["n_coordinates"], blob["n_scales"], blob["n_muscles"],
-                          SurrogateConfig(**blob["config"]))
+    config = SurrogateConfig(**blob["config"])
+    if blob.get("grouped"):
+        net = GroupedLineOfActionNet(
+            [(list(c), list(m)) for c, m in blob["groups"]],
+            [str(c) for c in blob["coordinate_names"]],
+            [str(m) for m in blob["muscle_names"]],
+            blob["n_scales"], config)
+    else:
+        net = LineOfActionNet(blob["n_coordinates"], blob["n_scales"],
+                              blob["n_muscles"], config)
     net.load_state_dict(blob["state_dict"])
     net.to(device)
     net.eval()

@@ -69,6 +69,31 @@ def test_latin_hypercube_is_stratified():
         assert len(set(strata)) == n, "a stratum was used twice"
 
 
+def test_scale_segments_this_model_does_not_have_are_reported(capsys):
+    """A requested segment that does not exist must be announced, not dropped in silence.
+
+    The default segment set is named for a lower-limb model, so pointing the sampler at
+    any other one matched nothing and produced a SCALE-FREE plan -- which samples,
+    trains and validates perfectly well, and whose scale-factor inputs simply do
+    nothing. That is only discoverable long after the hours of sampling are spent, so
+    the warning is the whole defence and is asserted here.
+    """
+    plan = build_plan(MODEL, scaled_segments=["no_such_bone", "also_not_a_bone"])
+    captured = capsys.readouterr().out
+
+    assert plan.scaled_segments == [], "the fake segments should not have survived"
+    assert "WARNING" in captured and "SCALE-FREE" in captured, captured
+
+
+def test_a_partially_matching_scale_set_keeps_what_exists_and_says_what_it_dropped(capsys):
+    """The half-right case: real segments are kept, the missing ones are counted."""
+    plan = build_plan(MODEL, scaled_segments=["femur_r", "no_such_bone"])
+    captured = capsys.readouterr().out
+
+    assert plan.scaled_segments == ["femur_r"]
+    assert "WARNING" in captured and "1 of 2" in captured, captured
+
+
 def test_plan_excludes_coordinates_the_model_controls(plan):
     """Locked and constraint-driven coordinates must not be sampled.
 
