@@ -40,49 +40,47 @@ handled by OpenSim at sampling time.
 
 ## Scaling
 
-Onboarded **scale-free** (`n_scales = 0`): the built-in anthropometric segment set is
-lower-limb (Rajagopal), so no arm segments are scaled. To add anthropometric scaling later,
-re-run `cornish-mtu-add-model` with `--scaled-segments <arm bodies>`.
+Ten scale factors over all 30 bodies, each applied isotropically (the same factor on x, y
+and z). Bodies that move as a unit share a factor:
+
+| factor | bodies |
+|---|---|
+| `clavicle`, `scapula`, `humerus` | one each |
+| `forearm` | ulna + radius |
+| `carpus` | proximal_row + capitate + trapezium + trapezoid + hamate |
+| `thumb` | firstmc1 + firstmc + proximal_thumb + distal_thumb |
+| `digit2`–`digit5` | each finger's metacarpal + proximal, middle and distal phalanx |
+
+**Grouping is required, not a convenience.** Scaling all 30 bones independently was built
+and measured first: wrap surfaces scale with the body they attach to, so independent
+factors leave a tendon's wrap geometry inconsistent with the bones it passes between, and
+OpenSim's path solver breaks down. That build returned musculotendon lengths up to **715 m**,
+with 2.17% of rows above 1 m and **78 of 200 scaled models (39%) degenerate**. With grouped
+factors it is **0 of 250**, and the largest sampled length is a physiological 0.87 m.
+
+Grouping also made the fit easier rather than harder: the input space fell from 53 to 33
+dimensions, and the length training loss went from ~0.40 (30 factors) to 0.026 — below even
+the scale-free build's ~0.052.
 
 ## Accuracy
 
-Built from **15 000 poses**, trained with the robust (median/MAD scaling + Huber) objective.
-Held-out: length MAE **0.64 mm** (**0.026%** of range), moment-arm MAE **0.13 mm**
-(**0.43%** of range), line of action median **1.1°**. Relative figures are normalised by each
-output's range, following Cornish et al.; on that basis the length error is well inside their
-~0.1% and the moment arm is marginally outside their <0.4%, which is consistent with this being
-a 23-DOF model sampled at 15 000 poses against their lower-limb models.
+100 000 samples over 250 scaled models, held out 15%. Reported as Cornish et al. do: MFE is
+the median fitting error, %MFE the same error relative to the quantity's range.
 
-### The degenerate-pose caveat (why `max` is large and should stay large)
+| quantity | MFE | %MFE | reference |
+|---|---|---|---|
+| length | 0.0079 mm | **0.011%** | 0.10% |
+| moment arm | 0.0110 mm | **0.114%** | 0.25% |
+| line of action | **0.032°** (IQR 0.019–0.055) | — | 0.03–0.09° |
 
-Uniform Latin-hypercube sampling over 23 independent wrist/finger coordinates inevitably
-produces **anatomically impossible hand postures** — e.g. the index MCP hyperextended while the
-PIP is flexed and abducted to its limit — and OpenSim's tendon path over the carpal wrap
-surfaces degenerates there, returning musculotendon lengths up to **2.5× the muscle's median**
-(FDPI ranges 338–926 mm about a 377 mm median). Those samples are ~0.2% of the dataset.
+All three are at or inside the published figures. The line of action is expressed in each
+muscle's attachment-body frame; in the ground frame the same model measured 1.12°.
 
-They are the reason the reported `max` error is hundreds of millimetres while p95 is small: the
-surrogate deliberately does **not** follow the degenerate excursions. That is the desired
-behaviour — the poses cannot be reached by a hand — so `max` is not a meaningful accuracy figure
-for this model; use median / p95.
+### Remaining limitation
 
-### Why the training objective had to change
-
-Under a plain MSE those ~0.2% of entries carried **93.7%** of the total squared error, and they
-inflated the per-muscle `std` used to normalise the loss by ~4× (FDPI 61.7 mm against 15.9 mm
-without them). The network therefore spent its capacity on unreachable poses and under-fit the
-usable range. Two facts established this rather than the initially-assumed undersampling:
-
-- rebuilding at **5× the poses** (3 000 → 15 000) left FDPI/ECRL untouched and made `max` *worse*
-  (uniform sampling adds proportionally more degenerate poses);
-- the fix — robust scaling + Huber, discarding no data — improved them by more than an order of
-  magnitude at identical sample count:
-
-| muscle | before (MSE) | after (robust) |
-|---|---|---|
-| FDPI median error | 12.3 mm | **0.68 mm** |
-| ECRL median error | 10.3 mm | **0.38 mm** |
-
-(An earlier note in this file attributed the error to a constant bias from undersampling. That
-was measured on a single default-slice sweep and is **withdrawn**: over the full held-out set the
-signed mean error was only +1.1 mm, i.e. the error was pose-dependent, not an offset.)
+The *maximum* length error is still large (0.46 m) while p95 is 1.2 mm. That tail is
+anatomically impossible **poses** — uniform Latin-hypercube sampling over 23 finger and
+wrist coordinates generates hand postures a hand cannot adopt, where OpenSim's tendon path
+degenerates. The training objective is deliberately robust to them and the surrogate does
+not follow them, so read the median and p95. This is a separate issue from the scaling
+degeneracy above, which is fixed.

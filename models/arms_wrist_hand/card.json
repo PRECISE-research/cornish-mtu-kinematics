@@ -98,7 +98,18 @@
     "5pm_flexion": "rotational",
     "5md_flexion": "rotational"
   },
-  "scale_segment_names": [],
+  "scale_segment_names": [
+    "clavicle",
+    "scapula",
+    "humerus",
+    "forearm",
+    "carpus",
+    "thumb",
+    "digit2",
+    "digit3",
+    "digit4",
+    "digit5"
+  ],
   "training": {
     "hidden_layers": 2,
     "hidden_width": 256,
@@ -115,15 +126,15 @@
     "huber_delta": 1.0
   },
   "metrics": {
-    "length_mae_m": 0.0006417605032908516,
-    "length_max_m": 0.46037840843200684,
-    "length_median_rel": 4.833272032556124e-05,
-    "moment_arm_mae_m": 0.0001307292907775757,
-    "moment_arm_max_m": 0.2733907997608185
+    "length_mae_m": 0.0010218263404313907,
+    "length_max_m": 0.4615601897239685,
+    "length_median_rel": 5.412894824985415e-05,
+    "moment_arm_mae_m": 6.248882297508255e-05,
+    "moment_arm_max_m": 0.1932002156972885
   },
   "samples": {
     "filename": "samples.npz",
-    "sha256": "f22b71c51159d1f41dc47850296fc5af891f958ce9abdcccd2979c070b6bc47e",
+    "sha256": "043ba6dbd256c3f34530f2826d5fa08dbc496887de117077f23b4e1d872970af",
     "seed": 20260721,
     "validation_fraction": 0.15
   },
@@ -146,7 +157,7 @@
       "huber_delta": 1.0
     }
   },
-  "created": "2026-07-29",
+  "created": "2026-07-30",
   "notes": "Built by cornish-mtu-add-model.",
   "card_version": 1
 }

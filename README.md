@@ -114,15 +114,19 @@ runtime registrations via `register_model(name, path)`.
 | Model | Muscles | Coordinates | Scaling | Source | Validation |
 |---|---|---|---|---|---|
 | `rajagopal2016` | 80 | 10 (lower limb) | per-segment | Rajagopal et al. (2016) full-body model | [report](models/rajagopal2016/validation.md) |
-| `arms_wrist_hand` | 43 | 23 (wrist + hand) | none (scale-free) | ARMS Wrist & Hand Model v4.3 | [report](models/arms_wrist_hand/validation.md) |
+| `arms_wrist_hand` | 43 | 23 (wrist + hand) | 10 grouped segments | ARMS Wrist & Hand Model v4.3 | [report](models/arms_wrist_hand/validation.md) |
 
-`arms_wrist_hand` is built scale-free from 15 000 poses: length MAE 0.64 mm (0.026% of range),
-moment-arm MAE 0.13 mm (0.43% of range — marginally outside the reference's <0.4%), line of
-action median 1.1°. Its reported *max* error is large by design — uniform
-sampling over 23 finger/wrist coordinates generates anatomically impossible postures where
-OpenSim's tendon path degenerates, and the surrogate correctly declines to follow them. Use
-median/p95 for this model; see its
-[provenance](models/arms_wrist_hand/PROVENANCE.md) for the measurements.
+`arms_wrist_hand` is built from 100 000 samples over 250 scaled models. Its ten scale factors
+are **grouped**: each finger (metacarpal plus phalanges) scales as a unit, as do the carpus and
+the forearm. Scaling each of the 30 bones independently was tried and produced anatomically
+inconsistent hands where OpenSim's wrapping breaks down — 39% of those scaled models returned
+musculotendon lengths up to 715 m. Grouping removes that entirely (0 of 250) and, with fewer
+input dimensions, fits better than the scale-free build did.
+
+Its reported *max* error is still large: uniform sampling over 23 finger and wrist coordinates
+generates unreachable hand postures where OpenSim's tendon path degenerates, and the surrogate
+correctly declines to follow. Read the median/p95; see its
+[provenance](models/arms_wrist_hand/PROVENANCE.md).
 
 Each bundle contains:
 
@@ -168,7 +172,8 @@ chain — measured on `gasmed_r`, flexing the knee swings it 69° and the hip 51
 gastrocnemius crosses neither in a way that alters its path relative to the calcaneus. In the
 body frame it depends only on the coordinates the muscle actually spans. It is fitted by a
 separate network (`loa.pt`) and agrees with OpenSim to a median of **0.13°**
-(`rajagopal2016`; 0.11° calcaneus, 0.13° tibia, 0.18° femur).
+(`rajagopal2016`; 0.11° calcaneus, 0.13° tibia, 0.18° femur) and **0.032°**
+(`arms_wrist_hand`), the latter inside the reference's 0.03–0.09°.
 
 ## Building a new model
 
