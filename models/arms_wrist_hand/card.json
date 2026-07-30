@@ -167,7 +167,8 @@
       "meets_reference": true,
       "latency_ms": {
         "cpp_eigen": 0.379,
-        "cpp_plain": 0.829
+        "cpp_plain": 1.092,
+        "python_fused": 0.74
       },
       "note": "Default. Most accurate; use for analysis, calibration and training."
     },
@@ -180,7 +181,8 @@
       "meets_reference": true,
       "latency_ms": {
         "cpp_eigen": 0.117,
-        "cpp_plain": 0.267
+        "cpp_plain": 0.267,
+        "python_fused": 0.337
       },
       "note": "Real-time default. Moment arm at 69% of the reference budget."
     },
@@ -193,7 +195,8 @@
       "meets_reference": true,
       "latency_ms": {
         "cpp_eigen": 0.043,
-        "cpp_plain": 0.085
+        "cpp_plain": 0.085,
+        "python_fused": 0.223
       },
       "note": "Lowest latency, and the tightest margin shipped: the moment arm is at 96% of the 0.25% budget. Verify against your own tolerance."
     }

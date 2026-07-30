@@ -5,13 +5,14 @@
 // control thread) where per-call overhead dominates and a torch runtime is not an
 // option.
 //
-// Measured on one core, rajagopal2016 (80 muscles, width 128 x depth 2), length and
-// moment arm together, p50 of 20000 frames:
+// Measured on one core, rajagopal2016 (80 muscles), length and moment arm together,
+// p50 of 20000 frames. Each row is the same network as the column it sits in:
 //
-//     Python, grouped torch                 2.22  ms
-//     Python, fused + torch.compile         0.21  ms
-//     this header, no Eigen                 0.226 ms
-//     this header, with Eigen               0.092 ms   (p99 0.13 ms)
+//                                    256x2      128x2      64x2
+//     Python, MtuModel.kinematics    2.22 ms      -          -
+//     Python, RealtimeEvaluator      0.595        0.296      0.207
+//     this header, no Eigen          0.829        0.226      0.076
+//     this header, with Eigen        0.305        0.094      0.033
 //
 // Usage:
 //
@@ -32,9 +33,10 @@
 //     g++ -std=c++20 -O3 -march=native -I<eigen> -Icpp/ main.cpp
 //     g++ -std=c++20 -O3 -march=native -DCORNISH_MTU_NO_EIGEN -Icpp/ main.cpp
 //
-// A note for anyone tempted to hand-roll the arithmetic: an earlier version of the
-// fallback was 13x slower than PyTorch at width 256 because its inner loops strided the
-// weight matrix instead of walking it contiguously. Layout is the whole game here.
+// A note for anyone tempted to hand-roll the arithmetic: a prototype of this kernel whose
+// inner loops strided the weight matrix, rather than walking it contiguously, measured
+// 5.04 ms at width 256 against 0.44 ms for the same arithmetic with the layout fixed:
+// 11x, from memory access alone. Layout is the whole game at these sizes.
 
 #ifndef CORNISH_MTU_HPP
 #define CORNISH_MTU_HPP

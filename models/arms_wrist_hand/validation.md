@@ -34,11 +34,17 @@ Scale factors are sampled per segment and uniform within a segment (the same fac
 
 `load_model(name, variant=...)` selects one of these. The accuracy figures below the table are for the default tier.
 
-| variant | network | length %MFE | moment arm %MFE | C++ ms/frame | |
-|---|---|---|---|---|---|
-| `accurate` | 256×2 | 0.0113 | 0.1135 | 0.379 | Default. Most accurate; use for analysis, calibration and training. |
-| `fast` | 128×2 | 0.0160 | 0.1723 | 0.117 | Real-time default. Moment arm at 69% of the reference budget. |
-| `extreme` | 64×2 | 0.0220 | 0.2398 | 0.043 | Lowest latency, and the tightest margin shipped: the moment arm is at 96% of the 0.25% budget. Verify against your own tolerance. |
+| variant | network | length %MFE | moment arm %MFE | C++ +Eigen | C++ plain | Python fused |
+|---|---|---|---|---|---|---|
+| `accurate` | 256×2 | 0.0113 | 0.1135 | 0.379 | 1.092 | 0.740 |
+| `fast` | 128×2 | 0.0160 | 0.1723 | 0.117 | 0.267 | 0.337 |
+| `extreme` | 64×2 | 0.0220 | 0.2398 | 0.043 | 0.085 | 0.223 |
+
+Latency is ms per frame, one pose, single pinned core, p50. Notes:
+
+- `accurate`: Default. Most accurate; use for analysis, calibration and training.
+- `fast`: Real-time default. Moment arm at 69% of the reference budget.
+- `extreme`: Lowest latency, and the tightest margin shipped: the moment arm is at 96% of the 0.25% budget. Verify against your own tolerance.
 
 Reference tolerances (Cornish et al. 2024): length 0.10%, moment arm 0.25%.
 
@@ -57,7 +63,7 @@ build returned musculotendon lengths up to **715 m**, with 2.17% of rows above 1
 the largest sampled length is a physiological 0.87 m.
 
 Grouping also made the fit easier rather than harder. The input space fell from 53 to 33
-dimensions and the length training loss went from ~0.40 to 0.026 — below even the
+dimensions and the length training loss went from ~0.40 to 0.026, below even the
 scale-free build's ~0.052, so a model *with* anthropometric scaling now trains better than
 the one without it.
 
@@ -67,7 +73,7 @@ The maximum length error is large (≈0.46 m) against a p95 of 1.2 mm. That tail
 anatomically impossible **poses**, not a scaling problem: uniform Latin-hypercube sampling
 over 23 finger and wrist coordinates generates hand postures a hand cannot adopt, and
 OpenSim's tendon path degenerates there. The training objective is deliberately robust to
-them and the surrogate does not follow them — which is the intended behaviour, not a
+them and the surrogate does not follow them, which is the intended behaviour, not a
 defect, but it does mean the maximum describes the sampling rather than the fit.
 
 See [PROVENANCE.md](PROVENANCE.md) for the model's source, structure and checksums.

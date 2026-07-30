@@ -17,19 +17,6 @@ CEINMS workflows.
 The architecture is that of Cornish et al. (2024), see [Citation](#citation). This is a
 PyTorch implementation from the authors' group.
 
-## Features
-
-- Pre-trained models loaded by name; no retraining required.
-- Length, moment arm and line of action as functions of coordinates and per-segment
-  scale factors.
-- Moment arm is the gradient of the length head, `r = -∂lₘₜ/∂q`, not a separately fitted
-  output, so it is consistent with the length returned.
-- Two API tiers: ordered arrays, or dicts keyed by OpenSim names.
-- Differentiable: the underlying torch module is exposed for optimization and learning.
-- `.mot` in, MuscleAnalysis `.sto` out, without OpenSim.
-- Real-time paths: a fused single-pose evaluator in Python and a header-only C++ kernel.
-- Per-model validation reports against OpenSim.
-
 ## Installation
 
 From a clone (not yet on PyPI):
@@ -52,7 +39,7 @@ import numpy as np
 cornish_mtu.available_models()          # ['arms_wrist_hand', 'rajagopal2016']
 model = cornish_mtu.load_model("rajagopal2016")
 
-# Array order (also available as get_coordinate_names(), etc.)
+# Array order, also as get_coordinate_names() etc.
 model.coordinate_names                  # ('hip_flexion_r', ..., 'ankle_angle_l')
 model.muscle_names                      # ('addbrev_r', ..., 'vasmed_r')
 model.scale_segment_names               # ('pelvis', 'femur_r', ..., 'torso')
@@ -128,24 +115,14 @@ on `CORNISH_MTU_MODELS`, and from runtime `register_model(name, path)` calls.
 How a model was sampled, why its scale factors are grouped as they are, and its known
 limitations are documented in its own validation report and provenance file.
 
-Repository layout:
+Layout:
 
 ```
 src/cornish_mtu/     the Python package
 cpp/                 header-only C++ kernel (cornish_mtu.hpp) and a worked example
-models/<name>/       self-contained model bundles
 benchmarks/          OpenSim-vs-surrogate timing (speed.py)
-```
-
-Each bundle contains:
-
-```
-models/<name>/
-  surrogate.pt     trained weights (git-LFS)
-  loa.pt           line-of-action network (git-LFS)
-  card.json        provenance, names, motion types, metrics
-  samples.npz      cached OpenSim ground truth (git-LFS), for validation and retraining
-  validation.md    validation report and figures (validation/*.png)
+models/<name>/       surrogate.pt, surrogate_<tier>.pt, loa.pt, card.json,
+                     samples.npz, validation.md   (.pt/.npz via git-LFS)
 ```
 
 ## Validation
@@ -170,13 +147,12 @@ attachment body.
 ## Real-time use
 
 The array and named APIs are built for analysis and are at their best given a whole trial
-at once. A control loop is the opposite case, and there per-call overhead dominates
-rather than arithmetic.
+at once. A control loop is the opposite case: one pose at a time, where per-call overhead
+dominates rather than arithmetic.
 
-### Choosing a speed tier
+### Speed tiers
 
-A model can ship several networks. `variant` selects one; the default is always the most
-accurate.
+A model ships several networks. `variant` selects one; the default is the most accurate.
 
 ```python
 cornish_mtu.available_variants("rajagopal2016")     # ['accurate', 'fast', 'extreme']
@@ -184,33 +160,13 @@ model = cornish_mtu.load_model("rajagopal2016", variant="fast")
 cornish_mtu.variant_info("rajagopal2016", "fast")   # network, accuracy, latency
 ```
 
-C++ with Eigen on one core, %MFE on held-out data. Reference tolerances are 0.10% and
-0.25% (Cornish et al. 2024); every tier below is inside both.
-
-`rajagopal2016`, 80 muscles:
-
-| variant | network | length %MFE | moment arm %MFE | ms/frame | p99 |
-|---|---|---|---|---|---|
-| `accurate` (default) | 256×2 | 0.0112 | 0.0813 | 0.305 | 0.33 |
-| `fast` | 128×2 | 0.0203 | 0.1419 | 0.094 | 0.13 |
-| `extreme` | 64×2 | 0.0339 | 0.2293 | 0.033 | 0.04 |
-
-`arms_wrist_hand`, 43 muscles over 23 coordinates:
-
-| variant | network | length %MFE | moment arm %MFE | ms/frame | p99 |
-|---|---|---|---|---|---|
-| `accurate` (default) | 256×2 | 0.0113 | 0.1135 | 0.379 | 0.49 |
-| `fast` | 128×2 | 0.0160 | 0.1723 | 0.117 | 0.18 |
-| `extreme` | 64×2 | 0.0220 | 0.2398 | 0.043 | 0.05 |
-
-The moment arm is what limits the choice: length passes with 3-5x margin everywhere,
-while `extreme` uses 92% of the moment-arm budget on `rajagopal2016` and 96% on
-`arms_wrist_hand`. Verify it against your own tolerance rather than reading "inside the
-reference" as sufficient.
-
-A tier is a separate, smaller network rather than a quantisation of the default, so its
-error is larger across the range and not only at the extremes. `MtuModel.variant` records
-which one produced a result.
+Every shipped tier is inside Cornish et al.'s tolerances (0.10% length, 0.25% moment arm);
+each model's validation report tabulates its own. The moment arm limits the choice, not
+the length: `extreme` uses 92% of the moment-arm budget on `rajagopal2016` and 96% on
+`arms_wrist_hand`, so check it against your own tolerance rather than reading "inside the
+reference" as sufficient. A tier is a separate, smaller network rather than a quantisation,
+so its error is larger across the whole range; `MtuModel.variant` records which one
+produced a result.
 
 ### Python: `RealtimeEvaluator`
 
@@ -225,9 +181,9 @@ lmt, arms = fast(q)                    # q: (n_coordinates,), scales default to 
 lmt, arms = fast(q, scales)
 ```
 
-It stacks each muscle group's weights into batched matmuls and uses the closed-form
-Jacobian, so a frame costs a handful of tensor operations instead of one set per group.
-Results match `model.kinematics(q)` to float32 roundoff.
+It stacks each group's weights into batched matmuls and uses the closed-form Jacobian, so
+a frame costs a handful of tensor operations instead of one set per group. Results match
+`model.kinematics(q)` to float32 roundoff.
 
 ### C++: `cpp/cornish_mtu.hpp`
 
@@ -266,77 +222,38 @@ loads; muscle and coordinate ordering match the Python `muscle_names` and
 `coordinate_names`; moment arms for pairs a muscle does not span are exactly zero; and
 there is no warm-up, unlike the `compile=True` Python path.
 
-`cpp/check.cpp` is a worked example. It evaluates poses from stdin, and `--bench` reports
-per-frame p50/p90/p99.
-
-The kernel is the same evaluator, not a second model: the weights are the trained ones
-written out unchanged. `tests/test_cpp_kernel.py` compiles the header and checks every
-length and moment arm against `MtuModel`, in both build modes, on every shipped model.
-That test earns its place. Writing the kernel produced three bugs that each gave smooth,
-plausible, wrong answers: scale-factor weights landing on padding slots, hidden
-activations aliased in place, and a mis-ordered Jacobian scatter. None were visible
-without the comparison.
+`cpp/check.cpp` is a worked example: poses from stdin, and `--bench` for per-frame
+p50/p90/p99. The kernel is the same evaluator rather than a second model, and
+`tests/test_cpp_kernel.py` checks every length and moment arm against `MtuModel` in both
+build modes on every shipped model.
 
 ## Performance
 
-10 s of continuously varying coordinates at 100 Hz (1000 frames, no two poses alike),
-`rajagopal2016`, 80 muscles and 210 muscle-coordinate pairs, pinned to one core, both
-sides computing the same quantities. Reproduce with `python benchmarks/speed.py`.
+Over a trial, batched, the surrogate is **~60x faster than OpenSim** for length and moment
+arms: 0.26 s against 17.14 s for 10 s of continuously varying coordinates at 100 Hz on one
+core (`rajagopal2016`, 80 muscles, 210 muscle-coordinate pairs). Reproduce with
+`python benchmarks/speed.py`. Almost all of OpenSim's cost is `computeMomentArm`, about
+80 µs per muscle-coordinate pair because each is solved separately; the surrogate
+differentiates its length head instead, so the derivative rather than the length is what
+this approach accelerates.
 
-| length + moment arm | total | per frame | vs real time | vs OpenSim |
-|---|---|---|---|---|
-| OpenSim | 17.14 s | 17.14 ms | 0.6x | 1x |
-| surrogate, one frame at a time | 8.20 s | 8.20 ms | 1.2x | 2.1x |
-| **surrogate, batched** | **0.26 s** | **0.26 ms** | **38x** | **65x** |
+Batch whenever possible: `compute_from_motion` and the array API both accept an
+`(N, n_coordinates)` matrix. Frame by frame the network is dominated by per-call overhead,
+and for length alone that makes it slower than OpenSim, which is the one case where this
+package is not the faster option.
 
-| length only | total | per frame | vs real time | vs OpenSim |
-|---|---|---|---|---|
-| OpenSim | 0.385 s | 0.385 ms | 26x | 1x |
-| surrogate, one frame at a time | 1.89 s | 1.89 ms | 5.3x | **0.2x (slower)** |
-| **surrogate, batched** | **0.036 s** | **0.036 ms** | **281x** | **10.8x** |
+One pose at a time, `rajagopal2016`, one pinned core, p50:
 
-Batch whenever possible. `compute_from_motion` and the array API both accept an
-`(N, n_coordinates)` matrix and evaluate it in one pass. Frame by frame the network is
-dominated by per-call overhead, and for length alone that makes it slower than OpenSim,
-which is stated here because it is the one case where this package is not the faster
-option.
-
-A repeat run on a different core with a different trajectory reproduced every row within
-10% (batched 59.7x rather than 65x), so read the batched figure as ~60x.
-
-OpenSim's `getLength` is already fast: 0.385 ms for 80 muscles. Almost all of its 17 ms
-per frame is `computeMomentArm`, about 80 µs per muscle-coordinate pair, because each is
-solved separately. The surrogate differentiates its length head instead, so the moment
-arm costs one backward pass rather than 210 solves. The derivative, not the length, is
-what this approach accelerates.
-
-### One pose at a time
-
-For a control loop the relevant number is a single frame. Length and moment arm together,
-`rajagopal2016`, one pinned core, p50 of 20000 frames:
-
-| single frame | `accurate` 256×2 | `fast` 128×2 | `extreme` 64×2 |
+| single frame, length + moment arm | `accurate` | `fast` | `extreme` |
 |---|---|---|---|
 | `model.length(q)` + `model.moment_arms(q)` | 8.53 ms | | |
 | `model.kinematics(q)` | 2.22 ms | | |
-| `RealtimeEvaluator` (Python, fused) | 0.59 ms | 0.20 ms | |
-| C++ header, no Eigen | 0.83 ms | 0.226 ms | 0.076 ms |
+| `RealtimeEvaluator` | 0.595 ms | 0.296 ms | 0.207 ms |
+| C++ header, no Eigen | 0.829 ms | 0.226 ms | 0.076 ms |
 | **C++ header, with Eigen** | **0.305 ms** | **0.094 ms** | **0.033 ms** |
 
-A control loop can therefore have length and moment arms for all 80 muscles in 0.03 to
-0.09 ms on one core, p99 0.04 to 0.13 ms. Design against the p99: a real-time budget is
-set by the worst frame.
-
-Two things bound further optimisation. The remaining cost is arithmetic rather than
-overhead, the C++ kernel being within a few percent of a fused-matmul floor at every
-width, so the lever is network size. And the moment-arm Jacobian is about 85% of the
-work, which is why halving the width helps more than it appears to.
-
-Accuracy over the same motion: length median 0.045 mm, moment arm median 0.056 mm. The
-maxima are much larger, 6-11 mm and 28-41 mm across two runs, because a sweep that drives
-every coordinate to the edge of its range at once visits poses where OpenSim's own
-wrapping is near-discontinuous. These are the worst cases the validation reports document
-and the reason those reports lead with the median and p95.
+Design against the p99 rather than the median: 0.33, 0.13 and 0.04 ms for the three tiers.
+Per-model figures are in each validation report.
 
 ## Building a new model
 
@@ -349,34 +266,24 @@ cornish-mtu-add-model --osim path/to/Model.osim --name my_model \
 
 This samples length, moment arm and line of action across the range of motion and a range
 of scale factors, trains the surrogate, writes the bundle and generates the validation
-report. Sampling is the slow step and reports progress. The defaults, 400 poses x 250
-scaled models = 100000 samples, are sized to what produced the bundled models; reduce
-`--poses` and `--scales` for a trial run.
+report. Defaults are 400 poses x 250 scaled models = 100000 samples, sized to what
+produced the bundled models; reduce `--poses` and `--scales` for a trial run.
 
-Name the scale segments for your model. `--scaled-segments` takes body names from that
-model, and the built-in default is a lower-limb set that will match nothing on, say, an
-upper-extremity model, producing a scale-free surrogate whose scale inputs do nothing.
-The command warns when segments do not match and lists the model's bodies.
+`--scaled-segments` takes body names from *that* model. The built-in default is a
+lower-limb set and matches nothing on, say, an upper-extremity model, which produces a
+scale-free surrogate whose scale inputs do nothing; the command warns and lists the
+model's bodies. An entry is either a bare body name or `group=bodyA+bodyB`, giving several
+bodies one shared factor. Grouping bodies that move as a unit is often necessary rather
+than tidy: wrap surfaces scale with the body they attach to, so scaling adjacent bones
+independently can leave a tendon's wrap geometry inconsistent and OpenSim's path solver
+degenerate.
 
-An entry is either a bare body name, which gets its own factor, or `group=bodyA+bodyB`,
-which gives several bodies one shared factor. Grouping bodies that move as a unit is
-often necessary rather than tidy: wrap surfaces scale with the body they attach to, so
-scaling adjacent bones independently can leave a tendon's wrap geometry inconsistent and
-OpenSim's path solver degenerate. On the hand model, 30 independent factors produced
-lengths up to 715 m and broke 39% of the scaled models; ten grouped factors produced
-none and fit better.
-
-The network follows Cornish et al.: one small feed-forward sub-network per group of
-muscles spanning the same coordinates, with a length head from which the moment arm is
-differentiated. The line of action is a separate network. Sampling and training are
-scriptable through `cornish_mtu.sampling` and `cornish_mtu.cli.train`.
-
-Training uses a robust objective by default. Sampling a full range of motion produces
-some anatomically impossible poses where OpenSim's muscle path degenerates and returns an
-extreme length. Unchecked, those few samples dominate a least-squares objective, measured
-here at 94% (hand) and 55% (lower limb) of total squared error, and distort the
-per-muscle normalisation. Training normalises by a median/MAD scale and uses a Huber loss
-(`SurrogateConfig.robust_scaling`, `huber_delta`). No data is discarded.
+The network follows Cornish et al.: one feed-forward sub-network per group of muscles
+spanning the same coordinates, with a length head from which the moment arm is
+differentiated. The line of action is a separate network. Training uses a median/MAD scale
+and a Huber loss (`SurrogateConfig.robust_scaling`, `huber_delta`), because sampling a
+full range of motion produces anatomically impossible poses whose extreme lengths would
+otherwise dominate a least-squares objective. No data is discarded.
 
 ## Command-line tools
 
@@ -399,12 +306,10 @@ pytest -q                           # full suite
 
 Tests needing OpenSim or the LFS-backed data skip when those are absent. The C++
 conformance tests compile `cpp/cornish_mtu.hpp` and check it against the Python model;
-they need a C++ compiler, skip without one, and cover the Eigen build only when Eigen is
-found (set `EIGEN_ROOT` to point at it).
-
-A few tests are marked `xfail`: the largest errors occur on wrapping muscles at the
-extremes of their range, where the network smooths OpenSim's wrapping discontinuities by
-design. Aggregate accuracy meets or exceeds the reference.
+they need a C++ compiler and cover the Eigen build only when Eigen is found (set
+`EIGEN_ROOT`). A few tests are marked `xfail`: the largest errors occur on wrapping
+muscles at the extremes of their range, where the network smooths OpenSim's wrapping
+discontinuities by design.
 
 ## Citation
 

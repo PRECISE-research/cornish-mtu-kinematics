@@ -554,16 +554,25 @@ def _variant_table(card) -> list:
         "`load_model(name, variant=...)` selects one of these. The accuracy figures "
         "below the table are for the default tier.",
         "",
-        "| variant | network | length %MFE | moment arm %MFE | C++ ms/frame | |",
-        "|---|---|---|---|---|---|",
+        "| variant | network | length %MFE | moment arm %MFE | C++ +Eigen | C++ plain "
+        "| Python fused |",
+        "|---|---|---|---|---|---|---|",
     ]
     for label, spec in variants.items():
-        latency = spec.get("latency_ms", {}).get("cpp_eigen")
+        latency = spec.get("latency_ms", {})
+
+        def ms(key):
+            value = latency.get(key)
+            return f"{value:.3f}" if value is not None else "-"
+
         lines.append(
             f"| `{label}` | {spec.get('width', '?')}×{spec.get('depth', '?')} "
             f"| {spec.get('length_mfe_pct', float('nan')):.4f} "
             f"| {spec.get('moment_arm_mfe_pct', float('nan')):.4f} "
-            f"| {latency:.3f} | {spec.get('note', '')} |")
+            f"| {ms('cpp_eigen')} | {ms('cpp_plain')} | {ms('python_fused')} |")
+    lines += ["", "Latency is ms per frame, one pose, single pinned core, p50. Notes:", ""]
+    lines += [f"- `{label}`: {spec['note']}"
+              for label, spec in variants.items() if spec.get("note")]
     lines += [
         "",
         "Reference tolerances (Cornish et al. 2024): length 0.10%, moment arm 0.25%.",
