@@ -184,7 +184,10 @@ model = cornish_mtu.load_model("rajagopal2016", variant="fast")
 cornish_mtu.variant_info("rajagopal2016", "fast")   # network, accuracy, latency
 ```
 
-For `rajagopal2016`, C++ with Eigen on one core, and %MFE on held-out data:
+C++ with Eigen on one core, %MFE on held-out data. Reference tolerances are 0.10% and
+0.25% (Cornish et al. 2024); every tier below is inside both.
+
+`rajagopal2016`, 80 muscles:
 
 | variant | network | length %MFE | moment arm %MFE | ms/frame | p99 |
 |---|---|---|---|---|---|
@@ -192,11 +195,22 @@ For `rajagopal2016`, C++ with Eigen on one core, and %MFE on held-out data:
 | `fast` | 128×2 | 0.0203 | 0.1419 | 0.094 | 0.13 |
 | `extreme` | 64×2 | 0.0339 | 0.2293 | 0.033 | 0.04 |
 
-Reference tolerances are 0.10% and 0.25% (Cornish et al. 2024), so all three are inside
-them. `extreme` has the least margin: its moment arm is at 92% of the budget, so check it
-against your own tolerance rather than assuming it. A tier is a separate, smaller network
-rather than a quantisation of the default, so its error is larger across the range, not
-only at the extremes. `MtuModel.variant` records which one produced a result.
+`arms_wrist_hand`, 43 muscles over 23 coordinates:
+
+| variant | network | length %MFE | moment arm %MFE | ms/frame | p99 |
+|---|---|---|---|---|---|
+| `accurate` (default) | 256×2 | 0.0113 | 0.1135 | 0.379 | 0.49 |
+| `fast` | 128×2 | 0.0160 | 0.1723 | 0.117 | 0.18 |
+| `extreme` | 64×2 | 0.0220 | 0.2398 | 0.043 | 0.05 |
+
+The moment arm is what limits the choice: length passes with 3-5x margin everywhere,
+while `extreme` uses 92% of the moment-arm budget on `rajagopal2016` and 96% on
+`arms_wrist_hand`. Verify it against your own tolerance rather than reading "inside the
+reference" as sufficient.
+
+A tier is a separate, smaller network rather than a quantisation of the default, so its
+error is larger across the range and not only at the extremes. `MtuModel.variant` records
+which one produced a result.
 
 ### Python: `RealtimeEvaluator`
 

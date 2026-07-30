@@ -1,20 +1,21 @@
 """Speed and accuracy tiers must be real, distinct, and correctly labelled.
 
 `load_model(name, variant=...)` picks a smaller network in exchange for latency. Three
-things can go wrong quietly and each has a test here:
+things can go wrong quietly, and each has a test here:
 
 * the variant argument is ignored and every tier returns the default network, so a user
   believes they are running the fast model while paying for the accurate one;
-* a tier's declared accuracy in the card does not match the weights that ship with it;
-* a bundle declares a variant whose weight file is missing, which should fail at load
-  rather than silently fall back.
+* a tier's declared accuracy in the card does not match the weights that ship with it,
+  which happens if a card is edited without retraining or weights are replaced without
+  updating the card, and looks entirely normal from the outside;
+* a bundle declares a variant whose weight file is missing, which must fail at load
+  rather than fall back to the default.
 
 The tiers are genuinely different networks rather than quantisations of one, so their
-outputs differ by design. The test therefore checks they are *close but not identical*:
-identical would mean the selection did nothing.
+outputs differ by design. The tests check they are close but not identical: identical
+would mean the selection did nothing.
 """
 
-import json
 import os
 
 import numpy as np
@@ -32,84 +33,91 @@ pytestmark = pytest.mark.skipif(
 REFERENCE_LENGTH_PCT = 0.10
 REFERENCE_MOMENT_ARM_PCT = 0.25
 
+#: Models shipping tiers. A new model's tiers are covered by adding it here.
+TIERED = ["rajagopal2016", "arms_wrist_hand"]
 
-def test_the_default_variant_is_the_most_accurate_one():
+
+@pytest.mark.parametrize("model_name", TIERED)
+def test_the_default_variant_is_the_most_accurate_one(model_name):
     """A user who does not choose must get the best model, not the fastest."""
     import cornish_mtu
 
-    assert cornish_mtu.available_variants("rajagopal2016")[0] == "accurate"
-    default = cornish_mtu.load_model("rajagopal2016")
-    explicit = cornish_mtu.load_model("rajagopal2016", variant="accurate")
+    assert cornish_mtu.available_variants(model_name)[0] == "accurate"
+    default = cornish_mtu.load_model(model_name)
+    explicit = cornish_mtu.load_model(model_name, variant="accurate")
 
     q = np.linspace(-0.3, 0.3, default.n_coordinates)
     assert np.array_equal(default.length(q), explicit.length(q))
     assert default.variant == "accurate"
 
 
-def test_each_variant_loads_a_different_network():
-    """The selection must actually change the weights being evaluated."""
+@pytest.mark.parametrize("model_name", TIERED)
+def test_each_variant_loads_a_different_network(model_name):
+    """The selection must change the weights being evaluated, not just a label."""
     import cornish_mtu
 
-    variants = cornish_mtu.available_variants("rajagopal2016")
+    variants = cornish_mtu.available_variants(model_name)
     assert len(variants) >= 2, "test is vacuous with only one tier"
 
-    q = np.linspace(-0.3, 0.3, 10)
     shapes, outputs = {}, {}
-    for name in variants:
-        model = cornish_mtu.load_model("rajagopal2016", variant=name)
-        assert model.variant == name
+    for variant in variants:
+        model = cornish_mtu.load_model(model_name, variant=variant)
+        assert model.variant == variant
         config = model.surrogate.config
-        shapes[name] = (config.hidden_width, config.hidden_layers)
-        outputs[name] = model.length(q)
+        shapes[variant] = (config.hidden_width, config.hidden_layers)
+        q = np.linspace(-0.3, 0.3, model.n_coordinates)
+        outputs[variant] = model.length(q)
 
     assert len(set(shapes.values())) == len(variants), f"tiers share a shape: {shapes}"
-    for a, b in zip(variants, variants[1:]):
-        assert not np.array_equal(outputs[a], outputs[b]), (
-            f"{a} and {b} returned identical lengths; the variant argument did nothing")
+    for first, second in zip(variants, variants[1:]):
+        assert not np.array_equal(outputs[first], outputs[second]), (
+            f"{first} and {second} returned identical lengths; the variant argument "
+            "did nothing")
         # Different networks fitting the same data: close, but not the same.
-        assert np.abs(outputs[a] - outputs[b]).max() < 5e-3, (
-            f"{a} and {b} disagree by more than 5 mm, which is not a tier difference")
+        assert np.abs(outputs[first] - outputs[second]).max() < 5e-3, (
+            f"{first} and {second} disagree by more than 5 mm, which is not a tier "
+            "difference")
 
 
-def test_every_shipped_variant_meets_the_reference_it_claims():
+@pytest.mark.parametrize("model_name", TIERED)
+def test_every_shipped_variant_meets_the_reference_it_claims(model_name):
     """The card's accuracy claim is load-bearing: it is how a user picks a tier."""
     import cornish_mtu
 
-    for name in cornish_mtu.available_variants("rajagopal2016"):
-        info = cornish_mtu.variant_info("rajagopal2016", name)
+    for variant in cornish_mtu.available_variants(model_name):
+        info = cornish_mtu.variant_info(model_name, variant)
         if not info.get("meets_reference"):
             continue
-        assert info["length_mfe_pct"] <= REFERENCE_LENGTH_PCT, name
-        assert info["moment_arm_mfe_pct"] <= REFERENCE_MOMENT_ARM_PCT, name
+        assert info["length_mfe_pct"] <= REFERENCE_LENGTH_PCT, f"{model_name}/{variant}"
+        assert info["moment_arm_mfe_pct"] <= REFERENCE_MOMENT_ARM_PCT, (
+            f"{model_name}/{variant}")
 
 
-def test_the_declared_accuracy_matches_the_weights_that_ship():
-    """Re-measure each tier on the held-out split rather than trusting the card.
-
-    A card edited without retraining, or weights replaced without updating the card,
-    both look completely normal from the outside.
-    """
+@pytest.mark.parametrize("model_name", TIERED)
+def test_the_declared_accuracy_matches_the_weights_that_ship(model_name):
+    """Re-measure every tier on the held-out split rather than trusting the card."""
     import cornish_mtu
     from cornish_mtu.card import ModelCard
     from cornish_mtu.registry import bundle_dir
     from cornish_mtu.surrogate import load_dataset, restrict_to_coordinates
-    from cornish_mtu.validation import _metrics, _angular_error_deg
+    from cornish_mtu.validation import _angular_error_deg, _metrics
 
-    bundle = bundle_dir("rajagopal2016")
+    bundle = bundle_dir(model_name)
     card = ModelCard.from_json(str(bundle / "card.json"))
     data = restrict_to_coordinates(load_dataset(str(bundle / "samples.npz")),
                                    list(card.coordinate_names))
     generator = torch.Generator().manual_seed(card.training["seed"])
     order = torch.randperm(len(data["lmt"]), generator=generator)
-    val = order[:int(len(data["lmt"]) * card.training["validation_fraction"])].numpy()[:4000]
+    held_out = order[:int(len(data["lmt"]) * card.training["validation_fraction"])]
+    val = held_out.numpy()[:4000]
 
     q = torch.tensor(data["coordinates"][val], dtype=torch.float32)
     scales = torch.tensor(data["scale_factors"][val], dtype=torch.float32)
     placeholder = np.zeros((len(val), len(card.muscle_names), 3))
     placeholder[..., 0] = 1.0
 
-    for name in cornish_mtu.available_variants("rajagopal2016"):
-        model = cornish_mtu.load_model("rajagopal2016", variant=name)
+    for variant in cornish_mtu.available_variants(model_name):
+        model = cornish_mtu.load_model(model_name, variant=variant)
         with torch.no_grad():
             length, arms = model.surrogate.length_and_moment_arms(q, scales)
         measured = _metrics(length.numpy(), data["lmt"][val],
@@ -117,15 +125,15 @@ def test_the_declared_accuracy_matches_the_weights_that_ship():
                             data["spanned_mask"].astype(bool),
                             _angular_error_deg(placeholder, placeholder))
 
-        claimed = cornish_mtu.variant_info("rajagopal2016", name)
-        for key, metric in (("length_mfe_pct", "length_mfe_pct"),
-                            ("moment_arm_mfe_pct", "moment_arm_mfe_pct")):
-            value = measured[metric]
+        claimed = cornish_mtu.variant_info(model_name, variant)
+        for key in ("length_mfe_pct", "moment_arm_mfe_pct"):
+            value = measured[key]
             value = value[0] if isinstance(value, (list, tuple)) else value
-            # A subset of the split, so allow a margin; a wrong tier is off by 2-7x.
+            # A subset of the split, so allow a margin. A tier pointing at the wrong
+            # weights is off by 2-7x, far outside this.
             assert value == pytest.approx(claimed[key], rel=0.35), (
-                f"{name}: card claims {key}={claimed[key]:.4f}, weights measure "
-                f"{value:.4f}")
+                f"{model_name}/{variant}: card claims {key}={claimed[key]:.4f}, "
+                f"weights measure {value:.4f}")
 
 
 def test_a_declared_variant_with_no_weight_file_fails_at_load(tmp_path, monkeypatch):
