@@ -8,11 +8,11 @@
 // Measured on one core, rajagopal2016 (80 muscles), length and moment arm together,
 // p50 of 20000 frames. Each row is the same network as the column it sits in:
 //
-//                                    256x2      128x2      64x2
-//     Python, MtuModel.kinematics    2.22 ms      -          -
-//     Python, RealtimeEvaluator      0.595        0.296      0.207
-//     this header, no Eigen          0.829        0.226      0.076
-//     this header, with Eigen        0.305        0.094      0.033
+//     ms per frame                   256x2      128x2       64x2
+//     Python, MtuModel.kinematics    2.22        -           -
+//     Python, RealtimeEvaluator      0.595       0.296       0.207
+//     this header, no Eigen          0.829       0.226       0.076
+//     this header, with Eigen        0.305       0.094       0.033
 //
 // Usage:
 //

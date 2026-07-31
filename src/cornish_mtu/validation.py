@@ -554,8 +554,8 @@ def _variant_table(card) -> list:
         "`load_model(name, variant=...)` selects one of these. The accuracy figures "
         "below the table are for the default tier.",
         "",
-        "| variant | network | length %MFE | moment arm %MFE | C++ +Eigen | C++ plain "
-        "| Python fused |",
+        "| variant | network | length %MFE | moment arm %MFE | C++ +Eigen (ms) "
+        "| C++ plain (ms) | Python fused (ms) |",
         "|---|---|---|---|---|---|---|",
     ]
     for label, spec in variants.items():
@@ -570,7 +570,7 @@ def _variant_table(card) -> list:
             f"| {spec.get('length_mfe_pct', float('nan')):.4f} "
             f"| {spec.get('moment_arm_mfe_pct', float('nan')):.4f} "
             f"| {ms('cpp_eigen')} | {ms('cpp_plain')} | {ms('python_fused')} |")
-    lines += ["", "Latency is ms per frame, one pose, single pinned core, p50. Notes:", ""]
+    lines += ["", "Latency is one pose, single pinned core, p50 of 20000 frames.", ""]
     lines += [f"- `{label}`: {spec['note']}"
               for label, spec in variants.items() if spec.get("note")]
     lines += [
@@ -651,7 +651,7 @@ def _write_markdown(name, card, metrics, out_dir, model, live_done, live_note,
             "factor on x, y and z). The surrogate takes them as inputs, so a subject is "
             "represented by choosing them rather than by refitting.",
             "",
-            "| segment | min | median | max |",
+            "| segment | scale factor: min | median | max |",
             "|---|---|---|---|",
         ]
         lines += [f"| `{name}` | {lo:.3f} | {mid:.3f} | {hi:.3f} |"

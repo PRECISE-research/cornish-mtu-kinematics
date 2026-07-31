@@ -17,7 +17,7 @@ Predicted vs OpenSim. **Aggregate** figures use the held-out split of the cached
 
 Scale factors are sampled per segment and uniform within a segment (the same factor on x, y and z). The surrogate takes them as inputs, so a subject is represented by choosing them rather than by refitting.
 
-| segment | min | median | max |
+| segment | scale factor: min | median | max |
 |---|---|---|---|
 | `clavicle` | 0.851 | 1.000 | 1.150 |
 | `scapula` | 0.851 | 1.000 | 1.150 |
@@ -34,13 +34,13 @@ Scale factors are sampled per segment and uniform within a segment (the same fac
 
 `load_model(name, variant=...)` selects one of these. The accuracy figures below the table are for the default tier.
 
-| variant | network | length %MFE | moment arm %MFE | C++ +Eigen | C++ plain | Python fused |
+| variant | network | length %MFE | moment arm %MFE | C++ +Eigen (ms) | C++ plain (ms) | Python fused (ms) |
 |---|---|---|---|---|---|---|
 | `accurate` | 256×2 | 0.0113 | 0.1135 | 0.379 | 1.092 | 0.740 |
 | `fast` | 128×2 | 0.0160 | 0.1723 | 0.117 | 0.267 | 0.337 |
 | `extreme` | 64×2 | 0.0220 | 0.2398 | 0.043 | 0.085 | 0.223 |
 
-Latency is ms per frame, one pose, single pinned core, p50. Notes:
+Latency is one pose, single pinned core, p50 of 20000 frames.
 
 - `accurate`: Default. Most accurate; use for analysis, calibration and training.
 - `fast`: Real-time default. Moment arm at 69% of the reference budget.
