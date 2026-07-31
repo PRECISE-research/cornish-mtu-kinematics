@@ -25,7 +25,7 @@ from __future__ import annotations
 import os
 import sys
 import time as _time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -40,12 +40,20 @@ DEFAULT_SCALE_RANGE = (0.85, 1.15)
 
 # Segments worth scaling for lower-limb musculotendon kinematics. The upper body
 # is torque-actuated in this model (D8) and does not affect the muscles we learn.
+#: `pelvis:xyz` gives the pelvis three factors, one per axis, instead of one isotropic
+#: factor. Pelvis width, height and depth vary largely independently between people, and
+#: the pelvis carries ten wrap cylinders (gluteus maximus, psoas and iliacus at the brim),
+#: so its shape drives the moment arms of the hip muscles more than a single factor can
+#: express. Everything else stays isotropic.
 DEFAULT_SCALED_SEGMENTS = (
-    "pelvis",
+    "pelvis:xyz",
     "femur_r", "tibia_r", "talus_r", "calcn_r", "toes_r", "patella_r",
     "femur_l", "tibia_l", "talus_l", "calcn_l", "toes_l", "patella_l",
     "torso",
 )
+
+#: Which axes a scale factor drives, keyed by input name. "xyz" is the isotropic default.
+AXES = "xyz"
 
 
 @dataclass
@@ -63,7 +71,11 @@ class SamplingPlan:
     #: several bodies can share a factor (e.g. a finger's phalanges scaling together),
     #: which keeps the input dimension down where separate factors are not meaningful.
     scale_groups: dict[str, list[str]]
-    scale_range: tuple
+    #: name -> the axes that factor drives, as a subset of "xyz". Isotropic entries drive
+    #: all three; an anisotropic segment appears as several entries, one per axis, so the
+    #: surrogate sees `pelvis_x`, `pelvis_y`, `pelvis_z` as separate inputs.
+    scale_axes: dict[str, str] = field(default_factory=dict)
+    scale_range: tuple = DEFAULT_SCALE_RANGE
 
     @property
     def n_coordinates(self) -> int:
@@ -77,6 +89,31 @@ class SamplingPlan:
             f"muscles span {min(counts)}-{max(counts)} coordinates "
             f"(mean {np.mean(counts):.1f})"
         )
+
+
+def _scale_set(plan: "SamplingPlan", factors) -> "osim.ScaleSet":
+    """One `Scale` per body, carrying that body's three axis factors.
+
+    Aggregating per body is required, not tidiness: OpenSim keeps the FIRST `Scale` entry
+    it finds for a body and ignores any later one. Measured on the pelvis, appending
+    (2,1,1) then (1,3,4) applies (2,1,1) and silently discards the second. Emitting one
+    entry per axis would therefore apply only the first axis and leave the rest at 1.
+    """
+    per_body: dict[str, list[float]] = {}
+    for index, name in enumerate(plan.scaled_segments):
+        factor = float(factors[index])
+        for axis in plan.scale_axes.get(name, AXES):
+            for body in plan.scale_groups[name]:
+                per_body.setdefault(body, [1.0, 1.0, 1.0])[AXES.index(axis)] = factor
+
+    scales = osim.ScaleSet()
+    for body, (fx, fy, fz) in per_body.items():
+        entry = osim.Scale()
+        entry.setSegmentName(body)
+        entry.setScaleFactors(osim.Vec3(fx, fy, fz))
+        entry.setApply(True)
+        scales.cloneAndAppend(entry)
+    return scales
 
 
 def latin_hypercube(n: int, bounds: list[tuple], seed: int) -> np.ndarray:
@@ -179,7 +216,46 @@ def normalise_scale_groups(scaled_segments) -> dict:
     """
     if isinstance(scaled_segments, dict):
         return {name: list(bodies) for name, bodies in scaled_segments.items()}
-    return {body: [body] for body in scaled_segments}
+    # A flat entry may carry an axis suffix ("pelvis:xyz"); the BODY is the part before
+    # it. Keeping the suffix here would look for a body called "pelvis:xyz" and drop the
+    # segment, which the missing-segment warning reports but which is easy to misread as
+    # a typo in the model rather than a parsing bug.
+    return {entry: [entry.partition(":")[0]] for entry in scaled_segments}
+
+
+def split_axis_entries(groups: dict) -> tuple[dict, dict]:
+    """Expand `name:axes` entries into one input per axis.
+
+    `pelvis:xyz` becomes `pelvis_x`, `pelvis_y`, `pelvis_z`, each driving the pelvis on
+    one axis. A bare name keeps a single isotropic factor. Returns the expanded
+    `name -> bodies` mapping and a matching `name -> axes` mapping.
+
+    Anisotropy exists because a body's proportions are not one number. It is worth the
+    extra input dimensions only where shape genuinely varies independently and something
+    depends on it, which for these models means the pelvis: its width, height and depth
+    differ between people, and the ten wrap cylinders it carries put that shape directly
+    into the hip muscles' moment arms.
+    """
+    expanded: dict[str, list[str]] = {}
+    axes: dict[str, str] = {}
+    for name, bodies in groups.items():
+        base, sep, requested = name.partition(":")
+        if not sep:
+            expanded[name] = list(bodies)
+            axes[name] = AXES
+            continue
+        requested = requested.strip().lower()
+        unknown = set(requested) - set(AXES)
+        if unknown or not requested:
+            raise ValueError(
+                f"scale segment {name!r}: axes must be a non-empty subset of 'xyz', "
+                f"got {requested!r}")
+        if len(set(requested)) != len(requested):
+            raise ValueError(f"scale segment {name!r}: repeated axis in {requested!r}")
+        for axis in requested:
+            expanded[f"{base}_{axis}"] = list(bodies)
+            axes[f"{base}_{axis}"] = axis
+    return expanded, axes
 
 
 def parse_scale_groups(spec: str) -> dict:
@@ -289,11 +365,12 @@ def build_plan(model_path: str,
     sampled = [c for c in sampled if c.name in used]
 
     body_names = {b.name for b in spec.bodies}
-    groups = normalise_scale_groups(scaled_segments)
+    groups, axes = split_axis_entries(normalise_scale_groups(scaled_segments))
     requested = len(groups)
     # Keep only bodies this model has, then drop groups left with no members.
     groups = {name: [b for b in bodies if b in body_names] for name, bodies in groups.items()}
     groups = {name: bodies for name, bodies in groups.items() if bodies}
+    axes = {name: axes[name] for name in groups}
     segments = list(groups)
 
     # Say so when the requested segments do not exist in this model. The default set is
@@ -322,6 +399,7 @@ def build_plan(model_path: str,
         spanned=spanned,
         scaled_segments=segments,
         scale_groups=groups,
+        scale_axes=axes,
         scale_range=scale_range,
     )
 
@@ -384,15 +462,7 @@ def sample(model_path: str, n_poses: int = 500, n_scales: int = 20,
         model = osim.Model(model_path)
         state = model.initSystem()
 
-        scales = osim.ScaleSet()
-        for seg_index, name in enumerate(plan.scaled_segments):
-            factor = float(scale_draws[s_index, seg_index])
-            for body in plan.scale_groups[name]:
-                entry = osim.Scale()
-                entry.setSegmentName(body)
-                entry.setScaleFactors(osim.Vec3(factor, factor, factor))
-                entry.setApply(True)
-                scales.cloneAndAppend(entry)
+        scales = _scale_set(plan, scale_draws[s_index])
         if not model.scale(state, scales, True, -1.0):
             raise RuntimeError(f"OpenSim refused to scale draw {s_index}")
         state = model.initSystem()
@@ -468,15 +538,7 @@ def recompute_line_of_action(model_path: str, data: dict, plan: "SamplingPlan | 
         model = osim.Model(model_path)
         state = model.initSystem()
         if segments:
-            scales = osim.ScaleSet()
-            for seg_index, name in enumerate(segments):
-                factor = float(draws[d_index, seg_index])
-                for body in plan.scale_groups.get(name, [name]):
-                    entry = osim.Scale()
-                    entry.setSegmentName(body)
-                    entry.setScaleFactors(osim.Vec3(factor, factor, factor))
-                    entry.setApply(True)
-                    scales.cloneAndAppend(entry)
+            scales = _scale_set(plan, draws[d_index])
             if not model.scale(state, scales, True, -1.0):
                 raise RuntimeError(f"OpenSim refused to scale draw {d_index}")
             state = model.initSystem()
