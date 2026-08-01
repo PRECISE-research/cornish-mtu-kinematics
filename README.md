@@ -170,7 +170,7 @@ cornish_mtu.variant_info("rajagopal2016", "fast")   # network, accuracy, latency
 
 Every shipped tier is inside Cornish et al.'s tolerances (0.10% length, 0.25% moment arm);
 each model's validation report tabulates its own. The moment arm limits the choice, not
-the length: `extreme` uses 92% of the moment-arm budget on `rajagopal2016` and 96% on
+the length: `extreme` uses 76% of the moment-arm budget on `rajagopal2016` and 96% on
 `arms_wrist_hand`, so check it against your own tolerance rather than reading "inside the
 reference" as sufficient. A tier is a separate, smaller network rather than a quantisation,
 so its error is larger across the whole range; `MtuModel.variant` records which one

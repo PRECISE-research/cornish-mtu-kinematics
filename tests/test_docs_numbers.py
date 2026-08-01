@@ -215,3 +215,25 @@ def test_the_changelog_latency_and_model_figures_match_the_cards():
         actual = len(cornish_mtu.load_model(name).muscle_names)
         assert claimed == actual, (
             f"changelog says {name} has {claimed} muscles, the bundle has {actual}")
+
+
+def test_the_readme_moment_arm_budget_percentages_match_the_cards():
+    """The `extreme`-tier caveat quotes a percentage of the reference tolerance.
+
+    It said 92% for `rajagopal2016` long after the per-axis retrain moved that tier to
+    0.1901%, i.e. 76%. The latency table was pinned to the cards and this sentence was
+    not, so it drifted for two releases' worth of commits while the table stayed honest.
+    A number in prose is still a number.
+    """
+    text = _readme()
+    sentence = re.search(
+        r"`extreme` uses (\d+)% of the moment-arm budget on `(\w+)` and (\d+)% on\s+`(\w+)`",
+        text)
+    assert sentence, "the extreme-tier budget sentence was not found; update this test"
+
+    for percent, name in ((sentence.group(1), sentence.group(2)),
+                          (sentence.group(3), sentence.group(4))):
+        measured = _card(name)["variants"]["extreme"]["moment_arm_mfe_pct"] / 0.25 * 100
+        assert abs(int(percent) - measured) < 1.0, (
+            f"README says {name}'s extreme tier uses {percent}% of the moment-arm "
+            f"budget; the card gives {measured:.0f}%")
