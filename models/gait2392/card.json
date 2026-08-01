@@ -171,7 +171,9 @@
     "length_max_m": 0.023188576102256775,
     "length_median_rel": 0.000385244726203382,
     "moment_arm_mae_m": 0.0004843090985971957,
-    "moment_arm_max_m": 0.07244861871004105
+    "moment_arm_max_m": 0.07244861871004105,
+    "n_length_excluded": 0,
+    "n_arm_excluded": 0
   },
   "samples": {
     "filename": "samples.npz",
