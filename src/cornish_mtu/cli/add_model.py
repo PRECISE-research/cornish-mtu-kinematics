@@ -109,13 +109,20 @@ def main() -> None:
         else:
             print("scaled segments: (none -- scale-free)")
     print(plan.summary())
-    print(f"sampling {args.poses} poses x {args.scales} scaled models = "
-          f"{args.poses * args.scales:,} samples")
+    if not args.samples:
+        print(f"sampling {args.poses} poses x {args.scales} scaled models = "
+              f"{args.poses * args.scales:,} samples")
 
     samples_path = os.path.join(bundle, "samples.npz")
     if args.samples:
-        print(f"reusing existing samples: {args.samples}")
+        # Announce what is actually being used. This previously printed the --poses and
+        # --scales DEFAULTS first ("400 x 250 = 100,000") and only then said it was
+        # reusing a file, so a reused 120,000-sample dataset was announced as a 100,000
+        # -sample one it had nothing to do with.
         data = load_dataset(args.samples)
+        print(f"reusing existing samples: {args.samples} "
+              f"({len(data['lmt']):,} samples, "
+              f"{len(np.unique(data['scale_factors'], axis=0)):,} scaled models)")
         # Ensure the bundle carries its own samples.npz (copy if reusing an external one).
         if os.path.abspath(args.samples) != os.path.abspath(samples_path):
             shutil.copy2(args.samples, samples_path)

@@ -42,11 +42,11 @@ Scale factors are sampled per segment and uniform within a segment (the same fac
 
 | variant | network | length %MFE | moment arm %MFE | C++ +Eigen (ms) | C++ plain (ms) | Python fused (ms) |
 |---|---|---|---|---|---|---|
-| `accurate` | 256×2 | 0.0093 | 0.0611 | 0.308 ± 0.011 | 0.864 ± 0.013 | 0.653 ± 0.034 |
-| `fast` | 128×2 | 0.0157 | 0.1035 | 0.097 ± 0.010 | 0.227 ± 0.010 | 0.315 ± 0.032 |
-| `extreme` | 64×2 | 0.0317 | 0.1901 | 0.033 ± 0.004 | 0.080 ± 0.008 | 0.207 ± 0.013 |
+| `accurate` | 256×2 | 0.0093 | 0.0611 | 0.316 ± 0.009 | 0.882 ± 0.045 | 0.610 ± 0.037 |
+| `fast` | 128×2 | 0.0157 | 0.1035 | 0.094 ± 0.006 | 0.231 ± 0.023 | 0.322 ± 0.029 |
+| `extreme` | 64×2 | 0.0317 | 0.1901 | 0.033 ± 0.003 | 0.079 ± 0.004 | 0.228 ± 0.013 |
 
-Latency is one pose on a single pinned core, mean ± standard deviation over 20000 frames. The distribution is right-skewed, so the p99 is the figure a real-time budget must accommodate: `accurate` 0.334 ms, `fast` 0.139 ms, `extreme` 0.055 ms.
+Latency is one pose on a single pinned core, mean ± standard deviation over 20000 frames. The distribution is right-skewed, so the p99 is the figure a real-time budget must accommodate: `accurate` 0.358 ms, `fast` 0.110 ms, `extreme` 0.049 ms.
 
 - `accurate`: Default. Most accurate; use for analysis, calibration and training.
 - `fast`: Real-time default.
@@ -223,6 +223,6 @@ Surrogate (dashed) vs live OpenSim (solid), one column per spanned coordinate: *
 
 ## Known limitation
 
-Typical accuracy is excellent (see the median above), but the worst-case error is larger and concentrated in two places: **wrapping muscles** at range-of-motion extremes (where the surrogate smooths OpenSim's wrapping discontinuities rather than reproducing them), and **thinly-sampled corners** of a high-DOF coordinate space. The per-muscle RMSE figure identifies which muscles dominate for this model; more training poses shrink the sampling tail.
+Typical accuracy is excellent (see the median above), but the worst-case error is larger and concentrated in two places: **muscles whose path topology changes** at range-of-motion extremes, and **thinly-sampled corners** of a high-DOF coordinate space. A path changes topology when a wrap surface engages or disengages, or when a conditional or moving via-point switches; which mechanism applies depends on the model, and this bundle's provenance file records which it has. OpenSim is only piecewise smooth across such a transition and the surrogate smooths it, which is the intended behaviour rather than a defect. The per-muscle RMSE figure identifies which muscles dominate for this model; more training poses shrink the sampling tail.
 
 _Notes: Pelvis scaled per axis (pelvis_x/y/z); trained on 240000 samples, the off-diagonal draw plus the earlier isotropic one lifted onto the diagonal._

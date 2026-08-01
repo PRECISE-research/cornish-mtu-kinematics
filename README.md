@@ -328,9 +328,11 @@ pytest -q                           # full suite
 Tests needing OpenSim or the LFS-backed data skip when those are absent. The C++
 conformance tests compile `cpp/cornish_mtu.hpp` and check it against the Python model;
 they need a C++ compiler and cover the Eigen build only when Eigen is found (set
-`EIGEN_ROOT`). A few tests are marked `xfail`: the largest errors occur on wrapping
-muscles at the extremes of their range, where the network smooths OpenSim's wrapping
-discontinuities by design.
+`EIGEN_ROOT`). Two tests are marked `xfail`. They assert on the worst case of a swept
+range, and sampling a full range of motion produces poses a body cannot reach, where
+OpenSim's muscle path degenerates and returns lengths up to twice a muscle's median. The
+robust objective deliberately does not chase those; the aggregate figures in the model
+cards are the accuracy claim.
 
 ## Citation
 
