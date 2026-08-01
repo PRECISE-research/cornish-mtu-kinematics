@@ -181,3 +181,37 @@ def test_the_readme_lists_every_shipped_model():
 
     for name in models:
         assert f"| `{name}` |" in text, f"{name} is not a row in the README model table"
+
+
+def test_the_changelog_latency_and_model_figures_match_the_cards():
+    """The changelog is a release claim and drifts like any other prose.
+
+    It was written quoting `accurate` at 0.309 ms -- a stale figure from when the tables
+    reported p50 -- against the card's measured mean of 0.3155. That is the same class of
+    error the README test exists for, so the changelog gets the same treatment rather than
+    being trusted because it is new.
+    """
+    import cornish_mtu
+
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(repo, "CHANGELOG.md")) as fh:
+        text = fh.read()
+
+    variants = _card("rajagopal2016")["variants"]
+    row = re.search(r"^\|\s*C\+\+ header, Eigen\s*\|(.+)\|\s*$", text, re.MULTILINE)
+    assert row, "the changelog latency row was not found; update this test if reworded"
+    cells = [c.strip().replace(" ms", "") for c in row.group(1).split("|") if c.strip()]
+    for tier, cell in zip(("accurate", "fast", "extreme"), cells):
+        measured = variants[tier]["latency_ms"]["cpp_eigen"]["mean"]
+        assert float(cell) == pytest.approx(measured, abs=0.002), (
+            f"changelog says {tier} = {cell} ms, card says {measured} ms")
+
+    # Every shipped model must appear, with the muscle count the bundle actually has.
+    for name in cornish_mtu.available_models():
+        entry = re.search(rf"^\|\s*`{re.escape(name)}`\s*\|\s*(\d+)\s*\|",
+                          text, re.MULTILINE)
+        assert entry, f"{name} is missing from the changelog model table"
+        claimed = int(entry.group(1))
+        actual = len(cornish_mtu.load_model(name).muscle_names)
+        assert claimed == actual, (
+            f"changelog says {name} has {claimed} muscles, the bundle has {actual}")

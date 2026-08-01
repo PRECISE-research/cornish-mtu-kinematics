@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cornish-mtu"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Cornish et al. (2024) musculotendon-kinematics surrogate: coordinates + scale factors -> lmt, moment arm, line of action."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -22,6 +22,11 @@ dependencies = [
     "torch>=2.2",
     "numpy>=1.24",
 ]
+
+[tool.setuptools.dynamic]
+# One version literal, in cornish_mtu/__init__.py. A static version here
+# would be a second copy, and the two drift apart silently.
+version = { attr = "cornish_mtu.__version__" }
 
 [project.optional-dependencies]
 # matplotlib: validation reports. pandas: optional DataFrame batch I/O (arrays otherwise).

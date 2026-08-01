@@ -46,7 +46,12 @@ from cornish_mtu.surrogate import (
     train_loa,
 )
 
+#: Single source of truth for the version. `pyproject.toml` reads it through setuptools'
+#: dynamic-version hook, so the packaged version cannot drift from the importable one.
+__version__ = "1.0.0"
+
 __all__ = [
+    "__version__",
     # high-level API -- the usual entry point
     "load_model",
     "available_models",
