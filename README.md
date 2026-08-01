@@ -359,5 +359,12 @@ Original TensorFlow implementation:
 
 ## License
 
-Apache License 2.0. See [LICENSE](LICENSE). Bundled OpenSim models are redistributed under
-their own licenses; see each model's provenance file.
+Apache License 2.0. See [LICENSE](LICENSE).
+
+OpenSim model files are **not** redistributed here — no `.osim` is in the repository, and
+`cornish-mtu-fetch-model` retrieves them from their own sources. What a bundle ships is
+derived from a model: sampled musculotendon kinematics, the fitted weights, and the
+validation figures, plus the upstream distribution's own README verbatim where it has one
+(`models/rajagopal2016/README.upstream.txt`), kept for attribution. Each model's
+`PROVENANCE.md` records the source, its checksum and its citation; those terms govern the
+upstream model and any obligations that follow it into derived data.
