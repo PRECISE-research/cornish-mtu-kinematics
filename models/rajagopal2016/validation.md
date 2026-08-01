@@ -6,25 +6,27 @@ Predicted vs OpenSim. **Aggregate** figures use the held-out split of the cached
 
 - Source model: `Rajagopal2016.osim` (sha256 `3f5c5f23e486…`)
 - OpenSim: version 4.5.2-2025-06-25-ee2f2a2, build date 14:03:28 Oct 23 2025
-- Muscles: 80 · Coordinates: 10 · Scale segments: 14
+- Muscles: 80 · Coordinates: 10 · Scale segments: 16
 
 ### Training data
 
-- Samples: **120,000** total — 102,000 for training, 18,000 held out (15%, seed 20260721)
+- Samples: **240,000** total — 204,000 for training, 36,000 held out (15%, seed 20260721)
 - Poses: **400** per scaled model, Latin-hypercube sampled across each coordinate's range of motion
-- Anthropometric scaling: **300 scaled models**, per-segment factors spanning **0.850–1.150** (uniform per segment) over 14 segments
+- Anthropometric scaling: **600 scaled models**, per-segment factors spanning **0.850–1.150** (uniform per segment) over 16 segments
 - Network: 2×256 silu sub-networks per muscle group, 300 epochs
 
 Scale factors are sampled per segment and uniform within a segment (the same factor on x, y and z). The surrogate takes them as inputs, so a subject is represented by choosing them rather than by refitting.
 
 | segment | scale factor: min | median | max |
 |---|---|---|---|
-| `pelvis` | 0.851 | 1.000 | 1.149 |
-| `femur_r` | 0.850 | 1.000 | 1.149 |
+| `pelvis_x` | 0.851 | 1.000 | 1.149 |
+| `pelvis_y` | 0.850 | 1.000 | 1.149 |
+| `pelvis_z` | 0.850 | 1.000 | 1.150 |
+| `femur_r` | 0.850 | 1.000 | 1.150 |
 | `tibia_r` | 0.850 | 1.000 | 1.150 |
 | `talus_r` | 0.850 | 1.000 | 1.150 |
 | `calcn_r` | 0.850 | 1.000 | 1.149 |
-| `toes_r` | 0.850 | 1.000 | 1.149 |
+| `toes_r` | 0.850 | 1.000 | 1.150 |
 | `patella_r` | 0.850 | 1.000 | 1.149 |
 | `femur_l` | 0.850 | 1.000 | 1.150 |
 | `tibia_l` | 0.851 | 1.000 | 1.149 |
@@ -32,7 +34,7 @@ Scale factors are sampled per segment and uniform within a segment (the same fac
 | `calcn_l` | 0.851 | 1.000 | 1.149 |
 | `toes_l` | 0.850 | 1.000 | 1.150 |
 | `patella_l` | 0.851 | 1.000 | 1.149 |
-| `torso` | 0.850 | 1.000 | 1.149 |
+| `torso` | 0.850 | 1.000 | 1.150 |
 
 ## Speed and accuracy tiers
 
@@ -40,37 +42,37 @@ Scale factors are sampled per segment and uniform within a segment (the same fac
 
 | variant | network | length %MFE | moment arm %MFE | C++ +Eigen (ms) | C++ plain (ms) | Python fused (ms) |
 |---|---|---|---|---|---|---|
-| `accurate` | 256×2 | 0.0112 | 0.0813 | 0.305 | 0.829 | 0.595 |
-| `fast` | 128×2 | 0.0203 | 0.1419 | 0.094 | 0.226 | 0.296 |
-| `extreme` | 64×2 | 0.0339 | 0.2293 | 0.033 | 0.076 | 0.207 |
+| `accurate` | 256×2 | 0.0093 | 0.0611 | 0.313 | 0.844 | 0.379 |
+| `fast` | 128×2 | 0.0157 | 0.1035 | 0.093 | 0.226 | 0.273 |
+| `extreme` | 64×2 | 0.0317 | 0.1901 | 0.033 | 0.074 | 0.212 |
 
 Latency is one pose, single pinned core, p50 of 20000 frames.
 
 - `accurate`: Default. Most accurate; use for analysis, calibration and training.
-- `fast`: Real-time default. Meets the reference tolerances with margin.
-- `extreme`: Lowest latency. Still inside the reference, but the moment arm sits at 92% of the 0.25% budget, so check it against your own tolerance.
+- `fast`: Real-time default.
+- `extreme`: Lowest latency; the tightest margin, so check it against your tolerance.
 
 Reference tolerances (Cornish et al. 2024): length 0.10%, moment arm 0.25%.
 
 ## Aggregate accuracy (held-out)
 
-Scored on 18,000 held-out samples (the full held-out split).
+Scored on 36,000 held-out samples (the full held-out split).
 
 Reported as Cornish et al. do: **MFE**, the median fitting error against OpenSim, with its interquartile range, in absolute units and as **%MFE** — the same error relative to the **range** the quantity spans over the sampled poses. Median rather than mean because these residuals are not normally distributed.
 
 | quantity | MFE (IQR) | %MFE (IQR) | reference %MFE |
 |---|---|---|---|
-| length | 0.020 (0.006–0.061) mm | 0.011% (0.004–0.036) | 0.10% (0.05–0.18) |
-| moment arm | 0.043 (0.012–0.117) mm | 0.081% (0.028–0.195) | 0.25% (0.11–0.47) |
+| length | 0.017 (0.005–0.059) mm | 0.009% (0.003–0.037) | 0.10% (0.05–0.18) |
+| moment arm | 0.034 (0.010–0.096) mm | 0.061% (0.022–0.147) | 0.25% (0.11–0.47) |
 
-Line of action — an orientation error, so **not** normalised, measured as `atan2(|a×b|, a·b)`: **0.030°** (0.009–0.097°). Reference: 0.03–0.09° per attachment body.
+Line of action — an orientation error, so **not** normalised, measured as `atan2(|a×b|, a·b)`: **0.024°** (0.006–0.096°). Reference: 0.03–0.09° per attachment body.
 
 Tail behaviour, which the medians above deliberately do not show:
 
 | quantity | mean | p95 | max |
 |---|---|---|---|
-| length | 0.110 mm | 0.340 mm | 237.07 mm |
-| moment arm | 0.137 mm | 0.415 mm | 56.66 mm |
+| length | 0.111 mm | 0.349 mm | 224.04 mm |
+| moment arm | 0.125 mm | 0.353 mm | 78.94 mm |
 
 A fraction of a percent of sampled poses are anatomically impossible, and OpenSim's muscle path degenerates there; those samples set `max` and inflate the mean, which is why the median is the headline and the mean is shown beside it. They also widen the peak-to-peak range that %MFE divides by — measured at 1.1–1.2× a robust (0.5–99.5 percentile) range — so %MFE here is flattered by roughly that factor relative to a model whose sampled grid contains no such poses.
 
@@ -80,7 +82,7 @@ A fraction of a percent of sampled poses are anatomically impossible, and OpenSi
 
 ## Line of action
 
-Surrogate mLOA vs OpenSim on the held-out split: **median 0.03°**, p95 0.42°. (An untrained loa head reads ~90°, i.e. random — this is the check that catches it.)
+Surrogate mLOA vs OpenSim on the held-out split: **median 0.02°**, p95 0.39°. (An untrained loa head reads ~90°, i.e. random — this is the check that catches it.)
 
 ![line of action](validation/loa_error_hist.png)
 ![per-muscle mLOA error](validation/per_muscle_loa_error.png)
@@ -223,4 +225,4 @@ Surrogate (dashed) vs live OpenSim (solid), one column per spanned coordinate: *
 
 Typical accuracy is excellent (see the median above), but the worst-case error is larger and concentrated in two places: **wrapping muscles** at range-of-motion extremes (where the surrogate smooths OpenSim's wrapping discontinuities rather than reproducing them), and **thinly-sampled corners** of a high-DOF coordinate space. The per-muscle RMSE figure identifies which muscles dominate for this model; more training poses shrink the sampling tail.
 
-_Notes: Built by cornish-mtu-add-model._
+_Notes: Pelvis scaled per axis (pelvis_x/y/z); trained on 240000 samples, the off-diagonal draw plus the earlier isotropic one lifted onto the diagonal._

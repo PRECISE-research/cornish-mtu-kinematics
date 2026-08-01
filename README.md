@@ -42,7 +42,7 @@ model = cornish_mtu.load_model("rajagopal2016")
 # Array order, also as get_coordinate_names() etc.
 model.coordinate_names                  # ('hip_flexion_r', ..., 'ankle_angle_l')
 model.muscle_names                      # ('addbrev_r', ..., 'vasmed_r')
-model.scale_segment_names               # ('pelvis', 'femur_r', ..., 'torso')
+model.scale_segment_names               # ('pelvis_x', 'pelvis_y', 'pelvis_z', ...)
 
 # --- Array API: ordered vectors in, ndarrays out ---
 q = np.zeros(model.n_coordinates)                    # coordinate_names order, rad/m
@@ -81,6 +81,13 @@ Unspecified coordinates default to 0 and unspecified scale factors to 1.0. The t
 compute the same quantities and differ only in addressing: the array API takes ordered
 vectors and rejects dicts, the named API takes dicts.
 
+Most segments take one isotropic factor. `rajagopal2016`'s pelvis takes three,
+`pelvis_x`, `pelvis_y` and `pelvis_z`, because its width, height and depth vary
+independently and it carries the wrap surfaces that set the hip muscles' moment arms. A
+20% stretch moves `psoas_r` by 6.6, 24.9 and 1.9 mm on the three axes, and `bflh_r`
+changes sign between them, so one factor cannot represent a real pelvis. Read
+`scale_segment_names` rather than assuming a count.
+
 ## OpenSim interoperability
 
 Run inverse kinematics in OpenSim, then obtain lengths and moment arms, or produce the
@@ -109,7 +116,7 @@ on `CORNISH_MTU_MODELS`, and from runtime `register_model(name, path)` calls.
 
 | Model | Muscles | Coordinates | Scaling | Source | Validation |
 |---|---|---|---|---|---|
-| `rajagopal2016` | 80 | 10 (lower limb) | per-segment | Rajagopal et al. (2016) full-body model | [report](models/rajagopal2016/validation.md) |
+| `rajagopal2016` | 80 | 10 (lower limb) | 16: per-segment, pelvis per-axis | Rajagopal et al. (2016) full-body model | [report](models/rajagopal2016/validation.md) |
 | `arms_wrist_hand` | 43 | 23 (wrist + hand) | 10 grouped segments | ARMS Wrist & Hand Model v4.3 | [report](models/arms_wrist_hand/validation.md) |
 
 How a model was sampled, why its scale factors are grouped as they are, and its known
@@ -248,11 +255,11 @@ One pose at a time, `rajagopal2016`, one pinned core, p50:
 |---|---|---|---|
 | `model.length(q)` + `model.moment_arms(q)` | 8.53 ms | | |
 | `model.kinematics(q)` | 2.22 ms | | |
-| `RealtimeEvaluator` | 0.595 ms | 0.296 ms | 0.207 ms |
-| C++ header, no Eigen | 0.829 ms | 0.226 ms | 0.076 ms |
-| **C++ header, with Eigen** | **0.305 ms** | **0.094 ms** | **0.033 ms** |
+| RealtimeEvaluator | 0.379 ms | 0.273 ms | 0.212 ms |
+| C++ header, no Eigen | 0.844 ms | 0.226 ms | 0.074 ms |
+| **C++ header, with Eigen** | **0.313 ms** | **0.093 ms** | **0.033 ms** |
 
-Design against the p99 rather than the median: 0.33, 0.13 and 0.04 ms for the three tiers.
+Design against the p99 rather than the median: 0.34, 0.13 and 0.04 ms for the three tiers.
 Per-model figures are in each validation report.
 
 ## Building a new model

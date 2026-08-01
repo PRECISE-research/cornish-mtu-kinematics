@@ -30,7 +30,10 @@ def test_load_model_has_the_expected_shape_and_names():
     model = cornish_mtu.load_model("rajagopal2016")
     assert model.n_muscles == 80
     assert model.n_coordinates == 10
-    assert model.n_scales == 14
+    # Derived from the card, not hardcoded: the scale inputs change when a segment
+    # becomes per-axis (rajagopal2016's pelvis went from one factor to three).
+    assert model.n_scales == len(model.card.scale_segment_names)
+    assert model.n_scales > 0
     # getters and property aliases must agree, and match the card.
     assert model.coordinate_names == model.get_coordinate_names()
     assert model.muscle_names == model.get_muscle_names()

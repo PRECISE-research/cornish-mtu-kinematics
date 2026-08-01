@@ -110,7 +110,9 @@
     "ankle_angle_l": "rotational"
   },
   "scale_segment_names": [
-    "pelvis",
+    "pelvis_x",
+    "pelvis_y",
+    "pelvis_z",
     "femur_r",
     "tibia_r",
     "talus_r",
@@ -141,11 +143,23 @@
     "huber_delta": 1.0
   },
   "metrics": {
-    "length_mae_m": 0.00011024778419070773,
-    "length_max_m": 0.23707306385040283,
-    "length_median_rel": 7.994141924427822e-05,
-    "moment_arm_mae_m": 0.0001372227502247644,
-    "moment_arm_max_m": 0.056664034724235535
+    "n_val": 36000.0,
+    "length_mae_m": 0.00011055,
+    "length_p95_m": 0.000349,
+    "length_max_m": 0.22404139,
+    "length_median_rel": 6.385e-05,
+    "moment_arm_mae_m": 0.00012484,
+    "moment_arm_p95_m": 0.00035343,
+    "moment_arm_max_m": 0.07894143,
+    "length_median_rel_range": 9.305e-05,
+    "moment_arm_median_rel_range": 0.00061114,
+    "length_mfe_m": 1.687e-05,
+    "length_mfe_pct": 0.00930518,
+    "moment_arm_mfe_m": 3.42e-05,
+    "moment_arm_mfe_pct": 0.06111403,
+    "loa_mfe_deg": 0.02385937,
+    "loa_median_deg": 0.02385937,
+    "loa_p95_deg": 0.39413556
   },
   "samples": {
     "filename": "samples.npz",
@@ -177,13 +191,13 @@
       "file": "surrogate.pt",
       "width": 256,
       "depth": 2,
-      "length_mfe_pct": 0.0112,
-      "moment_arm_mfe_pct": 0.0813,
+      "length_mfe_pct": 0.0093,
+      "moment_arm_mfe_pct": 0.0611,
       "meets_reference": true,
       "latency_ms": {
-        "cpp_eigen": 0.305,
-        "cpp_plain": 0.829,
-        "python_fused": 0.595
+        "cpp_eigen": 0.313,
+        "cpp_plain": 0.844,
+        "python_fused": 0.379
       },
       "note": "Default. Most accurate; use for analysis, calibration and training."
     },
@@ -191,32 +205,32 @@
       "file": "surrogate_fast.pt",
       "width": 128,
       "depth": 2,
-      "length_mfe_pct": 0.0203,
-      "moment_arm_mfe_pct": 0.1419,
+      "length_mfe_pct": 0.0157,
+      "moment_arm_mfe_pct": 0.1035,
       "meets_reference": true,
       "latency_ms": {
-        "cpp_eigen": 0.094,
+        "cpp_eigen": 0.093,
         "cpp_plain": 0.226,
-        "python_fused": 0.296
+        "python_fused": 0.273
       },
-      "note": "Real-time default. Meets the reference tolerances with margin."
+      "note": "Real-time default."
     },
     "extreme": {
       "file": "surrogate_extreme.pt",
       "width": 64,
       "depth": 2,
-      "length_mfe_pct": 0.0339,
-      "moment_arm_mfe_pct": 0.2293,
+      "length_mfe_pct": 0.0317,
+      "moment_arm_mfe_pct": 0.1901,
       "meets_reference": true,
       "latency_ms": {
         "cpp_eigen": 0.033,
-        "cpp_plain": 0.076,
-        "python_fused": 0.207
+        "cpp_plain": 0.074,
+        "python_fused": 0.212
       },
-      "note": "Lowest latency. Still inside the reference, but the moment arm sits at 92% of the 0.25% budget, so check it against your own tolerance."
+      "note": "Lowest latency; the tightest margin, so check it against your tolerance."
     }
   },
   "created": "2026-07-29",
-  "notes": "Built by cornish-mtu-add-model.",
+  "notes": "Pelvis scaled per axis (pelvis_x/y/z); trained on 240000 samples, the off-diagonal draw plus the earlier isotropic one lifted onto the diagonal.",
   "card_version": 1
 }
