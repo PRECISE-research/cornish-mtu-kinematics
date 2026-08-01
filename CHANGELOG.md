@@ -47,10 +47,19 @@ From 8.53 ms at the start of the optimisation work, via a single forward pass fo
 quantities, a closed-form MLP Jacobian, an allocation-free batched evaluator, and a
 header-only C++ kernel.
 
-Three speed tiers per model, selected with `load_model(name, variant=...)`. A tier is
-shipped only if it stays inside the reference; `arm26` ships two because its default tier
-already runs at 0.048 ms and the smallest tier would exceed the moment-arm reference for
-latency that model does not need.
+Up to three speed tiers per model, selected with `load_model(name, variant=...)`. **A
+tier is shipped only if it stays inside the reference**, so how many a model gets is a
+measurement, not a promise:
+
+| model | tiers | why |
+|---|---|---|
+| `rajagopal2016` | `accurate`, `fast`, `extreme` | all three inside |
+| `arms_wrist_hand` | `accurate`, `fast`, `extreme` | all three inside |
+| `arm26` | `accurate`, `fast` | its default already runs at 0.048 ms, so the smallest tier would trade accuracy outside the reference for latency the model does not need |
+| `gait2392` | `accurate` | the hardest fit here: 92 muscles and 31 inputs, with the default already spending 83% of the moment-arm budget. `fast` reaches 0.314% and `extreme` 0.499% against a 0.25% limit |
+
+`gait2392` therefore has **no real-time tier**; use `rajagopal2016` for real-time
+lower-limb work. Each bundle's `NOTES.md` records what was trained and rejected.
 
 ### Interfaces
 

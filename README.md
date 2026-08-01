@@ -161,10 +161,15 @@ dominates rather than arithmetic.
 
 ### Speed tiers
 
-A model ships several networks. `variant` selects one; the default is the most accurate.
+A model may ship several networks. `variant` selects one; the default is the most
+accurate. **Call `available_variants` rather than assuming three** — a tier ships only if
+it stays inside the reference, so the count is per model: `rajagopal2016` and
+`arms_wrist_hand` have three, `arm26` two, and `gait2392` one, which means it has no
+real-time tier at all.
 
 ```python
 cornish_mtu.available_variants("rajagopal2016")     # ['accurate', 'fast', 'extreme']
+cornish_mtu.available_variants("gait2392")          # ['accurate']
 model = cornish_mtu.load_model("rajagopal2016", variant="fast")
 cornish_mtu.variant_info("rajagopal2016", "fast")   # network, accuracy, latency
 ```

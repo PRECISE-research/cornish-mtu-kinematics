@@ -167,13 +167,20 @@
     "huber_delta": 1.0
   },
   "metrics": {
-    "length_mae_m": 0.0003993240462409125,
+    "n_val": 18000,
+    "n_arm_nan": 0,
+    "n_length_nan": 0,
+    "length_mae_m": 0.0003993240534327924,
+    "length_p95_m": 0.0013016611337661743,
     "length_max_m": 0.023188576102256775,
-    "length_median_rel": 0.000385244726203382,
-    "moment_arm_mae_m": 0.0004843090985971957,
-    "moment_arm_max_m": 0.07244861871004105,
-    "n_length_excluded": 0,
-    "n_arm_excluded": 0
+    "length_median_rel": 0.000385260209441185,
+    "moment_arm_mae_m": 0.00048430904280394316,
+    "moment_arm_p95_m": 0.001911267638206482,
+    "moment_arm_max_m": 0.07244863361120224,
+    "length_median_rel_range": 0.0004527044075075537,
+    "moment_arm_median_rel_range": 0.002083835657685995,
+    "loa_median_deg": 0.0,
+    "loa_p95_deg": 0.0
   },
   "samples": {
     "filename": "samples.npz",
@@ -200,7 +207,37 @@
       "huber_delta": 1.0
     }
   },
-  "variants": {},
+  "variants": {
+    "accurate": {
+      "file": "surrogate.pt",
+      "width": 256,
+      "depth": 2,
+      "length_mfe_pct": 0.0453,
+      "moment_arm_mfe_pct": 0.2084,
+      "meets_reference": true,
+      "latency_ms": {
+        "cpp_eigen": {
+          "mean": 0.3687,
+          "std": 0.0172,
+          "p50": 0.3644,
+          "p99": 0.4347
+        },
+        "cpp_plain": {
+          "mean": 1.0824,
+          "std": 0.0229,
+          "p50": 1.0749,
+          "p99": 1.1808
+        },
+        "python_fused": {
+          "mean": 0.4237,
+          "std": 0.0326,
+          "p50": 0.4109,
+          "p99": 0.5225
+        }
+      },
+      "note": "Default. Most accurate; use for analysis, calibration and training."
+    }
+  },
   "created": "2026-08-01",
   "notes": "Built by cornish-mtu-add-model.",
   "card_version": 1

@@ -44,8 +44,13 @@ reproduce the switch more sharply, which is the opposite of what the method want
 smoothing is deliberate and is what yields usable gradients. If your application depends on
 `psoas` or `iliacus` specifically, use OpenSim for those two or expect ~4 mm.
 
-The model as a whole meets the reference — median length %MFE **0.057%** against 0.10% —
-so the aggregate figures in the card are not carried by these four.
+The model as a whole still meets the reference — the card's median length %MFE is
+**0.045%** against 0.10% — so the aggregate figures are not carried by these four.
+
+(The per-muscle figures in this section are medians *per muscle*, then compared across
+muscles; the card's headline is the median over all elements. They are different
+statistics and the per-muscle one runs slightly higher — 0.057% for the model — so they
+are quoted separately rather than mixed.)
 
 ### Six coordinates are dropped
 
@@ -53,3 +58,25 @@ so the aggregate figures in the card are not carried by these four.
 muscle spans them, so they are not surrogate inputs, leaving 17 of the model's 23
 coordinates. The pelvis *body* is still scaled, on three axes, because it carries muscle
 attachments.
+
+### One tier, not three
+
+Only `accurate` ships. `fast` (128×2) and `extreme` (64×2) were both trained to the same
+schedule as every other bundle's and both miss the reference:
+
+| tier | length %MFE | moment arm %MFE | C++/Eigen | shipped |
+|---|---|---|---|---|
+| `accurate` | 0.0453 | 0.2084 | 0.369 ms | yes |
+| `fast` | 0.0694 | 0.3140 | 0.114 ms | no — moment arm over 0.25% |
+| `extreme` | 0.1180 | 0.4987 | 0.040 ms | no — both over |
+
+This is the hardest bundle to fit: 92 muscles and 31 network inputs (17 coordinates + 14
+scale factors), against 80 muscles and 26 inputs for `rajagopal2016`. The default tier
+already spends **83%** of the moment-arm budget, so there was little headroom for a
+smaller network, and the measurement confirms there is none.
+
+**There is therefore no real-time tier for this model.** At 0.369 ms a frame the default
+is roughly 4x the 0.1 ms budget the other bundles' `fast` tiers meet. For real-time
+lower-limb work use `rajagopal2016`, whose `fast` tier runs at 0.094 ms inside the
+reference. For analysis, calibration and training — where a whole trial is evaluated
+batched — this model is the more complete one and the tier question does not arise.

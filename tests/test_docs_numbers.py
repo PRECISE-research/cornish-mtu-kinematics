@@ -304,3 +304,22 @@ def test_the_cpp_header_perf_block_matches_the_card():
             measured = variants[tier]["latency_ms"][key]["mean"]
             assert value == pytest.approx(measured, abs=0.002), (
                 f"header says {label} / {tier} = {value} ms, card says {measured} ms")
+
+
+def test_the_readme_tier_counts_match_what_the_bundles_ship():
+    """"Three tiers" was true until a model shipped fewer, and then it was a promise.
+
+    `gait2392` ships one: `fast` reaches 0.314% moment-arm %MFE and `extreme` 0.499%
+    against a 0.25% limit, so neither is shipped. A reader who assumed three would write
+    `variant="fast"` and get a KeyError at runtime.
+    """
+    import cornish_mtu
+
+    text = _readme()
+    words = {1: "one", 2: "two", 3: "three"}
+    for name in cornish_mtu.available_models():
+        count = len(cornish_mtu.available_variants(name))
+        claim = re.search(rf"`{re.escape(name)}`[^.]{{0,80}}?\b(one|two|three)\b", text)
+        assert claim, f"the README does not state how many tiers {name} ships"
+        assert claim.group(1) == words[count], (
+            f"README says {name} ships {claim.group(1)} tiers, it ships {count}")
