@@ -97,8 +97,16 @@ def test_training_still_differentiates_through_the_moment_arm():
     assert any(g.abs().sum() > 0 for g in grads), "all gradients through r were zero"
 
 
+def _shipped_models():
+    """Every discoverable bundle. These are per-model properties, so a new bundle must be
+    held to them automatically rather than when someone remembers to extend a list."""
+    import cornish_mtu
+
+    return cornish_mtu.available_models()
+
+
 @BUNDLES
-@pytest.mark.parametrize("name", ["rajagopal2016", "arms_wrist_hand"])
+@pytest.mark.parametrize("name", _shipped_models())
 def test_shipped_models_agree_between_the_analytic_and_autograd_jacobians(name):
     """The claim that matters to a user: on the real weights, the paths agree."""
     import cornish_mtu
@@ -119,7 +127,7 @@ def test_shipped_models_agree_between_the_analytic_and_autograd_jacobians(name):
 
 
 @BUNDLES
-@pytest.mark.parametrize("name", ["rajagopal2016", "arms_wrist_hand"])
+@pytest.mark.parametrize("name", _shipped_models())
 def test_the_combined_call_equals_the_separate_ones(name):
     """`kinematics()` is only a speedup if it is also identical."""
     import cornish_mtu

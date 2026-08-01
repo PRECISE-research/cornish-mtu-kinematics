@@ -80,8 +80,15 @@ MODES = [pytest.param(False, id="no-eigen"),
                                                reason="Eigen not installed"))]
 
 
+def _shipped_models():
+    """Every discoverable bundle: C++/Python conformance is a per-model property."""
+    import cornish_mtu
+
+    return cornish_mtu.available_models()
+
+
 @pytest.mark.parametrize("use_eigen", MODES)
-@pytest.mark.parametrize("name", ["rajagopal2016", "arms_wrist_hand"])
+@pytest.mark.parametrize("name", _shipped_models())
 def test_the_cpp_kernel_reproduces_the_python_model(tmp_path, name, use_eigen):
     """Every length and moment arm, over random poses AND random anthropometry."""
     import cornish_mtu

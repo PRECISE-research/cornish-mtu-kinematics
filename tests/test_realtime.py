@@ -26,7 +26,20 @@ pytestmark = pytest.mark.skipif(
     not os.path.exists(SURROGATE) or not os.path.exists(CARD),
     reason="bundle not present (git-lfs pull)")
 
-MODELS = ["rajagopal2016", "arms_wrist_hand"]
+def _shipped_models():
+    """Every discoverable bundle: the evaluator must reproduce all of them.
+
+    `RealtimeEvaluator` repacks the first-layer weights into a padded batched form, and
+    the bug it shipped with -- writing the coordinate and scale blocks contiguously into a
+    `[coords | pad | scales]` layout, wrong by 74 mm -- depends on the exact coordinate and
+    scale counts. That is a per-model property, so it is checked per model.
+    """
+    import cornish_mtu
+
+    return cornish_mtu.available_models()
+
+
+MODELS = _shipped_models()
 
 
 def _load(name):
