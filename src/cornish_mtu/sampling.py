@@ -276,7 +276,12 @@ def parse_scale_groups(spec: str) -> dict:
             if bodies:
                 groups[name.strip()] = bodies
         else:
-            groups[entry] = [entry]
+            # The body is the part before any axis suffix: "pelvis:xyz" scales the body
+            # "pelvis" on three axes. normalise_scale_groups already did this for the
+            # programmatic path; this is the CLI path, and it did NOT, so every
+            # `--scaled-segments "pelvis:xyz"` silently dropped the pelvis and sampled
+            # without it. The test for the suffix covered the other function.
+            groups[entry] = [entry.partition(":")[0]]
     return groups
 
 
@@ -412,6 +417,29 @@ from cornish_mtu.opensim.reference import line_of_action  # noqa: E402
 _line_of_action = line_of_action
 
 
+def _report_non_finite(lmt, arms, loa, muscle_names) -> None:
+    """Say so when OpenSim returned no value, and for which muscle.
+
+    A wrap solve can fail: measured on arm26, `BIClong` -- the only muscle there whose
+    sole wrap object is an ELLIPSOID -- yields NaN moment arms for about 1% of poses
+    while its length stays perfectly valid. Training then produces a NaN loss at the
+    first step and never recovers, which is a long way from the cause. The samples are
+    kept as they are, because the failure is real data about the model; training excludes
+    the non-finite entries and this says how many there were.
+    """
+    for label, array, axis in (("lmt", lmt, (0,)), ("moment arm", arms, (0, 2)),
+                               ("line of action", loa, (0, 2))):
+        bad = ~np.isfinite(array)
+        if not bad.any():
+            continue
+        per_muscle = bad.sum(axis=axis)
+        worst = int(np.argmax(per_muscle))
+        print(f"  WARNING: {int(bad.sum())} non-finite {label} values "
+              f"({100 * bad.mean():.2f}% of entries), worst muscle "
+              f"{muscle_names[worst]} with {int(per_muscle[worst])}. OpenSim returned no "
+              f"value at those poses; training will exclude them.")
+
+
 def sample(model_path: str, n_poses: int = 500, n_scales: int = 20,
            seed: int = 20260721, plan: SamplingPlan | None = None,
            edge_fraction: float = 0.0, progress: bool = True) -> dict:
@@ -491,6 +519,8 @@ def sample(model_path: str, n_poses: int = 500, n_scales: int = 20,
                         out_r[row, m_index, c_index] = path.computeMomentArm(state, coord)
             row += 1
         reporter.update(s_index + 1, f" · {row:,}/{total:,} samples")
+
+    _report_non_finite(out_lmt, out_r, out_loa, plan.muscle_names)
 
     return {
         "scale_factors": out_scales,

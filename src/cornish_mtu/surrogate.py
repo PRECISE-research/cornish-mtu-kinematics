@@ -500,6 +500,8 @@ def evaluate(model: MtuSurrogate, dataset: dict, indices, device: str = "cuda",
     arm_count = 0
     arm_max = 0.0
     length_count = 0
+    length_excluded = 0
+    arm_excluded = 0
 
     for start in range(0, len(indices), batch_size):
         batch = indices[start:start + batch_size]
@@ -512,18 +514,30 @@ def evaluate(model: MtuSurrogate, dataset: dict, indices, device: str = "cuda",
         predicted_length = model.length(q, s)
         arms = model.moment_arms_batched(q, s)
 
+        # Non-finite TARGETS are stepped over, not counted: OpenSim returns no moment arm
+        # where a wrap solve fails (measured on arm26's `BIClong`, whose only wrap object
+        # is an ellipsoid, at ~1% of poses). A running sum turns one such value into a NaN
+        # MAE -- and, worse because it reads as a real number, Python's `max(0.0, nan)`
+        # evaluates `nan > 0.0` as False and returns 0.0, so the card recorded a
+        # moment-arm maximum of exactly zero. `n_arm_excluded` reports the count, because
+        # a silent exclusion is indistinguishable from a good fit.
         length_error = (predicted_length - target_length).detach().abs()
-        length_abs_sum += float(length_error.sum())
-        length_count += length_error.numel()
-        length_max = max(length_max, float(length_error.max()))
-        relative_all.append(
-            (length_error / target_length.detach().abs().clamp_min(1e-6)).flatten().cpu()
-        )
+        length_ok = torch.isfinite(length_error)
+        length_abs_sum += float(length_error[length_ok].sum())
+        length_count += int(length_ok.sum())
+        length_excluded += int((~length_ok).sum())
+        if length_ok.any():
+            length_max = max(length_max, float(length_error[length_ok].max()))
+        relative = length_error / target_length.detach().abs().clamp_min(1e-6)
+        relative_all.append(relative[length_ok].flatten().cpu())
 
         arm_error = (arms - target_arm).detach()[:, mask].abs()
-        arm_abs_sum += float(arm_error.sum())
-        arm_count += arm_error.numel()
-        arm_max = max(arm_max, float(arm_error.max()))
+        arm_ok = torch.isfinite(arm_error)
+        arm_abs_sum += float(arm_error[arm_ok].sum())
+        arm_count += int(arm_ok.sum())
+        arm_excluded += int((~arm_ok).sum())
+        if arm_ok.any():
+            arm_max = max(arm_max, float(arm_error[arm_ok].max()))
 
     return {
         "length_mae_m": length_abs_sum / max(length_count, 1),
@@ -531,6 +545,8 @@ def evaluate(model: MtuSurrogate, dataset: dict, indices, device: str = "cuda",
         "length_median_rel": float(torch.cat(relative_all).median()),
         "moment_arm_mae_m": arm_abs_sum / max(arm_count, 1),
         "moment_arm_max_m": arm_max,
+        "n_length_excluded": length_excluded,
+        "n_arm_excluded": arm_excluded,
     }
 
 
@@ -875,6 +891,21 @@ def train_grouped(dataset: dict, groups, config: SurrogateConfig,
     n_val = int(n * config.validation_fraction)
     val_idx, train_idx = order[:n_val], order[n_val:]
 
+    # Exclude non-finite targets. OpenSim's moment arm can come back NaN where a wrap
+    # solve fails: measured on arm26, `BIClong` -- the one muscle whose only wrap is an
+    # ELLIPSOID -- returns NaN for about 1% of poses while its length stays valid. A
+    # single NaN target makes the whole loss NaN from the first step, which is what it
+    # did, and no amount of training recovers from that.
+    finite_length = torch.isfinite(lengths)
+    finite_arms = torch.isfinite(arms)
+    dropped_length = int((~finite_length).sum())
+    dropped_arms = int((~finite_arms & mask).sum())
+    if (dropped_length or dropped_arms) and progress:
+        print(f"  excluding non-finite targets: {dropped_length} lengths, "
+              f"{dropped_arms} moment arms (OpenSim returned no value there)")
+    lengths = torch.nan_to_num(lengths)
+    arms = torch.nan_to_num(arms)
+
     # Inputs come from the sampler's own hypercube (uniform by construction), so plain
     # mean/std is right for them. The OUTPUT statistics are the ones a few degenerate
     # OpenSim lengths distort, so those use a median/MAD scale when robust_scaling is on.
@@ -899,6 +930,8 @@ def train_grouped(dataset: dict, groups, config: SurrogateConfig,
         scales.shape[1], config, stats=stats,
     ).to(device)
 
+    finite_length = finite_length.to(device)
+    finite_arms = finite_arms.to(device)
     length_scale = stats["length_std"].clamp_min(1e-6).to(device)
     arm_scale = (robust_scale(arms[train_idx]) if config.robust_scaling
                  else arms[train_idx].std(0).clamp_min(1e-6)).to(device)
@@ -951,10 +984,14 @@ def train_grouped(dataset: dict, groups, config: SurrogateConfig,
             target_arm = arms[batch].to(device)
 
             predicted_length, predicted_loa = model(q, s_in)
-            length_error = (predicted_length - target_length) / length_scale
+            length_error = ((predicted_length - target_length) / length_scale)[
+                finite_length[batch]]
 
             predicted_arm = model.moment_arms(q, s_in, create_graph=True)
-            arm_error = ((predicted_arm - target_arm) / arm_scale)[:, mask_device]
+            arm_error = ((predicted_arm - target_arm) / arm_scale)[
+                mask_device & finite_arms[batch]]
+            if length_error.numel() == 0:
+                length_error = length_error.new_zeros(1)
             if arm_error.numel() == 0:
                 # Every spanned pair was excluded as having no spread, so the mean
                 # reduction below would be 0/0. The gradient contribution is genuinely

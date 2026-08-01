@@ -1,0 +1,146 @@
+{
+  "name": "arm26",
+  "source_osim": "arm26.osim",
+  "source_sha256": "e2224d0044eb393b05d64926c3fa1682c451a9adc7f510e5517ef9958d3d41b9",
+  "opensim_version": "version 4.5.2-2025-06-25-ee2f2a2, build date 14:03:28 Oct 23 2025",
+  "muscle_names": [
+    "TRIlong",
+    "TRIlat",
+    "TRImed",
+    "BIClong",
+    "BICshort",
+    "BRA"
+  ],
+  "coordinate_names": [
+    "r_shoulder_elev",
+    "r_elbow_flex"
+  ],
+  "coordinate_motion_types": {
+    "r_shoulder_elev": "rotational",
+    "r_elbow_flex": "rotational"
+  },
+  "scale_segment_names": [
+    "base",
+    "r_humerus",
+    "r_ulna_radius_hand"
+  ],
+  "training": {
+    "hidden_layers": 2,
+    "hidden_width": 256,
+    "activation": "silu",
+    "learning_rate": 0.001,
+    "weight_decay": 1e-06,
+    "batch_size": 512,
+    "epochs": 300,
+    "moment_arm_weight": 1.0,
+    "loa_weight": 0.0,
+    "seed": 20260721,
+    "validation_fraction": 0.15,
+    "robust_scaling": true,
+    "huber_delta": 1.0
+  },
+  "metrics": {
+    "n_val": 15000,
+    "n_arm_nan": 330,
+    "n_length_nan": 0,
+    "length_mae_m": 0.0005665459320880473,
+    "length_p95_m": 0.003091337624937296,
+    "length_max_m": 0.11480066180229187,
+    "length_median_rel": 0.00015431821520905942,
+    "moment_arm_mae_m": 0.00020169842173345387,
+    "moment_arm_p95_m": 0.0008788480190560222,
+    "moment_arm_max_m": 0.07858149707317352,
+    "length_median_rel_range": 0.00024990527890622616,
+    "moment_arm_median_rel_range": 0.0014935958897694945,
+    "loa_median_deg": 0.0,
+    "loa_p95_deg": 0.0
+  },
+  "samples": {
+    "filename": "samples.npz",
+    "sha256": "2ab985ad61af17d5357133cf7c6489509b01431a62cf8587f05691afd54779ec",
+    "seed": 20260721,
+    "validation_fraction": 0.15
+  },
+  "loa": {
+    "trained": true,
+    "network": "GroupedLineOfActionNet (per muscle group)",
+    "training": {
+      "hidden_layers": 2,
+      "hidden_width": 256,
+      "activation": "silu",
+      "learning_rate": 0.001,
+      "weight_decay": 1e-06,
+      "batch_size": 512,
+      "epochs": 300,
+      "moment_arm_weight": 1.0,
+      "loa_weight": 0.0,
+      "seed": 20260721,
+      "validation_fraction": 0.15,
+      "robust_scaling": true,
+      "huber_delta": 1.0
+    }
+  },
+  "variants": {
+    "accurate": {
+      "file": "surrogate.pt",
+      "width": 256,
+      "depth": 2,
+      "length_mfe_pct": 0.025,
+      "moment_arm_mfe_pct": 0.1494,
+      "meets_reference": true,
+      "latency_ms": {
+        "cpp_eigen": {
+          "mean": 0.0482,
+          "std": 0.0044,
+          "p50": 0.0467,
+          "p99": 0.0642
+        },
+        "cpp_plain": {
+          "mean": 0.1136,
+          "std": 0.0065,
+          "p50": 0.1117,
+          "p99": 0.1564
+        },
+        "python_fused": {
+          "mean": 0.2257,
+          "std": 0.0779,
+          "p50": 0.2235,
+          "p99": 0.2545
+        }
+      },
+      "note": "Default. Most accurate; use for analysis, calibration and training."
+    },
+    "fast": {
+      "file": "surrogate_fast.pt",
+      "width": 128,
+      "depth": 2,
+      "length_mfe_pct": 0.0411,
+      "moment_arm_mfe_pct": 0.2234,
+      "meets_reference": true,
+      "latency_ms": {
+        "cpp_eigen": {
+          "mean": 0.0134,
+          "std": 0.0006,
+          "p50": 0.0133,
+          "p99": 0.0171
+        },
+        "cpp_plain": {
+          "mean": 0.0274,
+          "std": 0.0012,
+          "p50": 0.0272,
+          "p99": 0.0333
+        },
+        "python_fused": {
+          "mean": 0.2018,
+          "std": 0.0143,
+          "p50": 0.1998,
+          "p99": 0.2461
+        }
+      },
+      "note": "Real-time default."
+    }
+  },
+  "created": "2026-08-01",
+  "notes": "Built by cornish-mtu-add-model.",
+  "card_version": 1
+}

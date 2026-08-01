@@ -26,6 +26,7 @@ import pytest
 from cornish_mtu.sampling import (  # noqa: E402
     AXES,
     normalise_scale_groups,
+    parse_scale_groups,
     split_axis_entries,
 )
 
@@ -46,15 +47,25 @@ def test_an_axis_suffix_becomes_one_input_per_axis():
     assert groups["pelvis_x"] == groups["pelvis_y"] == groups["pelvis_z"] == ["pelvis"]
 
 
-def test_the_axis_suffix_is_stripped_from_the_body_name():
+@pytest.mark.parametrize("parse", [
+    lambda spec: normalise_scale_groups([spec]),
+    lambda spec: parse_scale_groups(spec),
+])
+def test_the_axis_suffix_is_stripped_from_the_body_name(parse):
     """The bug this caught: `pelvis:xyz` was looked up as a BODY called `pelvis:xyz`.
 
     No such body exists, so all three entries were dropped and the model silently sampled
     with an unscaled pelvis. It surfaced only as a "segments do not exist" warning, which
     reads like a typo in the spec rather than a parsing fault.
+
+    **Parametrised over BOTH parse paths, because the first version of this test covered
+    only `normalise_scale_groups` and the CLI does not use it.** `parse_scale_groups` had
+    the same defect, unfixed, and the green test read as though the case were covered --
+    so `cornish-mtu-add-model --scaled-segments "pelvis:xyz,..."` went on dropping the
+    pelvis. It cost a 120,000-pose gait2392 sampling run, which had to be discarded and
+    repeated. A test passes only for the entry point it calls.
     """
-    groups = normalise_scale_groups(["pelvis:xyz"])
-    assert groups == {"pelvis:xyz": ["pelvis"]}
+    assert parse("pelvis:xyz") == {"pelvis:xyz": ["pelvis"]}
 
 
 def test_a_subset_of_axes_is_allowed():

@@ -18,6 +18,7 @@ torch = pytest.importorskip("torch")
 from cornish_mtu.surrogate import (  # noqa: E402
     SurrogateConfig,
     derive_groups,
+    evaluate,
     robust_scale,
     train_grouped,
 )
@@ -131,3 +132,102 @@ def test_progress_reporter_formats_and_estimates(capsys):
     quiet = _Progress(3, "sampling", enabled=False)
     quiet.update(3)
     assert capsys.readouterr().out == "", "progress=False must stay silent"
+
+
+def test_a_nan_target_does_not_poison_the_loss():
+    """OpenSim can return no value; training must skip it, not produce a NaN loss.
+
+    Measured on arm26: `BIClong`, the only muscle there whose sole wrap object is an
+    ellipsoid, yields NaN moment arms for about 1% of poses while its length stays valid.
+    Before this, the very first batch containing one produced a NaN loss and every epoch
+    after it was NaN, which looks like a broken model rather than a handful of missing
+    targets.
+    """
+    data, clean = _dataset(n=400)
+    data["moment_arms"][7, 0, 0] = np.nan          # one missing moment arm
+    data["moment_arms"][11, 1, 1] = np.inf
+    data["lmt"][13, 0] = np.nan                    # and one missing length
+
+    groups = derive_groups({"m0": ["c0", "c1"], "m1": ["c0", "c1"]})
+    cfg = SurrogateConfig(hidden_layers=1, hidden_width=16, batch_size=64, epochs=8,
+                          seed=3)
+    model, history, _split = train_grouped(data, groups, cfg, device="cpu",
+                                           progress=False)
+
+    assert np.isfinite(history[-1]["length"]), "length loss went non-finite"
+    assert np.isfinite(history[-1]["arm"]), "moment-arm loss went non-finite"
+
+    q = torch.tensor(data["coordinates"], dtype=torch.float32)
+    s = torch.tensor(data["scale_factors"], dtype=torch.float32)
+    with torch.no_grad():
+        predicted = model.length(q, s)
+    assert torch.isfinite(predicted).all(), "the trained network emits non-finite values"
+
+    # `evaluate` is a separate running-sum implementation and is what writes the model
+    # card, so a NaN-safe trainer with a NaN-poisoned `evaluate` still ships a card
+    # reading `moment_arm_mae_m: NaN`. That is what arm26's card contained -- alongside
+    # `moment_arm_max_m: 0.0`, because `max(0.0, nan)` returns 0.0, which is the more
+    # dangerous of the two: NaN announces itself and a zero maximum looks like success.
+    scored = evaluate(model, data, np.arange(len(data["lmt"])), device="cpu")
+    assert all(np.isfinite(v) for v in scored.values()), scored
+    assert scored["moment_arm_max_m"] > 0.0, (
+        "a moment-arm maximum of exactly zero means the NaN branch swallowed the max")
+    assert scored["n_arm_excluded"] == 2 and scored["n_length_excluded"] == 1
+
+
+def test_the_sampler_reports_non_finite_values(capsys):
+    """A silent NaN is how this cost an hour; the count and the worst muscle are printed."""
+    from cornish_mtu.sampling import _report_non_finite
+
+    lmt = np.ones((10, 3))
+    arms = np.ones((10, 3, 2))
+    arms[4, 2, 1] = np.nan
+    _report_non_finite(lmt, arms, np.ones((10, 3, 3)), ["a", "b", "BIClong"])
+
+    out = capsys.readouterr().out
+    assert "non-finite moment arm" in out and "BIClong" in out, out
+
+
+def test_a_nan_target_does_not_poison_the_reported_metrics():
+    """The third place a missing OpenSim value has to be handled, and the one that bit.
+
+    Training was made NaN-safe first, and that worked: arm26's `fast` and `extreme` tiers
+    both trained to a healthy 0.041% / 0.056% length %MFE. But `_metrics` still reduced
+    with plain `mean`/`max`/`percentile`, so the 2,102 NaN moment arms that remain in
+    `samples.npz` by design made every moment-arm figure NaN -- and `nan <= tolerance` is
+    False, so both tiers were recorded as FAILING the reference. A model that met the
+    tolerance was reported as not meeting it.
+
+    `np.ptp` is the subtle one: it propagates, so a single NaN made a whole muscle's range
+    NaN and took every sample of that muscle with it, not just the missing pose.
+    """
+    from cornish_mtu.validation import _metrics
+
+    rng = np.random.default_rng(0)
+    n, nm, nq = 200, 4, 3
+    true_len = rng.normal(0.3, 0.05, (n, nm))
+    true_arm = rng.normal(0.02, 0.01, (n, nm, nq))
+    pred_len = true_len + rng.normal(0, 1e-4, true_len.shape)
+    pred_arm = true_arm + rng.normal(0, 1e-5, true_arm.shape)
+    mask = np.ones((nm, nq), dtype=bool)
+    loa = np.abs(rng.normal(0, 0.02, (n, nm)))
+
+    clean = _metrics(pred_len, true_len, pred_arm, true_arm, mask, loa)
+
+    true_arm[5, 1, 2] = np.nan
+    true_len[9, 3] = np.nan
+    dirty = _metrics(pred_len, true_len, pred_arm, true_arm, mask, loa)
+
+    for key, value in dirty.items():
+        flat = value if isinstance(value, tuple) else (value,)
+        assert all(np.isfinite(v) for v in flat), f"{key} is not finite: {value}"
+
+    # The exclusion must be reported, not silent -- otherwise dropping data is
+    # indistinguishable from fitting it.
+    assert dirty["n_arm_nan"] == 1 and dirty["n_length_nan"] == 1
+    assert clean["n_arm_nan"] == 0
+
+    # And the surviving samples must still be scored: stepping over one pose must not
+    # move the median of the other 199.
+    assert dirty["moment_arm_mfe_pct"][0] == pytest.approx(
+        clean["moment_arm_mfe_pct"][0], rel=0.05)

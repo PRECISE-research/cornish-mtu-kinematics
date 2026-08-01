@@ -92,14 +92,19 @@ def main() -> None:
     if args.scaled_segments is None:
         plan = build_plan(args.osim)                       # built-in default segment set
     else:
-        from cornish_mtu.sampling import parse_scale_groups
+        from cornish_mtu.sampling import parse_scale_groups, split_axis_entries
 
         groups = parse_scale_groups(args.scaled_segments)
         plan = build_plan(args.osim, scaled_segments=groups)   # '' -> {} -> scale-free
         if groups:
             shared = {k: v for k, v in groups.items() if len(v) > 1}
-            print(f"scaling {len(groups)} factors over "
-                  f"{sum(len(v) for v in groups.values())} bodies"
+            # Report the EXPANDED input count, not the number of group specs: `pelvis:xyz`
+            # is one spec but three surrogate inputs. The old wording said "12 factors"
+            # for a spec list that expands to 14, which read as self-consistent while the
+            # pelvis was in fact being dropped entirely.
+            expanded, _axes = split_axis_entries(groups)
+            bodies = {body for members in groups.values() for body in members}
+            print(f"scaling {len(expanded)} factors over {len(bodies)} bodies"
                   + (f"; shared: {shared}" if shared else ""))
         else:
             print("scaled segments: (none -- scale-free)")

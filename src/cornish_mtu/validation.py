@@ -108,11 +108,27 @@ def _mfe_row(label, absolute, percent, scale, unit, reference) -> str:
 
 def _median_iqr(x: np.ndarray):
     """Median with interquartile range -- the paper's summary, chosen because these
-    residuals are not normally distributed, so mean +- SD would misdescribe them."""
-    return (float(np.median(x)), float(np.percentile(x, 25)), float(np.percentile(x, 75)))
+    residuals are not normally distributed, so mean +- SD would misdescribe them.
+
+    NaN-aware, like every reduction in `_metrics`: see the note there.
+    """
+    return (float(np.nanmedian(x)), float(np.nanpercentile(x, 25)),
+            float(np.nanpercentile(x, 75)))
 
 
 def _metrics(pred_len, true_len, pred_arm, true_arm, mask, loa_deg) -> dict:
+    # Every reduction below is NaN-aware, because OpenSim legitimately returns no value
+    # at some poses: measured on arm26, `BIClong` yields a NaN moment arm at 1.05% of its
+    # targets (2,102 of 200,000) while its length stays valid at every one of them.
+    # `BIClong` is the only muscle in that model whose sole wrap object is an ellipsoid --
+    # but `TRIlong` wraps the same ellipsoid, plus two cylinders, and produces no NaN at
+    # all, so the geometry is where to look and "ellipsoids fail" is not the finding. A single such target made
+    # `np.mean` return NaN for the whole model, which surfaced as `MA %MFE nan` and an
+    # automatic FAIL against the reference tolerance for two arm26 tiers that had in fact
+    # trained fine. A wrap failure is real data about the model, not corruption, so the
+    # samples keep it and the metrics step over it -- and `n_arm_nan` below reports how
+    # many were stepped over, since silently excluding data is how a metric flatters a
+    # model.
     err_len = np.abs(pred_len - true_len)
     rel = err_len / np.clip(np.abs(true_len), 1e-6, None)
     arm_err = np.abs(pred_arm - true_arm)[:, mask]
@@ -125,26 +141,33 @@ def _metrics(pred_len, true_len, pred_arm, true_arm, mask, loa_deg) -> dict:
     #
     # It is also the only definition that works for BOTH quantities: a pointwise |dr|/|r|
     # is unbounded where a moment arm crosses zero, which it legitimately does.
-    length_range = np.clip(np.ptp(true_len, axis=0), 1e-9, None)
-    arm_range = np.clip(np.ptp(true_arm, axis=0), 1e-9, None)
+    # nanmax - nanmin, not ptp: ptp propagates, so one NaN would make a whole column's
+    # range NaN and take every sample of that muscle with it.
+    length_range = np.clip(np.nanmax(true_len, axis=0) - np.nanmin(true_len, axis=0),
+                           1e-9, None)
+    arm_range = np.clip(np.nanmax(true_arm, axis=0) - np.nanmin(true_arm, axis=0),
+                        1e-9, None)
     length_rel_range = np.abs(pred_len - true_len) / length_range
     arm_rel_range = (np.abs(pred_arm - true_arm) / arm_range)[:, mask]
     return {
         "n_val": int(true_len.shape[0]),
-        "length_mae_m": float(err_len.mean()),
+        # How many targets OpenSim did not supply, so an exclusion is never silent.
+        "n_arm_nan": int(np.count_nonzero(~np.isfinite(true_arm[:, mask]))),
+        "n_length_nan": int(np.count_nonzero(~np.isfinite(true_len))),
+        "length_mae_m": float(np.nanmean(err_len)),
         # p95 alongside mean/max deliberately: a fraction of a percent of samples sit at
         # anatomically impossible poses where OpenSim's path degenerates, and they set the
         # max (and skew the mean). p95 says what the model does on the data you will use.
-        "length_p95_m": float(np.percentile(err_len, 95)),
-        "length_max_m": float(err_len.max()),
-        "length_median_rel": float(np.median(rel)),
-        "moment_arm_mae_m": float(arm_err.mean()),
-        "moment_arm_p95_m": float(np.percentile(arm_err, 95)),
-        "moment_arm_max_m": float(arm_err.max()),
+        "length_p95_m": float(np.nanpercentile(err_len, 95)),
+        "length_max_m": float(np.nanmax(err_len)),
+        "length_median_rel": float(np.nanmedian(rel)),
+        "moment_arm_mae_m": float(np.nanmean(arm_err)),
+        "moment_arm_p95_m": float(np.nanpercentile(arm_err, 95)),
+        "moment_arm_max_m": float(np.nanmax(arm_err)),
         # Cornish-comparable (normalised by each output's range); `length_median_rel`
         # above stays pointwise because that is what the model card records.
-        "length_median_rel_range": float(np.median(length_rel_range)),
-        "moment_arm_median_rel_range": float(np.median(arm_rel_range)),
+        "length_median_rel_range": float(np.nanmedian(length_rel_range)),
+        "moment_arm_median_rel_range": float(np.nanmedian(arm_rel_range)),
         # MFE / %MFE with IQR, as the paper reports them: the MEDIAN fitting error, in mm
         # and as a percentage of the quantity's range. Median rather than mean because
         # these residuals are not normally distributed.
@@ -153,8 +176,8 @@ def _metrics(pred_len, true_len, pred_arm, true_arm, mask, loa_deg) -> dict:
         "moment_arm_mfe_m": _median_iqr(arm_err),
         "moment_arm_mfe_pct": _median_iqr(arm_rel_range * 100.0),
         "loa_mfe_deg": _median_iqr(loa_deg),
-        "loa_median_deg": float(np.median(loa_deg)),
-        "loa_p95_deg": float(np.percentile(loa_deg, 95)),
+        "loa_median_deg": float(np.nanmedian(loa_deg)),
+        "loa_p95_deg": float(np.nanpercentile(loa_deg, 95)),
     }
 
 
