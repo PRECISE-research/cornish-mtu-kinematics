@@ -242,3 +242,33 @@ def test_the_readme_moment_arm_budget_percentages_match_the_cards():
         assert abs(int(percent) - measured) < 1.0, (
             f"README says {name}'s extreme tier uses {percent}% of the moment-arm "
             f"budget; the card gives {measured:.0f}%")
+
+
+def test_every_command_the_readme_documents_is_an_installed_entry_point():
+    """A documented command that pip does not install is "command not found".
+
+    `cornish-mtu-export-cpp` was documented in the command table AND used in the C++
+    section's worked example, but was missing from `[project.scripts]` -- so the first
+    step of the documented C++ workflow failed for anyone who installed the package
+    rather than running from a checkout, which is why it went unnoticed here.
+
+    Parsed with a regex rather than `tomllib` because the package supports Python 3.10,
+    where `tomllib` does not exist.
+    """
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(repo, "pyproject.toml")) as fh:
+        pyproject = fh.read()
+
+    block = pyproject.split("[project.scripts]", 1)[1].split("\n[", 1)[0]
+    declared = set(re.findall(r"^([\w-]+)\s*=", block, re.MULTILINE))
+    assert declared, "no console scripts found; update this test if the section moved"
+    assert len(declared) == len(re.findall(r"^([\w-]+)\s*=", block, re.MULTILINE)), (
+        "a console script is declared twice; the later one silently wins")
+
+    text = _readme()
+    documented = set(re.findall(r"`(cornish-mtu-[\w-]+)`", text))
+    documented |= set(re.findall(r"^(cornish-mtu-[\w-]+)\s", text, re.MULTILINE))
+
+    missing = documented - declared
+    assert not missing, (
+        f"the README documents {sorted(missing)}, which pip does not install")
