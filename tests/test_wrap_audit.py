@@ -19,11 +19,10 @@ from cornish_mtu.opensim.env import osim  # noqa: E402
 from cornish_mtu.wrap_audit import (  # noqa: E402
     classify_transitions, error_concentration, sweep_path_length)
 
-from _paths import MODEL, SURROGATE  # noqa: E402
-from _paths import SAMPLES as DATASET  # noqa: E402
-
+from _paths import MODEL, SURROGATE, have  # noqa: E402
+from _paths import SAMPLES as DATASET, have  # noqa: E402
 pytestmark = pytest.mark.skipif(
-    not os.path.exists(MODEL),
+    not have(MODEL),
     reason="model not fetched -- run cornish-mtu-fetch-model",
 )
 
@@ -74,7 +73,7 @@ def test_a_wrapping_muscle_that_does_kink_is_detected(live):
     )
 
 
-@pytest.mark.skipif(not os.path.exists(SURROGATE) or not os.path.exists(DATASET),
+@pytest.mark.skipif(not have(SURROGATE, DATASET),
                     reason="surrogate or dataset not built")
 def test_the_error_is_concentrated_where_sampling_is_thin():
     """glmax1's error lives at deep hip flexion, not spread across the range.

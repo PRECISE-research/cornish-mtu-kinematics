@@ -217,7 +217,10 @@ def test_the_changelog_latency_and_model_figures_match_the_cards():
                           text, re.MULTILINE)
         assert entry, f"{name} is missing from the changelog model table"
         claimed = int(entry.group(1))
-        actual = len(cornish_mtu.load_model(name).muscle_names)
+        # From the CARD, not by loading the model: the count is metadata, and loading
+        # weights would make this fail on a checkout without git-LFS, where the card is
+        # present and the `.pt` is a pointer.
+        actual = len(_card(name)["muscle_names"])
         assert claimed == actual, (
             f"changelog says {name} has {claimed} muscles, the bundle has {actual}")
 

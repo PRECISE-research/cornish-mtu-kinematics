@@ -20,10 +20,9 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from _paths import CARD, SURROGATE  # noqa: E402
-
+from _paths import CARD, SURROGATE, have  # noqa: E402
 pytestmark = pytest.mark.skipif(
-    not os.path.exists(SURROGATE) or not os.path.exists(CARD),
+    not have(SURROGATE, CARD),
     reason="bundle not present (git-lfs pull)")
 
 def _shipped_models():

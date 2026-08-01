@@ -26,10 +26,9 @@ torch = pytest.importorskip("torch")
 
 from cornish_mtu.surrogate import MtuSurrogate, SurrogateConfig  # noqa: E402
 
-from _paths import CARD, SURROGATE  # noqa: E402
-
+from _paths import CARD, SURROGATE, have  # noqa: E402
 BUNDLES = pytest.mark.skipif(
-    not os.path.exists(SURROGATE) or not os.path.exists(CARD),
+    not have(SURROGATE, CARD),
     reason="bundle not present (git-lfs pull)")
 
 

@@ -24,10 +24,9 @@ from tolerances import (
     C_MOMENT_ARM_FD_WRAP,
 )
 
-from _paths import MODEL  # noqa: E402
-
+from _paths import MODEL, have  # noqa: E402
 pytestmark = pytest.mark.skipif(
-    not os.path.exists(MODEL),
+    not have(MODEL),
     reason="model not fetched -- run cornish-mtu-fetch-model",
 )
 

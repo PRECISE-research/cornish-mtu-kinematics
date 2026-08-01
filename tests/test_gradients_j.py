@@ -19,11 +19,11 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from _paths import SURROGATE  # noqa: E402
+from _paths import SURROGATE, have  # noqa: E402
 from tolerances import J_GRADIENT_REL  # noqa: E402
 
 pytestmark = pytest.mark.skipif(
-    not os.path.exists(SURROGATE),
+    not have(SURROGATE),
     reason="surrogate not trained -- run cornish-mtu-train (or git-lfs pull)",
 )
 

@@ -26,3 +26,31 @@ SAMPLES = os.path.join(BUNDLE, "samples.npz")
 
 #: sha256 of the reference Rajagopal2016.osim the shipped surrogate was trained on.
 RAJAGOPAL_SHA256 = "3f5c5f23e486073f2ad2aa4a4967ffe2fcdd582b1e355512bc54f70c36376bf4"
+
+
+#: The first bytes of a git-LFS pointer stub.
+_LFS_MAGIC = b"version https://git-lfs"
+
+
+def have(*paths) -> bool:
+    """True only if every path exists AND holds real content, not an LFS pointer.
+
+    `os.path.exists` is not enough and the difference is not cosmetic. A clone made
+    without git-LFS leaves a ~130-byte text stub in place of every `.pt` and `.npz`, so
+    `exists` returns True, the skip does not fire, and the test fails deep inside
+    `torch.load`. Measured on a `GIT_LFS_SKIP_SMUDGE=1` checkout of this repo: **43
+    failed, 16 errors**, from skip conditions whose own reason strings say
+    "(git-lfs pull)" -- they were written for exactly this case and could not detect it.
+
+    That is also the state a CI runner is in whenever LFS is not fetched, which is the
+    configuration this project's CI uses by default: the bundles are ~962 MB and
+    GitHub's free LFS bandwidth is 1 GB a month.
+    """
+    for path in paths:
+        try:
+            with open(path, "rb") as fh:
+                if fh.read(len(_LFS_MAGIC)) == _LFS_MAGIC:
+                    return False
+        except OSError:
+            return False
+    return True

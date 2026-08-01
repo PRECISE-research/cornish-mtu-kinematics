@@ -11,9 +11,8 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from _paths import SURROGATE  # noqa: E402
-
-pytestmark = pytest.mark.skipif(not os.path.exists(SURROGATE),
+from _paths import SURROGATE, have  # noqa: E402
+pytestmark = pytest.mark.skipif(not have(SURROGATE),
                                 reason="rajagopal2016 bundle not present (git-lfs pull)")
 
 

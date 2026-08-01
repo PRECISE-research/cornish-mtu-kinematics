@@ -1,0 +1,115 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:          # the `full` job is manual: it costs ~1 GB of LFS bandwidth
+  release:
+    types: [published]
+
+# Jobs are tiered by how much git-LFS payload they need. The bundles are ~962 MB and
+# GitHub's free LFS bandwidth is 1 GB a month, so fetching everything on every push would
+# exhaust the quota on the first day and then fail for a reason that has nothing to do
+# with the code.
+#
+# The coverage quoted on each job is MEASURED, by running the suite against a
+# `GIT_LFS_SKIP_SMUDGE=1` checkout of this repository -- not estimated.
+
+jobs:
+  # No LFS. Everything structural: r == -dL/dq, line-of-action unit norm, save/load
+  # round-trip, double-backward, robust training, the sampling plan, and the
+  # documentation-vs-card checks (cards are plain JSON, so they are present even when the
+  # weights are pointers).
+  #
+  # Measured: 61 passed, 99 skipped.
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install (CPU torch + package)
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e .[dev]
+      - name: Suite without model weights
+        # -rs lists what skipped. This job skips most of the suite by design, and a
+        # silent skip is indistinguishable from a pass.
+        run: pytest -q -rs
+
+  # Weights only. `models/**/*.pt` is 27 MB against 891 MB of samples, so this unlocks
+  # most of the suite for ~3% of the payload: the model API, the fused real-time
+  # evaluator, C++/Python conformance in both build modes, variant selection, registry.
+  #
+  # Measured: 128 passed, 32 skipped.
+  models:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Fetch weights only, not the 891 MB of samples
+        run: |
+          git lfs install --local
+          git lfs pull --include="models/**/*.pt"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install (CPU torch + package)
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e .[dev]
+      - name: Install Eigen (the C++ kernel is tested in both build modes)
+        run: sudo apt-get update && sudo apt-get install -y libeigen3-dev
+      - name: Suite with weights
+        run: pytest -q -rs
+
+  # Everything, including the 891 MB of samples: the accuracy re-measurement that checks
+  # each card against the weights shipped with it, report generation, and the Groups B/C
+  # battery. Manual and on release only, for the bandwidth.
+  #
+  # OpenSim is not installed on this runner, so the sampling and wrap-audit tests still
+  # skip; -rs lists them rather than hiding them.
+  full:
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'release'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install (CPU torch + package)
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e .[dev]
+      - name: Install Eigen
+        run: sudo apt-get update && sudo apt-get install -y libeigen3-dev
+      - name: Full suite
+        run: pytest -q -rs
+
+  # The package must build and its version must resolve: `pyproject.toml` reads the
+  # version from `cornish_mtu.__version__` through setuptools' dynamic hook, which can
+  # break without any test noticing.
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build a wheel and check its metadata
+        run: |
+          python -m pip install --upgrade pip build twine
+          python -m build
+          twine check dist/*
+          python -c "import glob, zipfile; w = glob.glob('dist/*.whl')[0]; z = zipfile.ZipFile(w); e = [n for n in z.namelist() if n.endswith('entry_points.txt')]; assert e, 'no console scripts in the wheel'; print(w); print(z.read(e[0]).decode())"

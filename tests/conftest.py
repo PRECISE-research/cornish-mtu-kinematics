@@ -11,26 +11,26 @@ import os
 import numpy as np
 import pytest
 
-from _paths import MODEL, SAMPLES, SURROGATE
+from _paths import MODEL, SAMPLES, SURROGATE, have
 
 
 @pytest.fixture(scope="session")
 def model_path():
-    if not os.path.exists(MODEL):
+    if not have(MODEL):
         pytest.skip("model not fetched -- run: cornish-mtu-fetch-model")
     return MODEL
 
 
 @pytest.fixture(scope="session")
 def surrogate_path():
-    if not os.path.exists(SURROGATE):
+    if not have(SURROGATE):
         pytest.skip("no surrogate bundle (git-lfs pull, or cornish-mtu-add-model)")
     return SURROGATE
 
 
 @pytest.fixture(scope="session")
 def samples_path():
-    if not os.path.exists(SAMPLES):
+    if not have(SAMPLES):
         pytest.skip("no samples (git-lfs pull, or cornish-mtu-sample)")
     return SAMPLES
 

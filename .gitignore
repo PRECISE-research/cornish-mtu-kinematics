@@ -21,8 +21,6 @@ models/*/Geometry/
 # Scratch / working data (not part of the package).
 data/
 
-# CI is left to the consumer; not tracked here.
-.github/
 
 # Claude Code project files -- local agent config, not part of the project.
 CLAUDE.md

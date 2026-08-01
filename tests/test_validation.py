@@ -12,10 +12,9 @@ import pytest
 pytest.importorskip("torch")
 pytest.importorskip("matplotlib")
 
-from _paths import CARD, SAMPLES, SURROGATE  # noqa: E402
-
+from _paths import CARD, SAMPLES, SURROGATE, have  # noqa: E402
 pytestmark = pytest.mark.skipif(
-    not (os.path.exists(SURROGATE) and os.path.exists(SAMPLES) and os.path.exists(CARD)),
+    not have(SURROGATE, SAMPLES, CARD),
     reason="rajagopal2016 bundle + samples not present (git-lfs pull)")
 
 
@@ -58,7 +57,7 @@ def test_live_per_muscle_panels(tmp_path):
     pytest.importorskip("cornish_mtu.opensim.env")  # skips if OpenSim/pyopensim absent
     from _paths import MODEL
 
-    if not os.path.exists(MODEL):
+    if not have(MODEL):
         pytest.skip("source .osim not fetched -- run cornish-mtu-fetch-model")
 
     from cornish_mtu.validation import generate_report

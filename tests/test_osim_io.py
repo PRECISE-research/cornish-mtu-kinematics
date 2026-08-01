@@ -44,9 +44,8 @@ def test_read_parses_a_hand_written_mot(tmp_path):
 
 # -- model methods (need the bundle) ----------------------------------------
 
-from _paths import SURROGATE  # noqa: E402
-
-needs_bundle = pytest.mark.skipif(not os.path.exists(SURROGATE),
+from _paths import SURROGATE, have  # noqa: E402
+needs_bundle = pytest.mark.skipif(not have(SURROGATE),
                                   reason="rajagopal2016 bundle not present (git-lfs pull)")
 
 

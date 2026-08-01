@@ -23,10 +23,9 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from _paths import CARD, SURROGATE  # noqa: E402
-
+from _paths import CARD, SURROGATE, have  # noqa: E402
 pytestmark = pytest.mark.skipif(
-    not os.path.exists(SURROGATE) or not os.path.exists(CARD),
+    not have(SURROGATE, CARD),
     reason="bundle not present (git-lfs pull)")
 
 #: Cornish et al. (2024), the tolerances every shipped tier claims to meet.
@@ -116,6 +115,13 @@ def test_the_declared_accuracy_matches_the_weights_that_ship(model_name):
     from cornish_mtu.validation import _angular_error_deg, _metrics
 
     bundle = bundle_dir(model_name)
+    # Re-measuring needs the SAMPLES, which are the large half of the LFS payload (891 MB
+    # against 27 MB of weights). CI fetches weights only on every push and the full set on
+    # release, so this skips there rather than failing -- the module guard covers the
+    # card and the weights, not this.
+    if not have(str(bundle / "samples.npz")):
+        pytest.skip(f"{model_name} samples.npz not fetched (git-lfs pull)")
+
     card = ModelCard.from_json(str(bundle / "card.json"))
     data = restrict_to_coordinates(load_dataset(str(bundle / "samples.npz")),
                                    list(card.coordinate_names))

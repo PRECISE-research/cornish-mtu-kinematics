@@ -1,0 +1,235 @@
+# Validation — `gait2392`
+
+Predicted vs OpenSim. **Aggregate** figures use the held-out split of the cached samples (engine-free); the **per-muscle length-vs-DOF** figures are live OpenSim sweeps at scale=1 with other coordinates held at their defaults. Figures follow Cornish et al. (2024).
+
+## Provenance
+
+- Source model: `gait2392.osim` (sha256 `9c28e8043cde…`)
+- OpenSim: version 4.5.2-2025-06-25-ee2f2a2, build date 14:03:28 Oct 23 2025
+- Muscles: 92 · Coordinates: 17 · Scale segments: 14
+
+### Training data
+
+- Samples: **120,000** total — 102,000 for training, 18,000 held out (15%, seed 20260721)
+- Poses: **400** per scaled model, Latin-hypercube sampled across each coordinate's range of motion
+- Anthropometric scaling: **300 scaled models**, per-segment factors spanning **0.850–1.150** (uniform per segment) over 14 segments
+- Network: 2×256 silu sub-networks per muscle group, 300 epochs
+
+Scale factors are sampled per segment and uniform within a segment (the same factor on x, y and z). The surrogate takes them as inputs, so a subject is represented by choosing them rather than by refitting.
+
+| segment | scale factor: min | median | max |
+|---|---|---|---|
+| `pelvis_x` | 0.851 | 1.000 | 1.149 |
+| `pelvis_y` | 0.850 | 1.000 | 1.149 |
+| `pelvis_z` | 0.850 | 1.000 | 1.150 |
+| `femur_r` | 0.850 | 1.000 | 1.150 |
+| `tibia_r` | 0.850 | 1.000 | 1.149 |
+| `talus_r` | 0.850 | 1.000 | 1.149 |
+| `calcn_r` | 0.850 | 1.000 | 1.149 |
+| `toes_r` | 0.850 | 1.000 | 1.150 |
+| `femur_l` | 0.851 | 1.000 | 1.149 |
+| `tibia_l` | 0.850 | 1.000 | 1.150 |
+| `talus_l` | 0.851 | 1.000 | 1.149 |
+| `calcn_l` | 0.850 | 1.000 | 1.150 |
+| `toes_l` | 0.851 | 1.000 | 1.149 |
+| `torso` | 0.850 | 1.000 | 1.149 |
+
+## Aggregate accuracy (held-out)
+
+Scored on 18,000 held-out samples (the full held-out split).
+
+Reported as Cornish et al. do: **MFE**, the median fitting error against OpenSim, with its interquartile range, in absolute units and as **%MFE** — the same error relative to the **range** the quantity spans over the sampled poses. Median rather than mean because these residuals are not normally distributed.
+
+| quantity | MFE (IQR) | %MFE (IQR) | reference %MFE |
+|---|---|---|---|
+| length | 0.097 (0.028–0.273) mm | 0.045% (0.015–0.142) | 0.10% (0.05–0.18) |
+| moment arm | 0.162 (0.053–0.481) mm | 0.208% (0.080–0.519) | 0.25% (0.11–0.47) |
+
+Line of action — an orientation error, so **not** normalised, measured as `atan2(|a×b|, a·b)`: **0.076°** (0.031–0.188°). Reference: 0.03–0.09° per attachment body.
+
+Tail behaviour, which the medians above deliberately do not show:
+
+| quantity | mean | p95 | max |
+|---|---|---|---|
+| length | 0.399 mm | 1.302 mm | 23.19 mm |
+| moment arm | 0.484 mm | 1.911 mm | 72.45 mm |
+
+A fraction of a percent of sampled poses are anatomically impossible, and OpenSim's muscle path degenerates there; those samples set `max` and inflate the mean, which is why the median is the headline and the mean is shown beside it. They also widen the peak-to-peak range that %MFE divides by — measured at 1.1–1.2× a robust (0.5–99.5 percentile) range — so %MFE here is flattered by roughly that factor relative to a model whose sampled grid contains no such poses.
+
+![surrogate vs OpenSim](validation/agreement.png)
+![per-muscle length RMSE](validation/per_muscle_rmse.png)
+![error distributions](validation/error_hist.png)
+
+## Line of action
+
+Surrogate mLOA vs OpenSim on the held-out split: **median 0.08°**, p95 0.54°. (An untrained loa head reads ~90°, i.e. random — this is the check that catches it.)
+
+![line of action](validation/loa_error_hist.png)
+![per-muscle mLOA error](validation/per_muscle_loa_error.png)
+
+## Per-muscle length & moment arm vs DOF (live OpenSim, scale=1)
+
+Surrogate (dashed) vs live OpenSim (solid), one column per spanned coordinate: **musculotendon length on top, moment arm below**. Other coordinates held at their defaults.
+
+<details><summary><b>group: hip_adduction_r, hip_flexion_r, hip_rotation_r</b> (20 muscles)</summary>
+
+![add_brev_r](validation/muscles/add_brev_r.png)
+![add_long_r](validation/muscles/add_long_r.png)
+![add_mag1_r](validation/muscles/add_mag1_r.png)
+![add_mag2_r](validation/muscles/add_mag2_r.png)
+![add_mag3_r](validation/muscles/add_mag3_r.png)
+![gem_r](validation/muscles/gem_r.png)
+![glut_max1_r](validation/muscles/glut_max1_r.png)
+![glut_max2_r](validation/muscles/glut_max2_r.png)
+![glut_max3_r](validation/muscles/glut_max3_r.png)
+![glut_med1_r](validation/muscles/glut_med1_r.png)
+![glut_med2_r](validation/muscles/glut_med2_r.png)
+![glut_med3_r](validation/muscles/glut_med3_r.png)
+![glut_min1_r](validation/muscles/glut_min1_r.png)
+![glut_min2_r](validation/muscles/glut_min2_r.png)
+![glut_min3_r](validation/muscles/glut_min3_r.png)
+![iliacus_r](validation/muscles/iliacus_r.png)
+![pect_r](validation/muscles/pect_r.png)
+![peri_r](validation/muscles/peri_r.png)
+![psoas_r](validation/muscles/psoas_r.png)
+![quad_fem_r](validation/muscles/quad_fem_r.png)
+
+</details>
+
+<details><summary><b>group: hip_adduction_l, hip_flexion_l, hip_rotation_l</b> (20 muscles)</summary>
+
+![add_brev_l](validation/muscles/add_brev_l.png)
+![add_long_l](validation/muscles/add_long_l.png)
+![add_mag1_l](validation/muscles/add_mag1_l.png)
+![add_mag2_l](validation/muscles/add_mag2_l.png)
+![add_mag3_l](validation/muscles/add_mag3_l.png)
+![gem_l](validation/muscles/gem_l.png)
+![glut_max1_l](validation/muscles/glut_max1_l.png)
+![glut_max2_l](validation/muscles/glut_max2_l.png)
+![glut_max3_l](validation/muscles/glut_max3_l.png)
+![glut_med1_l](validation/muscles/glut_med1_l.png)
+![glut_med2_l](validation/muscles/glut_med2_l.png)
+![glut_med3_l](validation/muscles/glut_med3_l.png)
+![glut_min1_l](validation/muscles/glut_min1_l.png)
+![glut_min2_l](validation/muscles/glut_min2_l.png)
+![glut_min3_l](validation/muscles/glut_min3_l.png)
+![iliacus_l](validation/muscles/iliacus_l.png)
+![pect_l](validation/muscles/pect_l.png)
+![peri_l](validation/muscles/peri_l.png)
+![psoas_l](validation/muscles/psoas_l.png)
+![quad_fem_l](validation/muscles/quad_fem_l.png)
+
+</details>
+
+<details><summary><b>group: hip_adduction_r, hip_flexion_r, hip_rotation_r, knee_angle_r</b> (7 muscles)</summary>
+
+![bifemlh_r](validation/muscles/bifemlh_r.png)
+![grac_r](validation/muscles/grac_r.png)
+![rect_fem_r](validation/muscles/rect_fem_r.png)
+![sar_r](validation/muscles/sar_r.png)
+![semimem_r](validation/muscles/semimem_r.png)
+![semiten_r](validation/muscles/semiten_r.png)
+![tfl_r](validation/muscles/tfl_r.png)
+
+</details>
+
+<details><summary><b>group: hip_adduction_l, hip_flexion_l, hip_rotation_l, knee_angle_l</b> (7 muscles)</summary>
+
+![bifemlh_l](validation/muscles/bifemlh_l.png)
+![grac_l](validation/muscles/grac_l.png)
+![rect_fem_l](validation/muscles/rect_fem_l.png)
+![sar_l](validation/muscles/sar_l.png)
+![semimem_l](validation/muscles/semimem_l.png)
+![semiten_l](validation/muscles/semiten_l.png)
+![tfl_l](validation/muscles/tfl_l.png)
+
+</details>
+
+<details><summary><b>group: ankle_angle_r, subtalar_angle_r</b> (6 muscles)</summary>
+
+![per_brev_r](validation/muscles/per_brev_r.png)
+![per_long_r](validation/muscles/per_long_r.png)
+![per_tert_r](validation/muscles/per_tert_r.png)
+![soleus_r](validation/muscles/soleus_r.png)
+![tib_ant_r](validation/muscles/tib_ant_r.png)
+![tib_post_r](validation/muscles/tib_post_r.png)
+
+</details>
+
+<details><summary><b>group: ankle_angle_l, subtalar_angle_l</b> (6 muscles)</summary>
+
+![per_brev_l](validation/muscles/per_brev_l.png)
+![per_long_l](validation/muscles/per_long_l.png)
+![per_tert_l](validation/muscles/per_tert_l.png)
+![soleus_l](validation/muscles/soleus_l.png)
+![tib_ant_l](validation/muscles/tib_ant_l.png)
+![tib_post_l](validation/muscles/tib_post_l.png)
+
+</details>
+
+<details><summary><b>group: lumbar_bending, lumbar_extension, lumbar_rotation</b> (6 muscles)</summary>
+
+![ercspn_l](validation/muscles/ercspn_l.png)
+![ercspn_r](validation/muscles/ercspn_r.png)
+![extobl_l](validation/muscles/extobl_l.png)
+![extobl_r](validation/muscles/extobl_r.png)
+![intobl_l](validation/muscles/intobl_l.png)
+![intobl_r](validation/muscles/intobl_r.png)
+
+</details>
+
+<details><summary><b>group: knee_angle_r</b> (4 muscles)</summary>
+
+![bifemsh_r](validation/muscles/bifemsh_r.png)
+![vas_int_r](validation/muscles/vas_int_r.png)
+![vas_lat_r](validation/muscles/vas_lat_r.png)
+![vas_med_r](validation/muscles/vas_med_r.png)
+
+</details>
+
+<details><summary><b>group: ankle_angle_r, mtp_angle_r, subtalar_angle_r</b> (4 muscles)</summary>
+
+![ext_dig_r](validation/muscles/ext_dig_r.png)
+![ext_hal_r](validation/muscles/ext_hal_r.png)
+![flex_dig_r](validation/muscles/flex_dig_r.png)
+![flex_hal_r](validation/muscles/flex_hal_r.png)
+
+</details>
+
+<details><summary><b>group: knee_angle_l</b> (4 muscles)</summary>
+
+![bifemsh_l](validation/muscles/bifemsh_l.png)
+![vas_int_l](validation/muscles/vas_int_l.png)
+![vas_lat_l](validation/muscles/vas_lat_l.png)
+![vas_med_l](validation/muscles/vas_med_l.png)
+
+</details>
+
+<details><summary><b>group: ankle_angle_l, mtp_angle_l, subtalar_angle_l</b> (4 muscles)</summary>
+
+![ext_dig_l](validation/muscles/ext_dig_l.png)
+![ext_hal_l](validation/muscles/ext_hal_l.png)
+![flex_dig_l](validation/muscles/flex_dig_l.png)
+![flex_hal_l](validation/muscles/flex_hal_l.png)
+
+</details>
+
+<details><summary><b>group: ankle_angle_r, knee_angle_r, subtalar_angle_r</b> (2 muscles)</summary>
+
+![lat_gas_r](validation/muscles/lat_gas_r.png)
+![med_gas_r](validation/muscles/med_gas_r.png)
+
+</details>
+
+<details><summary><b>group: ankle_angle_l, knee_angle_l, subtalar_angle_l</b> (2 muscles)</summary>
+
+![lat_gas_l](validation/muscles/lat_gas_l.png)
+![med_gas_l](validation/muscles/med_gas_l.png)
+
+</details>
+
+## Known limitation
+
+Typical accuracy is excellent (see the median above), but the worst-case error is larger and concentrated in two places: **wrapping muscles** at range-of-motion extremes (where the surrogate smooths OpenSim's wrapping discontinuities rather than reproducing them), and **thinly-sampled corners** of a high-DOF coordinate space. The per-muscle RMSE figure identifies which muscles dominate for this model; more training poses shrink the sampling tail.
+
+_Notes: Built by cornish-mtu-add-model._

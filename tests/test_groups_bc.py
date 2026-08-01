@@ -33,13 +33,12 @@ from tolerances import (  # noqa: E402
     C_MOMENT_ARM_REL,
 )
 
-from _paths import MODEL, SURROGATE  # noqa: E402
-
+from _paths import MODEL, SURROGATE, have  # noqa: E402
 pytestmark = [
-    pytest.mark.skipif(not os.path.exists(MODEL),
+    pytest.mark.skipif(not have(MODEL),
                        reason="model not fetched -- run cornish-mtu-fetch-model"),
     pytest.mark.skipif(
-        not os.path.exists(SURROGATE),
+        not have(SURROGATE),
         reason="no trained surrogate -- run cornish-mtu-train (or git-lfs pull)",
     ),
 ]
