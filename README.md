@@ -239,11 +239,12 @@ build modes on every shipped model.
 
 ## Performance
 
-Over a trial, batched, the surrogate is **~60x faster than OpenSim** for length and moment
-arms: 0.26 s against 17.14 s for 10 s of continuously varying coordinates at 100 Hz on one
-core (`rajagopal2016`, 80 muscles, 210 muscle-coordinate pairs). Reproduce with
-`python benchmarks/speed.py`. Almost all of OpenSim's cost is `computeMomentArm`, about
-80 µs per muscle-coordinate pair because each is solved separately; the surrogate
+Over a trial, batched, the surrogate is **~70x faster than OpenSim** for length and moment
+arms: 0.22 s against 15.0 s for 10 s of continuously varying coordinates at 100 Hz on one
+core (`rajagopal2016`, 80 muscles, 198 muscle-coordinate pairs). Reproduce with
+`python benchmarks/speed.py`; it is a live timing, so expect it to vary by a few percent
+between runs and machines. Almost all of OpenSim's cost is `computeMomentArm`, about
+74 µs per muscle-coordinate pair because each is solved separately; the surrogate
 differentiates its length head instead, so the derivative rather than the length is what
 this approach accelerates.
 
