@@ -166,9 +166,24 @@
       "moment_arm_mfe_pct": 0.1135,
       "meets_reference": true,
       "latency_ms": {
-        "cpp_eigen": 0.379,
-        "cpp_plain": 1.092,
-        "python_fused": 0.74
+        "cpp_eigen": {
+          "mean": 0.3994,
+          "std": 0.037,
+          "p50": 0.3812,
+          "p99": 0.4755
+        },
+        "cpp_plain": {
+          "mean": 1.1608,
+          "std": 0.1519,
+          "p50": 1.131,
+          "p99": 1.4638
+        },
+        "python_fused": {
+          "mean": 0.817,
+          "std": 0.0456,
+          "p50": 0.805,
+          "p99": 1.035
+        }
       },
       "note": "Default. Most accurate; use for analysis, calibration and training."
     },
@@ -180,9 +195,24 @@
       "moment_arm_mfe_pct": 0.1723,
       "meets_reference": true,
       "latency_ms": {
-        "cpp_eigen": 0.117,
-        "cpp_plain": 0.267,
-        "python_fused": 0.337
+        "cpp_eigen": {
+          "mean": 0.1235,
+          "std": 0.0128,
+          "p50": 0.1187,
+          "p99": 0.1723
+        },
+        "cpp_plain": {
+          "mean": 0.2849,
+          "std": 0.036,
+          "p50": 0.2705,
+          "p99": 0.3945
+        },
+        "python_fused": {
+          "mean": 0.3775,
+          "std": 0.024,
+          "p50": 0.3728,
+          "p99": 0.4509
+        }
       },
       "note": "Real-time default. Moment arm at 69% of the reference budget."
     },
@@ -194,9 +224,24 @@
       "moment_arm_mfe_pct": 0.2398,
       "meets_reference": true,
       "latency_ms": {
-        "cpp_eigen": 0.043,
-        "cpp_plain": 0.085,
-        "python_fused": 0.223
+        "cpp_eigen": {
+          "mean": 0.0447,
+          "std": 0.0057,
+          "p50": 0.0431,
+          "p99": 0.0764
+        },
+        "cpp_plain": {
+          "mean": 0.0886,
+          "std": 0.0083,
+          "p50": 0.0855,
+          "p99": 0.1284
+        },
+        "python_fused": {
+          "mean": 0.2577,
+          "std": 0.0316,
+          "p50": 0.2448,
+          "p99": 0.3571
+        }
       },
       "note": "Lowest latency, and the tightest margin shipped: the moment arm is at 96% of the 0.25% budget. Verify against your own tolerance."
     }

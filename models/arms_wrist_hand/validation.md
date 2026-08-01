@@ -36,11 +36,11 @@ Scale factors are sampled per segment and uniform within a segment (the same fac
 
 | variant | network | length %MFE | moment arm %MFE | C++ +Eigen (ms) | C++ plain (ms) | Python fused (ms) |
 |---|---|---|---|---|---|---|
-| `accurate` | 256×2 | 0.0113 | 0.1135 | 0.379 | 1.092 | 0.740 |
-| `fast` | 128×2 | 0.0160 | 0.1723 | 0.117 | 0.267 | 0.337 |
-| `extreme` | 64×2 | 0.0220 | 0.2398 | 0.043 | 0.085 | 0.223 |
+| `accurate` | 256×2 | 0.0113 | 0.1135 | 0.399 ± 0.037 | 1.161 ± 0.152 | 0.817 ± 0.046 |
+| `fast` | 128×2 | 0.0160 | 0.1723 | 0.123 ± 0.013 | 0.285 ± 0.036 | 0.378 ± 0.024 |
+| `extreme` | 64×2 | 0.0220 | 0.2398 | 0.045 ± 0.006 | 0.089 ± 0.008 | 0.258 ± 0.032 |
 
-Latency is one pose, single pinned core, p50 of 20000 frames.
+Latency is one pose on a single pinned core, mean ± standard deviation over 20000 frames. The distribution is right-skewed, so the p99 is the figure a real-time budget must accommodate: `accurate` 0.475 ms, `fast` 0.172 ms, `extreme` 0.076 ms.
 
 - `accurate`: Default. Most accurate; use for analysis, calibration and training.
 - `fast`: Real-time default. Moment arm at 69% of the reference budget.

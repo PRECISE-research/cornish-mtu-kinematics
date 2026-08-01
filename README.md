@@ -251,15 +251,15 @@ package is not the faster option.
 
 One pose at a time, `rajagopal2016`, one pinned core, p50:
 
-| single frame, length + moment arm | `accurate` | `fast` | `extreme` |
+| single frame, length + moment arm (ms) | `accurate` | `fast` | `extreme` |
 |---|---|---|---|
 | `model.length(q)` + `model.moment_arms(q)` | 8.53 ms | | |
 | `model.kinematics(q)` | 2.22 ms | | |
-| RealtimeEvaluator | 0.379 ms | 0.273 ms | 0.212 ms |
-| C++ header, no Eigen | 0.844 ms | 0.226 ms | 0.074 ms |
-| **C++ header, with Eigen** | **0.313 ms** | **0.093 ms** | **0.033 ms** |
+| RealtimeEvaluator | 0.610 ± 0.037 | 0.322 ± 0.029 | 0.228 ± 0.013 |
+| C++ header, no Eigen | 0.882 ± 0.045 | 0.231 ± 0.023 | 0.079 ± 0.004 |
+| **C++ header, with Eigen** | **0.316 ± 0.009** | **0.094 ± 0.006** | **0.033 ± 0.003** |
 
-Design against the p99 rather than the median: 0.34, 0.13 and 0.04 ms for the three tiers.
+Latency is mean ± standard deviation over 20000 frames. The distribution is right-skewed, so design against the p99 rather than the mean: 0.358, 0.110 and 0.049 ms for the three tiers.
 Per-model figures are in each validation report.
 
 ## Building a new model

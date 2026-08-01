@@ -5,10 +5,12 @@
 //
 //   g++ -O3 -march=native -I <eigen> -I cpp cpp/check.cpp -o check
 //   ./check model.cmtu           < poses.txt      # one line per pose -> lmt + arms
-//   ./check model.cmtu --bench                    # p50/p99 per frame
+//   ./check model.cmtu --bench                    # mean/std/p50/p90/p99 per frame
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <numeric>
 #include <cstdio>
 #include <cstdlib>
 #include <iostream>
@@ -41,9 +43,20 @@ int main(int argc, char** argv) {
             const auto b = std::chrono::high_resolution_clock::now();
             t.push_back(std::chrono::duration<double, std::milli>(b - a).count());
         }
+        // Mean and standard deviation alongside the percentiles. The distribution is
+        // right-skewed -- a preempted frame costs far more than a fast one saves -- so the
+        // std is inflated by the tail and the mean sits above the median. Both are
+        // reported because the mean+std pair is what a reader expects, and p99 is what a
+        // real-time budget must actually accommodate.
+        const double mean = std::accumulate(t.begin(), t.end(), 0.0) / t.size();
+        double variance = 0.0;
+        for (const double sample : t) variance += (sample - mean) * (sample - mean);
+        const double stdev = std::sqrt(variance / static_cast<double>(t.size() - 1));
+
         std::sort(t.begin(), t.end());
-        std::printf("p50 %.4f ms  p90 %.4f  p99 %.4f  (%zu muscles, width %zu x depth %zu)\n",
-                    t[N / 2], t[static_cast<std::size_t>(N * 0.90)],
+        std::printf("mean %.4f ms  std %.4f  p50 %.4f  p90 %.4f  p99 %.4f  "
+                    "(%zu muscles, width %zu x depth %zu)\n",
+                    mean, stdev, t[N / 2], t[static_cast<std::size_t>(N * 0.90)],
                     t[static_cast<std::size_t>(N * 0.99)],
                     nm, model.width(), model.depth());
         return 0;

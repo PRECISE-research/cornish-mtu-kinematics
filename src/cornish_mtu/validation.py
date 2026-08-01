@@ -189,7 +189,8 @@ def line_of_action_error(name: str, limit: int | None = None) -> dict:
 
 def generate_report(name: str, out_dir: str | None = None, max_scatter: int = 6000,
                     seed: int = 0, limit: int | None = None, live: bool = True,
-                    live_muscles=None, live_n: int = 60) -> str:
+                    live_muscles=None, live_n: int = 60,
+                    fresh_sweeps: bool = False) -> str:
     """Build `validation.md` + plots for a model bundle. Returns the report path.
 
     `limit` caps the held-out rows evaluated (tests use it). `live` toggles the
@@ -269,7 +270,8 @@ def generate_report(name: str, out_dir: str | None = None, max_scatter: int = 60
     if live and os.path.exists(osim_path):
         try:
             _plot_per_muscle(model, data, osim_path, plot_dir, plt,
-                             muscles=live_muscles, n=live_n)
+                             muscles=live_muscles, n=live_n,
+                             fresh_sweeps=fresh_sweeps)
             live_done = True
         except Exception as exc:  # noqa: BLE001 -- report, don't crash the whole report
             live_note = f"live per-muscle section skipped: {exc}"
@@ -475,7 +477,64 @@ def _group_spanned_mask(model) -> np.ndarray:
     return mask
 
 
-def _plot_per_muscle(model, data, osim_path, plot_dir, plt, muscles=None, n=60):
+def _file_sha256(path: str) -> str:
+    """Digest of the source model, so a cache cannot outlive the model it describes."""
+    import hashlib
+
+    digest = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _sweep_cache(model, osim_path, plot_dir, muscle_names, coordinate_names, mask, n):
+    """The by-coordinate OpenSim sweep, cached beside the figures.
+
+    Sweeping is the expensive half of a report: 60 poses per coordinate through OpenSim's
+    path solver, for every muscle. Nothing about it depends on the surrogate or on how the
+    figures are drawn, yet it was recomputed on every regeneration, so changing an axis
+    label cost a full re-sweep of every muscle. The arrays are cached here and reused when
+    the source model and the sweep shape are unchanged.
+
+    Keyed on the model's sha256 and on `n`: a different `.osim`, or a different sweep
+    density, is different data and must not be silently reused. Delete the file, or pass
+    `fresh_sweeps=True`, to force a re-sweep.
+    """
+    from cornish_mtu.opensim.reference import sweep_by_coordinate
+
+    path = os.path.join(plot_dir, "sweeps.npz")
+    digest = _file_sha256(osim_path)
+    if os.path.exists(path):
+        blob = np.load(path, allow_pickle=False)
+        same = (str(blob["model_sha256"]) == digest and int(blob["n"]) == n
+                and list(blob["coordinate_names"]) == list(coordinate_names)
+                and list(blob["muscle_names"]) == list(muscle_names))
+        if same:
+            sweeps = {c: {"q": blob[f"q::{c}"], "lmt": blob[f"lmt::{c}"],
+                          "moment_arm": blob[f"arm::{c}"],
+                          "muscles": [str(x) for x in blob[f"mus::{c}"]]}
+                      for c in coordinate_names}
+            defaults = dict(zip(coordinate_names, blob["defaults"]))
+            return sweeps, defaults, True
+
+    sweeps, defaults = sweep_by_coordinate(osim_path, coordinate_names, muscle_names,
+                                           mask, n=n)
+    store = {"model_sha256": np.array(digest), "n": np.array(n),
+             "coordinate_names": np.array(coordinate_names),
+             "muscle_names": np.array(muscle_names),
+             "defaults": np.array([defaults[c] for c in coordinate_names], dtype=float)}
+    for c in coordinate_names:
+        store[f"q::{c}"] = np.asarray(sweeps[c]["q"])
+        store[f"lmt::{c}"] = np.asarray(sweeps[c]["lmt"])
+        store[f"arm::{c}"] = np.asarray(sweeps[c]["moment_arm"])
+        store[f"mus::{c}"] = np.array(sweeps[c]["muscles"])
+    np.savez_compressed(path, **store)
+    return sweeps, defaults, False
+
+
+def _plot_per_muscle(model, data, osim_path, plot_dir, plt, muscles=None, n=60,
+                     fresh_sweeps=False):
     """One PNG per muscle: length (top row) and moment arm (bottom row) vs each spanned DOF.
 
     Surrogate overlaid on a live-OpenSim single-scale sweep, one column per coordinate the
@@ -483,17 +542,46 @@ def _plot_per_muscle(model, data, osim_path, plot_dir, plt, muscles=None, n=60):
     `moment_arm`) and the surrogate's own `length` / `moment_arms`, so there is no extra
     OpenSim work for the moment-arm row.
     """
-    from cornish_mtu.opensim.reference import sweep_by_coordinate
-
     coordinate_names = list(model.coordinate_names)
     muscle_names = list(model.muscle_names)
     mask = _group_spanned_mask(model)
 
-    sweeps, defaults = sweep_by_coordinate(osim_path, coordinate_names, muscle_names, mask, n=n)
+    if fresh_sweeps:
+        cache = os.path.join(plot_dir, "sweeps.npz")
+        if os.path.exists(cache):
+            os.remove(cache)
+    sweeps, defaults, reused = _sweep_cache(model, osim_path, plot_dir, muscle_names,
+                                            coordinate_names, mask, n)
+    print("  per-muscle sweeps: "
+          + ("reused from cache (no OpenSim)" if reused else "computed and cached"))
     default_vec = np.array([defaults[c] for c in coordinate_names], dtype=float)
 
     muscles_dir = os.path.join(plot_dir, "muscles")
     os.makedirs(muscles_dir, exist_ok=True)
+
+    # Evaluate the surrogate ONCE per coordinate, not once per (muscle, panel). The grid
+    # depends only on which coordinate is being swept, and every call returns all muscles,
+    # so the per-muscle version recomputed the same 60-pose grid up to eighty times --
+    # measured at 3.75 s per figure, which was the whole cost of a report and had nothing
+    # to do with OpenSim or with matplotlib.
+    predicted = {}
+    for ci, cname in enumerate(coordinate_names):
+        qv = sweeps[cname]["q"]
+        grid = np.tile(default_vec, (len(qv), 1))
+        grid[:, ci] = qv
+        predicted[ci] = model.kinematics(grid)          # one forward for both quantities
+
+    # Plot rotational coordinates in DEGREES. The model works in radians and the
+    # surrogate is fed radians throughout; this is a presentation choice, because a hip
+    # angle reads as 30 deg to anyone in the field and as 0.52 to nobody. Translational
+    # coordinates stay in metres, which is why the unit comes from the card's motion type
+    # rather than being applied to every axis alike.
+    motion_types = dict(model.card.coordinate_motion_types)
+
+    def axis_units(name):
+        if motion_types.get(name, "rotational") == "rotational":
+            return np.degrees, "deg"
+        return (lambda v: v), "m"
 
     for muscle in (muscles or muscle_names):
         mi = muscle_names.index(muscle)
@@ -507,25 +595,27 @@ def _plot_per_muscle(model, data, osim_path, plot_dir, plt, muscles=None, n=60):
             sweep = sweeps[cname]
             col = sweep["muscles"].index(muscle)
             qv = sweep["q"]
-            grid = np.tile(default_vec, (len(qv), 1))
-            grid[:, ci] = qv
+            pred_lmt, pred_arms = predicted[ci]
+            convert, unit = axis_units(cname)
+            qplot = convert(qv)          # the surrogate still receives qv, in radians
 
             # top: length
             ax_l = axes[0][panel]
-            ax_l.plot(qv, sweep["lmt"][:, col], "-", color="#4c72b0", lw=2.4, label="OpenSim")
-            ax_l.plot(qv, model.length(grid)[:, mi], "--", color="#c44e52", lw=1.6,
+            ax_l.plot(qplot, sweep["lmt"][:, col], "-", color="#4c72b0", lw=2.4,
+                      label="OpenSim")
+            ax_l.plot(qplot, pred_lmt[:, mi], "--", color="#c44e52", lw=1.6,
                       label="surrogate")
-            ax_l.set_xlabel(f"{cname} (rad)")
+            ax_l.set_xlabel(f"{cname} ({unit})")
             if panel == 0:
                 ax_l.set_ylabel("length (m)")
                 ax_l.legend(fontsize=7)
 
             # bottom: moment arm about the same coordinate
             ax_r = axes[1][panel]
-            ax_r.plot(qv, sweep["moment_arm"][:, col], "-", color="#4c72b0", lw=2.4)
-            ax_r.plot(qv, model.moment_arms(grid)[:, mi, ci], "--", color="#c44e52", lw=1.6)
+            ax_r.plot(qplot, sweep["moment_arm"][:, col], "-", color="#4c72b0", lw=2.4)
+            ax_r.plot(qplot, pred_arms[:, mi, ci], "--", color="#c44e52", lw=1.6)
             ax_r.axhline(0.0, color="0.7", lw=0.6)
-            ax_r.set_xlabel(f"{cname} (rad)")
+            ax_r.set_xlabel(f"{cname} ({unit})")
             if panel == 0:
                 ax_r.set_ylabel("moment arm (m)")
         fig.suptitle(muscle, fontsize=10)
@@ -562,15 +652,30 @@ def _variant_table(card) -> list:
         latency = spec.get("latency_ms", {})
 
         def ms(key):
+            """mean +/- std, the pair a reader expects for a timing."""
             value = latency.get(key)
-            return f"{value:.3f}" if value is not None else "-"
+            if value is None:
+                return "-"
+            if isinstance(value, dict):
+                return f"{value['mean']:.3f} ± {value['std']:.3f}"
+            return f"{value:.3f}"
 
         lines.append(
             f"| `{label}` | {spec.get('width', '?')}×{spec.get('depth', '?')} "
             f"| {spec.get('length_mfe_pct', float('nan')):.4f} "
             f"| {spec.get('moment_arm_mfe_pct', float('nan')):.4f} "
             f"| {ms('cpp_eigen')} | {ms('cpp_plain')} | {ms('python_fused')} |")
-    lines += ["", "Latency is one pose, single pinned core, p50 of 20000 frames.", ""]
+    tails = [(label, spec.get("latency_ms", {}).get("cpp_eigen"))
+             for label, spec in variants.items()]
+    tails = [(label, v) for label, v in tails if isinstance(v, dict)]
+    lines += [
+        "",
+        "Latency is one pose on a single pinned core, mean ± standard deviation over "
+        "20000 frames. The distribution is right-skewed, so the p99 is the figure a "
+        "real-time budget must accommodate: "
+        + ", ".join(f"`{label}` {v['p99']:.3f} ms" for label, v in tails) + ".",
+        "",
+    ]
     lines += [f"- `{label}`: {spec['note']}"
               for label, spec in variants.items() if spec.get("note")]
     lines += [

@@ -64,8 +64,9 @@ def test_the_readme_latency_table_matches_the_cards():
             f"row {label!r} has {len(cells)} figures for {len(tiers)} tiers: {cells}")
 
         for tier, cell in zip(tiers, cells):
-            claimed = float(cell)
-            measured = variants[tier]["latency_ms"][key]
+            # Cells read "0.309 ± 0.011"; the mean is what the card must agree with.
+            claimed = float(cell.split("±")[0].strip())
+            measured = variants[tier]["latency_ms"][key]["mean"]
             assert claimed == pytest.approx(measured, abs=0.002), (
                 f"README says {label} / {tier} = {claimed} ms, "
                 f"card says {measured} ms")
@@ -77,12 +78,14 @@ def test_the_readme_p99_figures_are_not_below_the_p50():
     Cheap, but it is exactly the kind of transposition that survives review.
     """
     text = _readme()
-    match = re.search(r"Design against the p99[^.]*?:(.+?)ms", text, re.DOTALL)
+    match = re.search(r"design against the p99[^.]*?:(.+?)ms", text,
+                      re.DOTALL | re.IGNORECASE)
     assert match, "the p99 sentence was not found; update this test if it was reworded"
 
     quoted = [float(v) for v in re.findall(r"\d+\.\d+", match.group(1))]
     variants = _card("rajagopal2016")["variants"]
-    p50s = [variants[t]["latency_ms"]["cpp_eigen"] for t in ("accurate", "fast", "extreme")]
+    p50s = [variants[t]["latency_ms"]["cpp_eigen"]["p50"]
+            for t in ("accurate", "fast", "extreme")]
     assert len(quoted) == len(p50s), f"expected {len(p50s)} p99 figures, found {quoted}"
     for p99, p50 in zip(quoted, p50s):
         assert p99 >= p50, f"quoted p99 {p99} ms is below the card's p50 {p50} ms"
@@ -99,7 +102,13 @@ def test_every_card_latency_figure_is_present_for_every_tier(name):
         latency = spec.get("latency_ms", {})
         for key in ("cpp_eigen", "cpp_plain", "python_fused"):
             assert key in latency, f"{name}/{tier} has no measured {key}"
-            assert latency[key] > 0, f"{name}/{tier} {key} is not a positive time"
+            entry = latency[key]
+            for stat in ("mean", "std", "p50", "p99"):
+                assert stat in entry, f"{name}/{tier} {key} has no {stat}"
+            assert entry["mean"] > 0, f"{name}/{tier} {key} mean is not a positive time"
+            assert entry["std"] >= 0, f"{name}/{tier} {key} std is negative"
+            assert entry["p99"] >= entry["p50"], (
+                f"{name}/{tier} {key}: p99 {entry['p99']} below p50 {entry['p50']}")
 
 
 def test_the_readme_quotes_no_model_specific_tier_tables():
