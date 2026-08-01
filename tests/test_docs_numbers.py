@@ -91,7 +91,18 @@ def test_the_readme_p99_figures_are_not_below_the_p50():
         assert p99 >= p50, f"quoted p99 {p99} ms is below the card's p50 {p50} ms"
 
 
-@pytest.mark.parametrize("name", ["rajagopal2016", "arms_wrist_hand"])
+def _bundles():
+    """Every discoverable bundle, so a new model cannot ship unmeasured.
+
+    Was a hardcoded pair, which is how `arm26` reached a commit with a card carrying
+    `moment_arm_mae_m: NaN` and `moment_arm_max_m: 0.0` without any test objecting.
+    """
+    import cornish_mtu
+
+    return cornish_mtu.available_models()
+
+
+@pytest.mark.parametrize("name", _bundles())
 def test_every_card_latency_figure_is_present_for_every_tier(name):
     """A tier missing a figure means an unmeasured configuration, not a default.
 
@@ -120,3 +131,53 @@ def test_the_readme_quotes_no_model_specific_tier_tables():
     assert "| `accurate` (default) |" not in text, (
         "a per-model tier table is back in the README; it belongs in the validation "
         "report, which generates it from the card")
+
+
+@pytest.mark.parametrize("name", _bundles())
+def test_no_card_reports_a_non_finite_or_zero_accuracy_figure(name):
+    """A card is the package's accuracy claim; NaN or a zero maximum is not a claim.
+
+    arm26's card shipped `moment_arm_mae_m: NaN` and `moment_arm_max_m: 0.0` from a
+    `evaluate` that summed over targets OpenSim had not supplied. The NaN was at least
+    visible. The zero was not: `max(0.0, nan)` returns 0.0, so a poisoned maximum reads as
+    a perfect one, and "maximum moment-arm error: 0.000 mm" is a claim no fitted model can
+    honestly make.
+
+    Both halves are asserted, because only checking `isfinite` would have passed the more
+    misleading of the two.
+    """
+    import math
+
+    card = _card(name)
+    for scope, metrics in [("top-level", card.get("metrics", {}))] + [
+            (tier, spec.get("metrics", {}))
+            for tier, spec in card.get("variants", {}).items()]:
+        for key, value in metrics.items():
+            if not isinstance(value, (int, float)) or isinstance(value, bool):
+                continue
+            assert math.isfinite(value), f"{name} {scope}: {key} is {value}"
+            if key.endswith(("_max_m", "_p95_m", "_mae_m")):
+                assert value > 0.0, (
+                    f"{name} {scope}: {key} is exactly {value}, which no fitted model "
+                    "achieves -- this is the signature of a NaN swallowed by max()")
+
+
+def test_the_readme_lists_every_shipped_model():
+    """A bundle absent from the README is a bundle nobody knows ships.
+
+    Both places are checked: the `available_models()` output in Quick start, which a
+    reader will compare against their own console, and the model table, which is where
+    they look for what exists. `arm26` was added to neither on its first commit.
+    """
+    import cornish_mtu
+
+    text = _readme()
+    models = cornish_mtu.available_models()
+
+    quoted = re.search(r"available_models\(\)\s*#\s*(\[[^\]]*\])", text)
+    assert quoted, "the available_models() example was not found in the README"
+    assert eval(quoted.group(1)) == models, (  # noqa: S307 - a literal list in our own docs
+        f"README shows {quoted.group(1)}, package ships {models}")
+
+    for name in models:
+        assert f"| `{name}` |" in text, f"{name} is not a row in the README model table"

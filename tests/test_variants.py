@@ -33,8 +33,21 @@ pytestmark = pytest.mark.skipif(
 REFERENCE_LENGTH_PCT = 0.10
 REFERENCE_MOMENT_ARM_PCT = 0.25
 
-#: Models shipping tiers. A new model's tiers are covered by adding it here.
-TIERED = ["rajagopal2016", "arms_wrist_hand"]
+def _tiered_models():
+    """Every discoverable bundle shipping more than the default tier.
+
+    Discovered, not listed. The hardcoded pair this replaces meant `arm26` shipped with
+    no tier coverage at all and nothing said so: the suite stayed green because it was
+    not looking. A bundle now earns coverage by existing.
+    """
+    import cornish_mtu
+
+    return [name for name in cornish_mtu.available_models()
+            if len(cornish_mtu.available_variants(name)) > 1]
+
+
+#: Models shipping tiers, discovered at collection time.
+TIERED = _tiered_models()
 
 
 @pytest.mark.parametrize("model_name", TIERED)

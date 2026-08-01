@@ -36,7 +36,7 @@ needed to build a new surrogate or regenerate the live part of a validation repo
 import cornish_mtu
 import numpy as np
 
-cornish_mtu.available_models()          # ['arms_wrist_hand', 'rajagopal2016']
+cornish_mtu.available_models()          # ['arm26', 'arms_wrist_hand', 'rajagopal2016']
 model = cornish_mtu.load_model("rajagopal2016")
 
 # Array order, also as get_coordinate_names() etc.
@@ -118,6 +118,7 @@ on `CORNISH_MTU_MODELS`, and from runtime `register_model(name, path)` calls.
 |---|---|---|---|---|---|
 | `rajagopal2016` | 80 | 10 (lower limb) | 16: per-segment, pelvis per-axis | Rajagopal et al. (2016) full-body model | [report](models/rajagopal2016/validation.md) |
 | `arms_wrist_hand` | 43 | 23 (wrist + hand) | 10 grouped segments | ARMS Wrist & Hand Model v4.3 | [report](models/arms_wrist_hand/validation.md) |
+| `arm26` | 6 | 2 (shoulder + elbow) | 3 per-segment | OpenSim example arm model | [report](models/arm26/validation.md) |
 
 How a model was sampled, why its scale factors are grouped as they are, and its known
 limitations are documented in its own validation report and provenance file.
