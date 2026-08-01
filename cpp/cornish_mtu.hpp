@@ -6,13 +6,16 @@
 // option.
 //
 // Measured on one core, rajagopal2016 (80 muscles), length and moment arm together,
-// p50 of 20000 frames. Each row is the same network as the column it sits in:
+// MEAN of 20000 frames. Each row is the same network as the column it sits in. These
+// figures come from models/rajagopal2016/card.json and are checked against it by
+// tests/test_docs_numbers.py, because the numbers here went stale once already: they
+// predated the per-axis pelvis retrain, which changed the input width:
 //
 //     ms per frame                   256x2      128x2       64x2
 //     Python, MtuModel.kinematics    2.22        -           -
-//     Python, RealtimeEvaluator      0.595       0.296       0.207
-//     this header, no Eigen          0.829       0.226       0.076
-//     this header, with Eigen        0.305       0.094       0.033
+//     Python, RealtimeEvaluator      0.610       0.322       0.228
+//     this header, no Eigen          0.882       0.231       0.079
+//     this header, with Eigen        0.316       0.094       0.033
 //
 // Usage:
 //

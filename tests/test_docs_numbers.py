@@ -272,3 +272,32 @@ def test_every_command_the_readme_documents_is_an_installed_entry_point():
     missing = documented - declared
     assert not missing, (
         f"the README documents {sorted(missing)}, which pip does not install")
+
+
+def test_the_cpp_header_perf_block_matches_the_card():
+    """The header's table is documentation too, and nothing parsed it.
+
+    Its figures went stale once already -- measured before the per-axis pelvis retrain
+    changed the input width, so they described a network the package no longer ships. A
+    C++ user reads this block and never opens the README.
+    """
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(repo, "cpp", "cornish_mtu.hpp")) as fh:
+        header = fh.read()
+
+    variants = _card("rajagopal2016")["variants"]
+    tiers = ("accurate", "fast", "extreme")
+    rows = {
+        "Python, RealtimeEvaluator": "python_fused",
+        "this header, no Eigen": "cpp_plain",
+        "this header, with Eigen": "cpp_eigen",
+    }
+    for label, key in rows.items():
+        line = re.search(rf"^//\s+{re.escape(label)}\s+(.+)$", header, re.MULTILINE)
+        assert line, f"row {label!r} not found in the header perf block"
+        quoted = [float(v) for v in line.group(1).split()]
+        assert len(quoted) == len(tiers), f"{label}: expected 3 figures, got {quoted}"
+        for tier, value in zip(tiers, quoted):
+            measured = variants[tier]["latency_ms"][key]["mean"]
+            assert value == pytest.approx(measured, abs=0.002), (
+                f"header says {label} / {tier} = {value} ms, card says {measured} ms")
