@@ -72,10 +72,12 @@ def test_the_readme_latency_table_matches_the_cards():
                 f"card says {measured} ms")
 
 
-def test_the_readme_p99_figures_are_not_below_the_p50():
-    """A p99 quoted under its own p50 would be arithmetically impossible.
+def test_the_readme_p99_figures_are_the_cards_p99():
+    """The sentence tells a reader what to size a real-time budget against.
 
-    Cheap, but it is exactly the kind of transposition that survives review.
+    Originally this asserted only `p99 >= p50`, which a README quoting p50s in a sentence
+    about p99s would pass -- and every p50 satisfies it trivially. The claim is equality
+    with the measured p99, so that is what is checked.
     """
     text = _readme()
     match = re.search(r"design against the p99[^.]*?:(.+?)ms", text,
@@ -84,11 +86,14 @@ def test_the_readme_p99_figures_are_not_below_the_p50():
 
     quoted = [float(v) for v in re.findall(r"\d+\.\d+", match.group(1))]
     variants = _card("rajagopal2016")["variants"]
-    p50s = [variants[t]["latency_ms"]["cpp_eigen"]["p50"]
-            for t in ("accurate", "fast", "extreme")]
-    assert len(quoted) == len(p50s), f"expected {len(p50s)} p99 figures, found {quoted}"
-    for p99, p50 in zip(quoted, p50s):
-        assert p99 >= p50, f"quoted p99 {p99} ms is below the card's p50 {p50} ms"
+    tiers = ("accurate", "fast", "extreme")
+    assert len(quoted) == len(tiers), f"expected {len(tiers)} p99 figures, found {quoted}"
+
+    for tier, p99 in zip(tiers, quoted):
+        entry = variants[tier]["latency_ms"]["cpp_eigen"]
+        assert p99 == pytest.approx(entry["p99"], abs=0.002), (
+            f"README quotes p99 {p99} ms for {tier}, card says {entry['p99']} ms")
+        assert p99 >= entry["p50"]
 
 
 def _bundles():

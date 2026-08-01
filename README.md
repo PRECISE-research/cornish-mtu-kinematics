@@ -250,7 +250,7 @@ Batch whenever possible: `compute_from_motion` and the array API both accept an
 and for length alone that makes it slower than OpenSim, which is the one case where this
 package is not the faster option.
 
-One pose at a time, `rajagopal2016`, one pinned core, p50:
+One pose at a time, `rajagopal2016`, one pinned core:
 
 | single frame, length + moment arm (ms) | `accurate` | `fast` | `extreme` |
 |---|---|---|---|
@@ -280,18 +280,29 @@ produced the bundled models; reduce `--poses` and `--scales` for a trial run.
 `--scaled-segments` takes body names from *that* model. The built-in default is a
 lower-limb set and matches nothing on, say, an upper-extremity model, which produces a
 scale-free surrogate whose scale inputs do nothing; the command warns and lists the
-model's bodies. An entry is either a bare body name or `group=bodyA+bodyB`, giving several
-bodies one shared factor. Grouping bodies that move as a unit is often necessary rather
-than tidy: wrap surfaces scale with the body they attach to, so scaling adjacent bones
-independently can leave a tendon's wrap geometry inconsistent and OpenSim's path solver
-degenerate.
+model's bodies. An entry takes one of three forms:
+
+| form | meaning |
+|---|---|
+| `femur_r` | one isotropic factor for that body |
+| `foot=talus+calcn+toes` | one shared factor for several bodies |
+| `pelvis:xyz` | three factors, `pelvis_x/y/z`, one per axis |
+
+Grouping bodies that move as a unit is often necessary rather than tidy: wrap surfaces
+scale with the body they attach to, so scaling adjacent bones independently can leave a
+tendon's wrap geometry inconsistent and OpenSim's path solver degenerate. Per-axis factors
+are worth their extra inputs where a segment's proportions vary independently between
+people, as the pelvis's do; a subset such as `torso:xz` is allowed.
 
 The network follows Cornish et al.: one feed-forward sub-network per group of muscles
 spanning the same coordinates, with a length head from which the moment arm is
 differentiated. The line of action is a separate network. Training uses a median/MAD scale
 and a Huber loss (`SurrogateConfig.robust_scaling`, `huber_delta`), because sampling a
 full range of motion produces anatomically impossible poses whose extreme lengths would
-otherwise dominate a least-squares objective. No data is discarded.
+otherwise dominate a least-squares objective. Those samples are down-weighted, not
+discarded. The one exclusion is targets OpenSim did not supply: a wrap solve that fails
+returns no moment arm, and those are skipped in training and in every reported metric,
+with the count reported rather than absorbed.
 
 ## Command-line tools
 
