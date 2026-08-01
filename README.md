@@ -214,6 +214,8 @@ std::vector<float> scales(model.scale_count(), 1.0f);
 model.evaluate(q, scales);                            // or evaluate(q) for scales = 1
 std::span<const float> lmt  = model.length();         // muscle_count()
 std::span<const float> arms = model.moment_arms();    // muscles x coords, row-major
+
+std::size_t muscle = 0, coordinate = 0;
 float r = model.moment_arm(muscle, coordinate);       // bounds-checked
 ```
 

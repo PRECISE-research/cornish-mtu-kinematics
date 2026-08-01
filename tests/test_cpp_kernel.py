@@ -21,6 +21,7 @@ available, and the dependency-free fallback, which is what an embedded target wo
 """
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -179,3 +180,42 @@ def test_the_exported_header_describes_the_model(tmp_path):
     assert summary["n_coordinates"] == model.n_coordinates
     assert summary["groups"] == len(model.surrogate.nets)
     assert (tmp_path / "m.cmtu").read_bytes()[:8] == b"CMTUW\0\0\0"
+
+
+@pytest.mark.parametrize("use_eigen", MODES)
+def test_the_readme_cpp_example_compiles(tmp_path, use_eigen):
+    """A code sample that cannot compile is a small lie, and readers try these first.
+
+    The snippet is extracted from README.md rather than retyped here, so it cannot drift
+    from what a reader copies. It only has to compile: running it would need a `.cmtu`
+    file, which `test_the_cpp_kernel_matches_the_python_model` already covers.
+
+    It caught one defect on being written -- the sample used `muscle` and `coordinate`
+    without declaring them, so nobody had ever compiled it.
+    """
+    readme = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                          "README.md")
+    with open(readme) as fh:
+        text = fh.read()
+
+    blocks = re.findall(r"```cpp\n(.*?)```", text, re.DOTALL)
+    assert blocks, "no C++ block found in the README"
+    snippet = next((b for b in blocks if "model.evaluate" in b), None)
+    assert snippet, "the evaluate example was not found in the README's C++ blocks"
+
+    source = tmp_path / "readme_example.cpp"
+    body = "\n".join("    " + line if line.strip() else line
+                     for line in snippet.splitlines()
+                     if not line.startswith("#include"))
+    source.write_text(
+        '#include <cstddef>\n#include <span>\n#include <vector>\n'
+        '#include "cornish_mtu.hpp"\n\nint main() {\n' + body + "\n    (void) r;\n"
+        "    (void) lmt;\n    (void) arms;\n    return 0;\n}\n")
+
+    cmd = ["g++", "-std=c++20", "-fsyntax-only", f"-I{CPP}", str(source)]
+    if use_eigen:
+        cmd.insert(1, f"-I{_eigen_root()}")
+    else:
+        cmd.insert(1, "-DCORNISH_MTU_NO_EIGEN")
+    done = subprocess.run(cmd, capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
