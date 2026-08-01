@@ -146,3 +146,27 @@ def test_every_declared_console_script_target_resolves():
     done = subprocess.run([sys.executable, "-c", program], capture_output=True, text=True,
                           cwd=str(repo))
     assert done.returncode == 0, done.stdout + done.stderr
+
+
+def test_a_half_loaded_opensim_raises_the_actionable_hint():
+    """`from pyopensim import simbody, ...` can succeed while the submodules are unusable.
+
+    pyopensim catches its own shared-library load failures, prints a warning, and leaves
+    the names bound to objects that are not modules. The `except ImportError` around the
+    import therefore does not fire, and the first symptom was `TypeError: vars() argument
+    must have __dict__` from the namespace-flattening loop -- on exactly the configuration
+    the hint exists for (OpenSim installed, its runtime libraries not on the loader path,
+    which on this project is what forgetting to source the env script produces).
+
+    A TypeError from `vars()` tells a user nothing. This asserts they get the install
+    guidance instead.
+    """
+    import types
+
+    from cornish_mtu.opensim.env import _require_real_modules
+
+    real = types.ModuleType("real")
+    _require_real_modules((real, real))          # all good: must not raise
+
+    with pytest.raises(ImportError, match="OpenSim"):
+        _require_real_modules((real, object(), real))

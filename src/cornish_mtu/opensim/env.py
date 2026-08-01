@@ -49,15 +49,41 @@ def _build_namespace():
     except Exception as exc:  # noqa: BLE001 - re-raised with actionable guidance
         raise ImportError(_LOAD_HINT.format(error=exc)) from exc
 
+    # `from pyopensim import simbody, ...` can SUCCEED while the submodules are unusable:
+    # pyopensim catches its own shared-library load failures, prints a warning, and leaves
+    # the names bound to something that is not a module. The `except` above therefore does
+    # not fire, and the first symptom used to be `TypeError: vars() argument must have
+    # __dict__` from the loop below -- on exactly the configuration this hint exists for
+    # (OpenSim installed but its runtime libraries not on the loader path). Check here so
+    # the actionable message is what a user actually sees.
+    submodules = (simbody, common, simulation, actuators, analyses, tools)
+    _require_real_modules(submodules)
+
     flat = types.SimpleNamespace()
     # Later submodules win on collision, matching how the official package is
     # assembled; the overlaps are re-exports of the same SWIG type.
-    for module in (simbody, common, simulation, actuators, analyses, tools):
+    for module in submodules:
         for name, value in vars(module).items():
             if not name.startswith("_"):
                 setattr(flat, name, value)
     flat.__version__ = pyopensim.__version__
     return flat
+
+
+
+def _require_real_modules(submodules) -> None:
+    """Raise the actionable hint if any pyopensim submodule did not really load.
+
+    Separate from `_build_namespace` only so it can be tested without a broken OpenSim
+    install: constructing that state is environment-specific, and a test that depends on
+    it would be fragile on a machine where OpenSim works.
+    """
+    broken = [m for m in submodules if not isinstance(m, types.ModuleType)]
+    if broken:
+        raise ImportError(_LOAD_HINT.format(
+            error="pyopensim imported but its native submodules did not load "
+                  "(often a missing libopenblas, or LD_LIBRARY_PATH not set before "
+                  f"Python started); {len(broken)} of {len(submodules)} are unusable"))
 
 
 _LOAD_HINT = """
