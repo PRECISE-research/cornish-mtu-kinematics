@@ -81,12 +81,11 @@ Unspecified coordinates default to 0 and unspecified scale factors to 1.0. The t
 compute the same quantities and differ only in addressing: the array API takes ordered
 vectors and rejects dicts, the named API takes dicts.
 
-Most segments take one isotropic factor. `rajagopal2016`'s pelvis takes three,
-`pelvis_x`, `pelvis_y` and `pelvis_z`, because its width, height and depth vary
-independently and it carries the wrap surfaces that set the hip muscles' moment arms. A
-20% stretch moves `psoas_r` by 6.6, 24.9 and 1.9 mm on the three axes, and `bflh_r`
-changes sign between them, so one factor cannot represent a real pelvis. Read
-`scale_segment_names` rather than assuming a count.
+Most segments take one isotropic factor, but a segment whose proportions vary
+independently between people can take one per axis: `rajagopal2016` and `gait2392` both
+give the pelvis three, `pelvis_x`, `pelvis_y` and `pelvis_z`. Read `scale_segment_names`
+rather than assuming a count or an ordering. Each model's validation report says which
+scaling it has and why.
 
 ## OpenSim interoperability
 
@@ -162,9 +161,9 @@ dominates rather than arithmetic.
 ### Speed tiers
 
 A model may ship several networks. `variant` selects one; the default is the most
-accurate. **Call `available_variants` rather than assuming three** — a tier ships only if
-it stays inside the reference, so the count is per model: `rajagopal2016` and
-`arms_wrist_hand` have three, `arm26` two, and `gait2392` one, which means it has no
+accurate. **Call `available_variants` rather than assuming three.** A tier ships only if
+it stays inside the reference, so the count is per model: `rajagopal2016` three,
+`arms_wrist_hand` three, `arm26` two, `gait2392` one. `gait2392` therefore has no
 real-time tier at all.
 
 ```python
@@ -323,6 +322,9 @@ with the count reported rather than absorbed.
 | `cornish-mtu-sample` | Sample musculotendon kinematics from OpenSim |
 | `cornish-mtu-train` | Train the grouped surrogate from sampled data |
 | `cornish-mtu-export-cpp` | Write a model's weights for the C++ kernel (`.cmtu`) |
+| `cornish-mtu-fetch-model` | Fetch a reference `.osim` into its bundle (they are not committed) |
+| `cornish-mtu-audit` | Classify a muscle path's wrapping transitions over a coordinate |
+| `cornish-mtu-train-single` | Train one network over all muscles, instead of per group |
 
 ## Testing
 
@@ -368,7 +370,7 @@ Original TensorFlow implementation:
 
 Apache License 2.0. See [LICENSE](LICENSE).
 
-OpenSim model files are **not** redistributed here — no `.osim` is in the repository, and
+OpenSim model files are **not** redistributed here: no `.osim` is in the repository, and
 `cornish-mtu-fetch-model` retrieves them from their own sources. What a bundle ships is
 derived from a model: sampled musculotendon kinematics, the fitted weights, and the
 validation figures, plus the upstream distribution's own README verbatim where it has one

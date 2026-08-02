@@ -37,7 +37,7 @@ moving); the remaining 4 are driven by `hip_flexion` (2 per side, on `psoas` and
 The last two lines are why this model is in the package. Every other bundle routes muscle
 paths over wrap surfaces; this one has no wrap objects at all and instead switches path
 topology at coordinate thresholds. It is the only bundle exercising conditional and moving
-via-points, and the surrogate handles them the same way it handles wrapping — OpenSim
+via-points, and the surrogate handles them the same way it handles wrapping: OpenSim
 resolves the path at sampling time and the network learns the resulting map. See
 `NOTES.md`.
 

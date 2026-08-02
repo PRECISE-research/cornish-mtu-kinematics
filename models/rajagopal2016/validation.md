@@ -1,4 +1,4 @@
-# Validation — `rajagopal2016`
+# Validation: `rajagopal2016`
 
 Predicted vs OpenSim. **Aggregate** figures use the held-out split of the cached samples (engine-free); the **per-muscle length-vs-DOF** figures are live OpenSim sweeps at scale=1 with other coordinates held at their defaults. Figures follow Cornish et al. (2024).
 
@@ -10,12 +10,12 @@ Predicted vs OpenSim. **Aggregate** figures use the held-out split of the cached
 
 ### Training data
 
-- Samples: **240,000** total — 204,000 for training, 36,000 held out (15%, seed 20260721)
+- Samples: **240,000** total, 204,000 for training, 36,000 held out (15%, seed 20260721)
 - Poses: **400** per scaled model, Latin-hypercube sampled across each coordinate's range of motion
-- Anthropometric scaling: **600 scaled models**, per-segment factors spanning **0.850–1.150** (uniform per segment) over 16 segments
+- Anthropometric scaling: **600 scaled models**, factors spanning **0.850-1.150** over 16 factors, 3 of them per-axis
 - Network: 2×256 silu sub-networks per muscle group, 300 epochs
 
-Scale factors are sampled per segment and uniform within a segment (the same factor on x, y and z). The surrogate takes them as inputs, so a subject is represented by choosing them rather than by refitting.
+Most segments take one isotropic factor, applied equally to x, y and z. `pelvis` takes one factor per axis, listed separately below, because its proportions vary independently between people. The surrogate takes the factors as inputs, so a subject is represented by choosing them rather than by refitting.
 
 | segment | scale factor: min | median | max |
 |---|---|---|---|
@@ -58,14 +58,14 @@ Reference tolerances (Cornish et al. 2024): length 0.10%, moment arm 0.25%.
 
 Scored on 36,000 held-out samples (the full held-out split).
 
-Reported as Cornish et al. do: **MFE**, the median fitting error against OpenSim, with its interquartile range, in absolute units and as **%MFE** — the same error relative to the **range** the quantity spans over the sampled poses. Median rather than mean because these residuals are not normally distributed.
+Reported as Cornish et al. do: **MFE**, the median fitting error against OpenSim, with its interquartile range, in absolute units and as **%MFE**: the same error relative to the **range** the quantity spans over the sampled poses. Median rather than mean because these residuals are not normally distributed.
 
 | quantity | MFE (IQR) | %MFE (IQR) | reference %MFE |
 |---|---|---|---|
 | length | 0.017 (0.005–0.059) mm | 0.009% (0.003–0.037) | 0.10% (0.05–0.18) |
 | moment arm | 0.034 (0.010–0.096) mm | 0.061% (0.022–0.147) | 0.25% (0.11–0.47) |
 
-Line of action — an orientation error, so **not** normalised, measured as `atan2(|a×b|, a·b)`: **0.024°** (0.006–0.096°). Reference: 0.03–0.09° per attachment body.
+Line of action is an orientation error, so **not** normalised. Measured as `atan2(|a×b|, a·b)`: **0.024°** (0.006–0.096°). Reference: 0.03–0.09° per attachment body.
 
 Tail behaviour, which the medians above deliberately do not show:
 
@@ -74,7 +74,7 @@ Tail behaviour, which the medians above deliberately do not show:
 | length | 0.111 mm | 0.349 mm | 224.04 mm |
 | moment arm | 0.125 mm | 0.353 mm | 78.94 mm |
 
-A fraction of a percent of sampled poses are anatomically impossible, and OpenSim's muscle path degenerates there; those samples set `max` and inflate the mean, which is why the median is the headline and the mean is shown beside it. They also widen the peak-to-peak range that %MFE divides by — measured at 1.1–1.2× a robust (0.5–99.5 percentile) range — so %MFE here is flattered by roughly that factor relative to a model whose sampled grid contains no such poses.
+A fraction of a percent of sampled poses are anatomically impossible, and OpenSim's muscle path degenerates there; those samples set `max` and inflate the mean, which is why the median is the headline and the mean is shown beside it. They also widen the peak-to-peak range that %MFE divides by (measured at 1.1-1.2x a robust 0.5-99.5 percentile range), so %MFE here is flattered by roughly that factor relative to a model whose sampled grid contains no such poses.
 
 ![surrogate vs OpenSim](validation/agreement.png)
 ![per-muscle length RMSE](validation/per_muscle_rmse.png)
@@ -82,7 +82,7 @@ A fraction of a percent of sampled poses are anatomically impossible, and OpenSi
 
 ## Line of action
 
-Surrogate mLOA vs OpenSim on the held-out split: **median 0.02°**, p95 0.39°. (An untrained loa head reads ~90°, i.e. random — this is the check that catches it.)
+Surrogate mLOA vs OpenSim on the held-out split: **median 0.02°**, p95 0.39°. (An untrained loa head reads ~90°, i.e. random; this is the check that catches it.)
 
 ![line of action](validation/loa_error_hist.png)
 ![per-muscle mLOA error](validation/per_muscle_loa_error.png)
@@ -221,8 +221,53 @@ Surrogate (dashed) vs live OpenSim (solid), one column per spanned coordinate: *
 
 </details>
 
+## Notes on this model
+
+### The pelvis takes three scale factors, and it has to
+
+`pelvis_x`, `pelvis_y` and `pelvis_z` are separate inputs; every other segment takes one
+isotropic factor. The reason is measured, not stylistic: a 20% pelvis stretch moves
+`psoas_r` by **6.6, 24.9 and 1.9 mm** on the three axes, 50 of the 80 muscles separate
+the axes by more than 1 mm, and `bflh_r` changes sign between them.
+
+Collapsing that into one factor puts the model outside the tolerance this package
+advertises. %MFE (length / moment arm) against the 0.10 / 0.25 reference:
+
+| model | anisotropic subjects | isotropic subjects |
+|---|---|---|
+| single pelvis factor | 0.4389 / 0.6958 (**fails both**) | 0.0112 / 0.0813 |
+| per-axis, trained on the new draw alone | 0.0139 / 0.1006 | 0.0503 / 0.1349 |
+| **per-axis, 240k merged (shipped)** | **0.0101 / 0.0665** | **0.0090 / 0.0543** |
+
+The shipped model is better than the old one in *both* regimes, so there is no case where
+the single-factor version was preferable.
+
+Two details worth keeping. Training on the new anisotropic draw alone cost 4.5x on
+isotropic subjects, because none of its 120,000 rows have the three axes within 1% of each
+other, leaving the diagonal at the edge of the training distribution; merging the previous
+isotropic rows back in removes that trade, and needed no OpenSim, since an isotropic draw
+`f` *is* `(f, f, f)` and its recorded lengths were computed from exactly that `Vec3`. And
+this is not the anisotropic version of the hand model's independent-bone problem: the
+pelvis carries ten wrap cylinders and OpenSim scales them coherently under non-uniform
+factors, projecting onto each cylinder's own axes.
+
+### Where the residual error is
+
+The worst-fitting muscles are the ones with the most wrapping, `glmax1` in particular.
+Two tests in the suite are marked `xfail` for this. They assert on the worst case of a
+swept range rather than on the aggregate, and the worst case is set by sampled poses a
+body cannot reach, where OpenSim's own muscle path degenerates and returns lengths far
+outside the physiological range. The robust training objective deliberately does not chase
+those samples, so the residual is intended behaviour rather than an unfitted model.
+
+Densifying the sampling at wrap transitions was considered and rejected: OpenSim's path
+length is only piecewise smooth there, those discontinuities are substantially artefacts
+of the wrapping algorithm rather than physiology, and reproducing them more sharply is the
+opposite of what this method is for. The aggregate figures in the card are the accuracy
+claim, and p95 is reported next to max for exactly this reason.
+
 ## Known limitation
 
 Typical accuracy is excellent (see the median above), but the worst-case error is larger and concentrated in two places: **muscles whose path topology changes** at range-of-motion extremes, and **thinly-sampled corners** of a high-DOF coordinate space. A path changes topology when a wrap surface engages or disengages, or when a conditional or moving via-point switches; which mechanism applies depends on the model, and this bundle's provenance file records which it has. OpenSim is only piecewise smooth across such a transition and the surrogate smooths it, which is the intended behaviour rather than a defect. The per-muscle RMSE figure identifies which muscles dominate for this model; more training poses shrink the sampling tail.
 
-_Notes: Pelvis scaled per axis (pelvis_x/y/z); trained on 240000 samples, the off-diagonal draw plus the earlier isotropic one lifted onto the diagonal._
+_Pelvis scaled per axis (pelvis_x/y/z); trained on 240000 samples, the off-diagonal draw plus the earlier isotropic one lifted onto the diagonal._

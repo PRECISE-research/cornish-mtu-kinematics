@@ -1,4 +1,4 @@
-# Validation — `arms_wrist_hand`
+# Validation: `arms_wrist_hand`
 
 Predicted vs OpenSim. **Aggregate** figures use the held-out split of the cached samples (engine-free); the **per-muscle length-vs-DOF** figures are live OpenSim sweeps at scale=1 with other coordinates held at their defaults. Figures follow Cornish et al. (2024).
 
@@ -10,12 +10,12 @@ Predicted vs OpenSim. **Aggregate** figures use the held-out split of the cached
 
 ### Training data
 
-- Samples: **100,000** total — 85,000 for training, 15,000 held out (15%, seed 20260721)
+- Samples: **100,000** total, 85,000 for training, 15,000 held out (15%, seed 20260721)
 - Poses: **400** per scaled model, Latin-hypercube sampled across each coordinate's range of motion
-- Anthropometric scaling: **250 scaled models**, per-segment factors spanning **0.850–1.150** (uniform per segment) over 10 segments
+- Anthropometric scaling: **250 scaled models**, factors spanning **0.850-1.150** over 10 factors, one per segment
 - Network: 2×256 silu sub-networks per muscle group, 300 epochs
 
-Scale factors are sampled per segment and uniform within a segment (the same factor on x, y and z). The surrogate takes them as inputs, so a subject is represented by choosing them rather than by refitting.
+Every segment takes one isotropic factor, applied equally to x, y and z. The surrogate takes the factors as inputs, so a subject is represented by choosing them rather than by refitting.
 
 | segment | scale factor: min | median | max |
 |---|---|---|---|
@@ -48,48 +48,18 @@ Latency is one pose on a single pinned core, mean ± standard deviation over 200
 
 Reference tolerances (Cornish et al. 2024): length 0.10%, moment arm 0.25%.
 
-## Notes on this model
-
-### Anthropometric scaling is grouped, and it had to be
-
-The ten scale factors cover all 30 bodies: each finger (metacarpal plus its phalanges)
-scales as a unit, as do the carpus and the forearm.
-
-Scaling each of the 30 bones independently was built and measured first. Wrap surfaces
-scale with the body they attach to, so independent factors leave a tendon's wrap geometry
-inconsistent with the bones it passes between and OpenSim's path solver breaks down: that
-build returned musculotendon lengths up to **715 m**, with 2.17% of rows above 1 m and
-**78 of 200 scaled models (39%) degenerate**. With grouped factors it is **0 of 250**, and
-the largest sampled length is a physiological 0.87 m.
-
-Grouping also made the fit easier rather than harder. The input space fell from 53 to 33
-dimensions and the length training loss went from ~0.40 to 0.026, below even the
-scale-free build's ~0.052, so a model *with* anthropometric scaling now trains better than
-the one without it.
-
-### Read the median and p95, not the maximum
-
-The maximum length error is large (≈0.46 m) against a p95 of 1.2 mm. That tail is
-anatomically impossible **poses**, not a scaling problem: uniform Latin-hypercube sampling
-over 23 finger and wrist coordinates generates hand postures a hand cannot adopt, and
-OpenSim's tendon path degenerates there. The training objective is deliberately robust to
-them and the surrogate does not follow them, which is the intended behaviour, not a
-defect, but it does mean the maximum describes the sampling rather than the fit.
-
-See [PROVENANCE.md](PROVENANCE.md) for the model's source, structure and checksums.
-
 ## Aggregate accuracy (held-out)
 
 Scored on 15,000 held-out samples (the full held-out split).
 
-Reported as Cornish et al. do: **MFE**, the median fitting error against OpenSim, with its interquartile range, in absolute units and as **%MFE** — the same error relative to the **range** the quantity spans over the sampled poses. Median rather than mean because these residuals are not normally distributed.
+Reported as Cornish et al. do: **MFE**, the median fitting error against OpenSim, with its interquartile range, in absolute units and as **%MFE**: the same error relative to the **range** the quantity spans over the sampled poses. Median rather than mean because these residuals are not normally distributed.
 
 | quantity | MFE (IQR) | %MFE (IQR) | reference %MFE |
 |---|---|---|---|
 | length | 0.008 (0.002–0.047) mm | 0.011% (0.004–0.037) | 0.10% (0.05–0.18) |
 | moment arm | 0.011 (0.003–0.034) mm | 0.114% (0.037–0.318) | 0.25% (0.11–0.47) |
 
-Line of action — an orientation error, so **not** normalised, measured as `atan2(|a×b|, a·b)`: **0.012°** (0.006–0.027°). Reference: 0.03–0.09° per attachment body.
+Line of action is an orientation error, so **not** normalised. Measured as `atan2(|a×b|, a·b)`: **0.012°** (0.006–0.027°). Reference: 0.03–0.09° per attachment body.
 
 Tail behaviour, which the medians above deliberately do not show:
 
@@ -98,7 +68,7 @@ Tail behaviour, which the medians above deliberately do not show:
 | length | 1.022 mm | 1.249 mm | 461.56 mm |
 | moment arm | 0.062 mm | 0.165 mm | 193.20 mm |
 
-A fraction of a percent of sampled poses are anatomically impossible, and OpenSim's muscle path degenerates there; those samples set `max` and inflate the mean, which is why the median is the headline and the mean is shown beside it. They also widen the peak-to-peak range that %MFE divides by — measured at 1.1–1.2× a robust (0.5–99.5 percentile) range — so %MFE here is flattered by roughly that factor relative to a model whose sampled grid contains no such poses.
+A fraction of a percent of sampled poses are anatomically impossible, and OpenSim's muscle path degenerates there; those samples set `max` and inflate the mean, which is why the median is the headline and the mean is shown beside it. They also widen the peak-to-peak range that %MFE divides by (measured at 1.1-1.2x a robust 0.5-99.5 percentile range), so %MFE here is flattered by roughly that factor relative to a model whose sampled grid contains no such poses.
 
 ![surrogate vs OpenSim](validation/agreement.png)
 ![per-muscle length RMSE](validation/per_muscle_rmse.png)
@@ -106,7 +76,7 @@ A fraction of a percent of sampled poses are anatomically impossible, and OpenSi
 
 ## Line of action
 
-Surrogate mLOA vs OpenSim on the held-out split: **median 0.01°**, p95 0.11°. (An untrained loa head reads ~90°, i.e. random — this is the check that catches it.)
+Surrogate mLOA vs OpenSim on the held-out split: **median 0.01°**, p95 0.11°. (An untrained loa head reads ~90°, i.e. random; this is the check that catches it.)
 
 ![line of action](validation/loa_error_hist.png)
 ![per-muscle mLOA error](validation/per_muscle_loa_error.png)
@@ -263,8 +233,38 @@ Surrogate (dashed) vs live OpenSim (solid), one column per spanned coordinate: *
 
 </details>
 
+## Notes on this model
+
+### Anthropometric scaling is grouped, and it had to be
+
+The ten scale factors cover all 30 bodies: each finger (metacarpal plus its phalanges)
+scales as a unit, as do the carpus and the forearm.
+
+Scaling each of the 30 bones independently was built and measured first. Wrap surfaces
+scale with the body they attach to, so independent factors leave a tendon's wrap geometry
+inconsistent with the bones it passes between and OpenSim's path solver breaks down: that
+build returned musculotendon lengths up to **715 m**, with 2.17% of rows above 1 m and
+**78 of 200 scaled models (39%) degenerate**. With grouped factors it is **0 of 250**, and
+the largest sampled length is a physiological 0.87 m.
+
+Grouping also made the fit easier rather than harder. The input space fell from 53 to 33
+dimensions and the length training loss went from ~0.40 to 0.026, below even the
+scale-free build's ~0.052, so a model *with* anthropometric scaling now trains better than
+the one without it.
+
+### Read the median and p95, not the maximum
+
+The maximum length error is large (≈0.46 m) against a p95 of 1.2 mm. That tail is
+anatomically impossible **poses**, not a scaling problem: uniform Latin-hypercube sampling
+over 23 finger and wrist coordinates generates hand postures a hand cannot adopt, and
+OpenSim's tendon path degenerates there. The training objective is deliberately robust to
+them and the surrogate does not follow them, which is the intended behaviour, not a
+defect, but it does mean the maximum describes the sampling rather than the fit.
+
+See [PROVENANCE.md](PROVENANCE.md) for the model's source, structure and checksums.
+
 ## Known limitation
 
 Typical accuracy is excellent (see the median above), but the worst-case error is larger and concentrated in two places: **muscles whose path topology changes** at range-of-motion extremes, and **thinly-sampled corners** of a high-DOF coordinate space. A path changes topology when a wrap surface engages or disengages, or when a conditional or moving via-point switches; which mechanism applies depends on the model, and this bundle's provenance file records which it has. OpenSim is only piecewise smooth across such a transition and the surrogate smooths it, which is the intended behaviour rather than a defect. The per-muscle RMSE figure identifies which muscles dominate for this model; more training poses shrink the sampling tail.
 
-_Notes: Built by cornish-mtu-add-model._
+

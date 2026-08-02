@@ -658,14 +658,23 @@ def _variant_table(card) -> list:
     same report rather than only in the card.
     """
     variants = getattr(card, "variants", None)
-    if not variants or len(variants) < 2:
+    if not variants:
         return []
+
+    # Rendered even for a single tier. Skipping it there meant gait2392's report -- the
+    # one bundle that ships only `accurate` -- stated no measured latency anywhere, which
+    # is the figure a reader comes to this section for.
+    if len(variants) > 1:
+        intro = ("`load_model(name, variant=...)` selects one of these. The accuracy "
+                 "figures below the table are for the default tier.")
+    else:
+        intro = ("This model ships one network. `load_model(name)` returns it; there is "
+                 "no faster tier, because none met the reference (see the notes below).")
 
     lines = [
         "## Speed and accuracy tiers",
         "",
-        "`load_model(name, variant=...)` selects one of these. The accuracy figures "
-        "below the table are for the default tier.",
+        intro,
         "",
         "| variant | network | length %MFE | moment arm %MFE | C++ +Eigen (ms) "
         "| C++ plain (ms) | Python fused (ms) |",
@@ -735,14 +744,19 @@ def _write_markdown(name, card, metrics, out_dir, model, live_done, live_note,
                          "trained at the source model's own dimensions)")
     else:
         lo, hi = sampling["scale_range"]
+        # "(uniform per segment)" was the second place this claim was hardcoded, and it
+        # was equally wrong once a segment could be scaled per axis.
+        n_axis = sum(1 for s in sampling["segments"]
+                     if str(s).rsplit("_", 1)[-1] in ("x", "y", "z"))
+        shape = (f"{len(sampling['segments'])} factors"
+                 + (f", {n_axis} of them per-axis" if n_axis else ", one per segment"))
         anthropometry = (
             f"- Anthropometric scaling: **{sampling['anthropometries']} scaled models**, "
-            f"per-segment factors spanning **{lo:.3f}–{hi:.3f}** "
-            f"(uniform per segment) over {len(sampling['segments'])} segments")
+            f"factors spanning **{lo:.3f}-{hi:.3f}** over {shape}")
 
     training = card.training or {}
     lines = [
-        f"# Validation — `{name}`",
+        f"# Validation: `{name}`",
         "",
         "Predicted vs OpenSim. **Aggregate** figures use the held-out split of the cached "
         "samples (engine-free); the **per-muscle length-vs-DOF** figures are live OpenSim "
@@ -758,7 +772,7 @@ def _write_markdown(name, card, metrics, out_dir, model, live_done, live_note,
         "",
         "### Training data",
         "",
-        f"- Samples: **{sampling['total']:,}** total — {sampling['train']:,} for training, "
+        f"- Samples: **{sampling['total']:,}** total, {sampling['train']:,} for training, "
         f"{sampling['held_out']:,} held out "
         f"({100 * sampling['held_out'] / max(sampling['total'], 1):.0f}%, "
         f"seed {card.samples.get('seed', training.get('seed', '?'))})",
@@ -774,9 +788,24 @@ def _write_markdown(name, card, metrics, out_dir, model, live_done, live_note,
 
     per_segment = sampling.get("per_segment")
     if per_segment:
+        # Say which kind of scaling this model actually has. The text was fixed at
+        # "uniform within a segment (the same factor on x, y and z)", which stopped being
+        # true when per-axis factors were added and was then contradicted by the table
+        # printed directly beneath it, listing `pelvis_x`, `pelvis_y` and `pelvis_z`.
+        axis_split = sorted({n.rsplit("_", 1)[0] for n, *_ in per_segment
+                             if n.rsplit("_", 1)[-1] in ("x", "y", "z")})
+        if axis_split:
+            how = ("Most segments take one isotropic factor, applied equally to x, y and "
+                   f"z. {', '.join('`' + s + '`' for s in axis_split)} "
+                   f"{'takes' if len(axis_split) == 1 else 'take'} one factor per axis, "
+                   "listed separately below, because "
+                   f"{'its' if len(axis_split) == 1 else 'their'} proportions vary "
+                   "independently between people.")
+        else:
+            how = ("Every segment takes one isotropic factor, applied equally to x, y "
+                   "and z.")
         lines += [
-            "Scale factors are sampled per segment and uniform within a segment (the same "
-            "factor on x, y and z). The surrogate takes them as inputs, so a subject is "
+            how + " The surrogate takes the factors as inputs, so a subject is "
             "represented by choosing them rather than by refitting.",
             "",
             "| segment | scale factor: min | median | max |",
@@ -788,14 +817,13 @@ def _write_markdown(name, card, metrics, out_dir, model, live_done, live_note,
 
     lines += [
         *_variant_table(card),
-        *_model_notes(name),
         "## Aggregate accuracy (held-out)",
         "",
         f"Scored on {metrics['n_val']:,} held-out samples "
         f"({'the full held-out split' if metrics['n_val'] >= sampling['held_out'] else 'a capped subset'}).",
         "",
         "Reported as Cornish et al. do: **MFE**, the median fitting error against OpenSim, "
-        "with its interquartile range, in absolute units and as **%MFE** — the same error "
+        "with its interquartile range, in absolute units and as **%MFE**: the same error "
         "relative to the **range** the quantity spans over the sampled poses. Median rather "
         "than mean because these residuals are not normally distributed.",
         "",
@@ -806,7 +834,7 @@ def _write_markdown(name, card, metrics, out_dir, model, live_done, live_note,
         _mfe_row("moment arm", metrics["moment_arm_mfe_m"], metrics["moment_arm_mfe_pct"],
                  1e3, "mm", "0.25% (0.11–0.47)"),
         "",
-        f"Line of action — an orientation error, so **not** normalised, measured as "
+        f"Line of action is an orientation error, so **not** normalised. Measured as "
         f"`atan2(|a×b|, a·b)`: **{metrics['loa_mfe_deg'][0]:.3f}°** "
         f"({metrics['loa_mfe_deg'][1]:.3f}–{metrics['loa_mfe_deg'][2]:.3f}°). "
         f"Reference: 0.03–0.09° per attachment body.",
@@ -824,8 +852,8 @@ def _write_markdown(name, card, metrics, out_dir, model, live_done, live_note,
         "A fraction of a percent of sampled poses are anatomically impossible, and "
         "OpenSim's muscle path degenerates there; those samples set `max` and inflate the "
         "mean, which is why the median is the headline and the mean is shown beside it. "
-        "They also widen the peak-to-peak range that %MFE divides by — measured at 1.1–1.2× "
-        "a robust (0.5–99.5 percentile) range — so %MFE here is flattered by roughly that "
+        "They also widen the peak-to-peak range that %MFE divides by (measured at 1.1-1.2x "
+        "a robust 0.5-99.5 percentile range), so %MFE here is flattered by roughly that "
         "factor relative to a model whose sampled grid contains no such poses.",
         "",
         "![surrogate vs OpenSim](validation/agreement.png)",
@@ -836,7 +864,7 @@ def _write_markdown(name, card, metrics, out_dir, model, live_done, live_note,
         "",
         f"Surrogate mLOA vs OpenSim on the held-out split: **median "
         f"{metrics['loa_median_deg']:.2f}°**, p95 {metrics['loa_p95_deg']:.2f}°. "
-        "(An untrained loa head reads ~90°, i.e. random — this is the check that catches it.)",
+        "(An untrained loa head reads ~90°, i.e. random; this is the check that catches it.)",
         "",
         "![line of action](validation/loa_error_hist.png)",
         "![per-muscle mLOA error](validation/per_muscle_loa_error.png)",
@@ -862,6 +890,11 @@ def _write_markdown(name, card, metrics, out_dir, model, live_done, live_note,
         lines.append(f"_{live_note}_")
         lines.append("")
 
+    # Model-specific notes sit here, next to the generic limitation and after the
+    # numbers. They used to precede the accuracy figures, which put 85 lines of gait2392
+    # commentary between a reader and the headline they came for.
+    lines += _model_notes(name)
+
     lines += [
         "## Known limitation",
         "",
@@ -880,7 +913,10 @@ def _write_markdown(name, card, metrics, out_dir, model, live_done, live_note,
         "which muscles dominate for this model; more training poses shrink the sampling "
         "tail.",
         "",
-        f"_Notes: {card.notes}_" if card.notes else "",
+        # `card.notes` is boilerplate on most bundles ("Built by
+        # cornish-mtu-add-model."); print it only when it says something.
+        f"_{card.notes}_" if card.notes and "cornish-mtu-add-model" not in card.notes
+        else "",
     ]
     path = os.path.join(out_dir, "validation.md")
     with open(path, "w") as fh:

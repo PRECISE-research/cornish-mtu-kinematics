@@ -276,6 +276,13 @@ def test_every_command_the_readme_documents_is_an_installed_entry_point():
     assert not missing, (
         f"the README documents {sorted(missing)}, which pip does not install")
 
+    # And the reverse: a command that installs but is documented nowhere is a feature
+    # nobody can find. `cornish-mtu-fetch-model` was in that state while two other
+    # documents referred readers to it by name.
+    undocumented = declared - documented
+    assert not undocumented, (
+        f"pip installs {sorted(undocumented)}, which the README never mentions")
+
 
 def test_the_cpp_header_perf_block_matches_the_card():
     """The header's table is documentation too, and nothing parsed it.
@@ -317,9 +324,18 @@ def test_the_readme_tier_counts_match_what_the_bundles_ship():
 
     text = _readme()
     words = {1: "one", 2: "two", 3: "three"}
+
+    # Search ONLY the sentence that states the counts. Scanning the whole README matched
+    # "`gait2392` ... three" in an unrelated sentence about the pelvis taking three scale
+    # factors, and reported a documentation error that did not exist.
+    sentence = re.search(r"the count is per model:(.+?)\.", text, re.DOTALL)
+    assert sentence, ("the per-model tier sentence was not found; update this test if it "
+                      "was reworded")
+    claims = sentence.group(1)
+
     for name in cornish_mtu.available_models():
         count = len(cornish_mtu.available_variants(name))
-        claim = re.search(rf"`{re.escape(name)}`[^.]{{0,80}}?\b(one|two|three)\b", text)
-        assert claim, f"the README does not state how many tiers {name} ships"
+        claim = re.search(rf"`{re.escape(name)}`[^`]{{0,60}}?\b(one|two|three)\b", claims)
+        assert claim, f"the tier sentence does not say how many tiers {name} ships"
         assert claim.group(1) == words[count], (
             f"README says {name} ships {claim.group(1)} tiers, it ships {count}")
