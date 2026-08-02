@@ -130,7 +130,8 @@ src/cornish_mtu/     the Python package
 cpp/                 header-only C++ kernel (cornish_mtu.hpp) and a worked example
 benchmarks/          OpenSim-vs-surrogate timing (speed.py)
 models/<name>/       surrogate.pt, surrogate_<tier>.pt, loa.pt, card.json,
-                     samples.npz, validation.md   (.pt/.npz via git-LFS)
+                     samples.npz, validation.md + validation/ figures,
+                     PROVENANCE.md, NOTES.md      (.pt/.npz via git-LFS)
 ```
 
 ## Validation

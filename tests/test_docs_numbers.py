@@ -339,3 +339,35 @@ def test_the_readme_tier_counts_match_what_the_bundles_ship():
         assert claim, f"the tier sentence does not say how many tiers {name} ships"
         assert claim.group(1) == words[count], (
             f"README says {name} ships {claim.group(1)} tiers, it ships {count}")
+
+
+@pytest.mark.parametrize("name", _bundles())
+def test_every_bundle_carries_the_files_the_readme_promises(name):
+    """The README's layout block is a contract about what a bundle contains.
+
+    `rajagopal2016` shipped with no `NOTES.md` for months: its validation report therefore
+    had no model-notes section, and its per-axis pelvis evidence lived in the README as
+    model-specific detail instead. Nothing objected, because nothing checked.
+
+    Weights and samples are checked for presence only, not content: on a checkout without
+    git-LFS they are pointer stubs, which is a valid state for this test.
+    """
+    bundle = os.path.join(REPO, "models", name)
+    for filename in ("surrogate.pt", "loa.pt", "card.json", "samples.npz",
+                     "validation.md", "PROVENANCE.md", "NOTES.md"):
+        assert os.path.exists(os.path.join(bundle, filename)), (
+            f"{name} has no {filename}; the README's layout block says every bundle does")
+
+    figures = os.path.join(bundle, "validation")
+    assert os.path.isdir(figures), f"{name} has no validation/ figure directory"
+
+    # One per-muscle figure per muscle, and every one linked from the report.
+    muscles = _card(name)["muscle_names"]
+    panels = os.listdir(os.path.join(figures, "muscles"))
+    assert len(panels) == len(muscles), (
+        f"{name}: {len(panels)} per-muscle figures for {len(muscles)} muscles")
+    with open(os.path.join(bundle, "validation.md")) as fh:
+        report = fh.read()
+    assert report.count("validation/muscles/") == len(muscles), (
+        f"{name}: the report links {report.count('validation/muscles/')} panels of "
+        f"{len(muscles)}")
