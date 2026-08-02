@@ -21,7 +21,7 @@ jobs:
   # documentation-vs-card checks (cards are plain JSON, so they are present even when the
   # weights are pointers).
   #
-  # Measured: 65 passed, 107 skipped.
+  # Measured: 69 passed, 107 skipped.
   core:
     runs-on: ubuntu-latest
     steps:
@@ -45,7 +45,7 @@ jobs:
   # most of the suite for ~3% of the payload: the model API, the fused real-time
   # evaluator, C++/Python conformance in both build modes, variant selection, registry.
   #
-  # Measured: 140 passed, 32 skipped.
+  # Measured: 144 passed, 32 skipped.
   models:
     runs-on: ubuntu-latest
     steps:
@@ -76,7 +76,7 @@ jobs:
   # OpenSim is not installed on this runner, so the sampling and wrap-audit tests still
   # skip; -rs lists them rather than hiding them.
   #
-  # Measured locally, with OpenSim: 169 passed, 1 skipped, 2 xfailed. The two xfails are
+  # Measured locally, with OpenSim: 173 passed, 1 skipped, 2 xfailed. The two xfails are
   # documented worst-case bounds on rajagopal2016, not regressions.
   full:
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'release'
