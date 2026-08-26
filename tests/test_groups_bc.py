@@ -22,7 +22,12 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from cornish_mtu.opensim.env import osim  # noqa: E402
+# Skips this module when OpenSim is absent, rather than failing collection --
+# see `opensim_or_skip`.
+from _paths import opensim_or_skip  # noqa: E402
+
+osim = opensim_or_skip()
+
 from cornish_mtu.sampling import build_plan  # noqa: E402
 from tolerances import (  # noqa: E402
     B_LENGTH_ABS,

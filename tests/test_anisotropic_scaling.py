@@ -23,6 +23,12 @@ import os
 import numpy as np
 import pytest
 
+# Skips this module when OpenSim is absent, rather than failing collection --
+# see `opensim_or_skip`.
+from _paths import opensim_or_skip  # noqa: E402
+
+opensim_or_skip()
+
 from cornish_mtu.sampling import (  # noqa: E402
     AXES,
     normalise_scale_groups,

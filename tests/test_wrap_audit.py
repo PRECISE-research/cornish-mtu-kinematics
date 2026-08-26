@@ -15,7 +15,12 @@ import os
 import numpy as np
 import pytest
 
-from cornish_mtu.opensim.env import osim  # noqa: E402
+# Skips this module when OpenSim is absent, rather than failing collection --
+# see `opensim_or_skip`.
+from _paths import opensim_or_skip  # noqa: E402
+
+osim = opensim_or_skip()
+
 from cornish_mtu.wrap_audit import (  # noqa: E402
     classify_transitions, error_concentration, sweep_path_length)
 
