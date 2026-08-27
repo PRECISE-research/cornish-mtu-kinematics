@@ -18,6 +18,11 @@ opensim.log
 models/*/*.osim
 models/*/Geometry/
 
+# ...except laiuhlrich2022_acl's, which upstream does NOT own: it is a local model file,
+# not fetchable by `cornish-mtu-fetch-model`, so a checksum alone would leave the bundle
+# impossible to re-sample or re-audit.
+!models/laiuhlrich2022_acl/*.osim
+
 # Scratch / working data (not part of the package).
 data/
 

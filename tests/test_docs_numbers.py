@@ -233,18 +233,30 @@ def test_the_readme_moment_arm_budget_percentages_match_the_cards():
     not, so it drifted for two releases' worth of commits while the table stayed honest.
     A number in prose is still a number.
     """
+    import cornish_mtu
+
     text = _readme()
-    sentence = re.search(
-        r"`extreme` uses (\d+)% of the moment-arm budget on `(\w+)` and (\d+)% on\s+`(\w+)`",
-        text)
+    sentence = re.search(r"`extreme` uses (.+?), so check it against your own tolerance",
+                         text, re.DOTALL)
     assert sentence, "the extreme-tier budget sentence was not found; update this test"
 
-    for percent, name in ((sentence.group(1), sentence.group(2)),
-                          (sentence.group(3), sentence.group(4))):
+    quoted = re.findall(r"(\d+)% (?:of the moment-arm budget )?on\s+`(\w+)`",
+                        sentence.group(1))
+    assert quoted, "the budget sentence quotes no percentages; update this test"
+    for percent, name in quoted:
         measured = _card(name)["variants"]["extreme"]["moment_arm_mfe_pct"] / 0.25 * 100
         assert abs(int(percent) - measured) < 1.0, (
             f"README says {name}'s extreme tier uses {percent}% of the moment-arm "
             f"budget; the card gives {measured:.0f}%")
+
+    # Every bundle shipping an `extreme` tier must appear. The sentence used to name two
+    # models by hand, so a fifth bundle could ship the tightest margin in the package
+    # while the caveat went on quoting the old worst case as if it were the limit.
+    shipped = {name for name in cornish_mtu.available_models()
+               if "extreme" in _card(name).get("variants", {})}
+    assert shipped == {name for _, name in quoted}, (
+        f"the budget sentence names {sorted(n for _, n in quoted)}, but these bundles "
+        f"ship an extreme tier: {sorted(shipped)}")
 
 
 def test_every_command_the_readme_documents_is_an_installed_entry_point():

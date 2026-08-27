@@ -13,6 +13,8 @@ These tests pin both defences. Engine-free and synthetic: no OpenSim, no data fi
 import numpy as np
 import pytest
 
+from _paths import opensim_or_skip  # noqa: E402
+
 torch = pytest.importorskip("torch")
 
 from cornish_mtu.surrogate import (  # noqa: E402
@@ -114,6 +116,10 @@ def test_progress_reporter_formats_and_estimates(capsys):
     A job with hours left looked exactly like one about to finish, which is why the ARMS
     build could not be judged while it ran. Engine-free: the reporter is stdlib only.
     """
+    # Engine-free code, but `cornish_mtu.sampling` imports the OpenSim namespace at
+    # module level, so reaching it still needs the engine installed.
+    opensim_or_skip()
+
     from cornish_mtu.sampling import _Progress, _fmt_duration
 
     assert _fmt_duration(45) == "45s"
@@ -177,6 +183,10 @@ def test_a_nan_target_does_not_poison_the_loss():
 
 def test_the_sampler_reports_non_finite_values(capsys):
     """A silent NaN is how this cost an hour; the count and the worst muscle are printed."""
+    # Engine-free code, but `cornish_mtu.sampling` imports the OpenSim namespace at
+    # module level, so reaching it still needs the engine installed.
+    opensim_or_skip()
+
     from cornish_mtu.sampling import _report_non_finite
 
     lmt = np.ones((10, 3))

@@ -7,13 +7,14 @@ considered stable from here.
 
 ### Models
 
-Four validated bundles, each with a generated validation report and a provenance file:
+Five validated bundles, each with a generated validation report and a provenance file:
 
 | model | muscles | coordinates | scaling |
 |---|---|---|---|
 | `rajagopal2016` | 80 | 10 (lower limb) | 16 factors, pelvis per-axis |
 | `arms_wrist_hand` | 43 | 23 (wrist + hand) | 10 grouped segments |
 | `gait2392` | 92 | 17 (lower limb + torso) | 14 factors, pelvis per-axis |
+| `laiuhlrich2022_acl` | 80 | 22 (lower limb + secondary knee) | 15 factors, pelvis per-axis, shank grouped |
 | `arm26` | 6 | 2 (shoulder + elbow) | 3 per-segment |
 
 All shipped tiers meet the Cornish et al. (2024) reference: 0.10% length, 0.25% moment
@@ -57,6 +58,7 @@ measurement, not a promise:
 | `arms_wrist_hand` | `accurate`, `fast`, `extreme` | all three inside |
 | `arm26` | `accurate`, `fast` | its default already runs at 0.048 ms, so the smallest tier would trade accuracy outside the reference for latency the model does not need |
 | `gait2392` | `accurate` | the hardest fit here: 92 muscles and 31 inputs, with the default already spending 83% of the moment-arm budget. `fast` reaches 0.314% and `extreme` 0.499% against a 0.25% limit |
+| `laiuhlrich2022_acl` | `accurate`, `fast`, `extreme` | all three inside, but `extreme` at 0.243% is the tightest margin in the package — 97% of the budget. Its `NOTES.md` recomputes every tier against a robust range so the margin is not taken on trust |
 
 `gait2392` therefore has **no real-time tier**; use `rajagopal2016` for real-time
 lower-limb work. Each bundle's `NOTES.md` records what was trained and rejected.

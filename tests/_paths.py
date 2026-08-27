@@ -54,3 +54,24 @@ def have(*paths) -> bool:
         except OSError:
             return False
     return True
+
+
+def opensim_or_skip():
+    """Return the OpenSim namespace, or skip the calling module.
+
+    `pytest.importorskip` is not enough here. Since pytest 8.2 it deliberately re-raises
+    an ImportError that the imported module raised itself, rather than treating it as
+    "not installed" -- and `cornish_mtu.opensim.env` raises exactly that, to carry the
+    install hint. So on a runner without OpenSim every engine-dependent test module
+    failed at IMPORT, and a module-level import error is a collection error: the whole
+    run stopped instead of the four modules that need the engine skipping. Both CI jobs
+    that do not install OpenSim are in that state.
+    """
+    import pytest
+
+    try:
+        from cornish_mtu.opensim.env import osim
+    except ImportError as exc:
+        first = str(exc).strip().splitlines()[0] if str(exc).strip() else "not installed"
+        pytest.skip(f"OpenSim not available: {first}", allow_module_level=True)
+    return osim

@@ -16,7 +16,12 @@ import os
 import numpy as np
 import pytest
 
-from cornish_mtu.opensim.env import osim
+# Skips this module when OpenSim is absent, rather than failing collection --
+# see `opensim_or_skip`.
+from _paths import opensim_or_skip  # noqa: E402
+
+osim = opensim_or_skip()
+
 from cornish_mtu.sampling import build_plan, latin_hypercube, sample
 from tolerances import (
     C_MOMENT_ARM_FD_NO_WRAP,

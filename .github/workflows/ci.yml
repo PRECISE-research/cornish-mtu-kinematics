@@ -14,6 +14,14 @@ on:
 #
 # The coverage quoted on each job is MEASURED, by running the suite against a
 # `GIT_LFS_SKIP_SMUDGE=1` checkout of this repository -- not estimated.
+#
+# None of these runners installs OpenSim, so every engine-dependent module must SKIP.
+# It did not: `cornish_mtu.opensim.env` raises ImportError carrying an install hint,
+# and since pytest 8.2 `importorskip` re-raises an ImportError the module raised itself
+# rather than treating it as absent -- so four modules failed at import, which is a
+# collection error, and `core` and `models` stopped before running anything. They are
+# guarded by `tests/_paths.py::opensim_or_skip` now, and these counts are from a run
+# with OpenSim genuinely unavailable rather than merely unused.
 
 jobs:
   # No LFS. Everything structural: r == -dL/dq, line-of-action unit norm, save/load
@@ -21,7 +29,7 @@ jobs:
   # documentation-vs-card checks (cards are plain JSON, so they are present even when the
   # weights are pointers).
   #
-  # Measured: 69 passed, 107 skipped.
+  # Measured: 60 passed, 102 skipped.
   core:
     runs-on: ubuntu-latest
     steps:
@@ -45,7 +53,7 @@ jobs:
   # most of the suite for ~3% of the payload: the model API, the fused real-time
   # evaluator, C++/Python conformance in both build modes, variant selection, registry.
   #
-  # Measured: 144 passed, 32 skipped.
+  # Measured: 146 passed, 16 skipped.
   models:
     runs-on: ubuntu-latest
     steps:
@@ -76,7 +84,7 @@ jobs:
   # OpenSim is not installed on this runner, so the sampling and wrap-audit tests still
   # skip; -rs lists them rather than hiding them.
   #
-  # Measured locally, with OpenSim: 173 passed, 1 skipped, 2 xfailed. The two xfails are
+  # Measured locally, with OpenSim: 188 passed, 1 skipped, 2 xfailed. The two xfails are
   # documented worst-case bounds on rajagopal2016, not regressions.
   full:
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'release'

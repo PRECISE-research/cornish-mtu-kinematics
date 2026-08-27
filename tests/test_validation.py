@@ -12,7 +12,7 @@ import pytest
 pytest.importorskip("torch")
 pytest.importorskip("matplotlib")
 
-from _paths import CARD, SAMPLES, SURROGATE, have  # noqa: E402
+from _paths import CARD, SAMPLES, SURROGATE, have, opensim_or_skip  # noqa: E402
 pytestmark = pytest.mark.skipif(
     not have(SURROGATE, SAMPLES, CARD),
     reason="rajagopal2016 bundle + samples not present (git-lfs pull)")
@@ -54,7 +54,7 @@ def test_line_of_action_is_trustworthy():
 
 def test_live_per_muscle_panels(tmp_path):
     """The live per-muscle length-vs-DOF section, on a small subset for speed."""
-    pytest.importorskip("cornish_mtu.opensim.env")  # skips if OpenSim/pyopensim absent
+    opensim_or_skip()  # skips if OpenSim/pyopensim absent
     from _paths import MODEL
 
     if not have(MODEL):

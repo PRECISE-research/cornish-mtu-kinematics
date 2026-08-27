@@ -17,6 +17,8 @@ import pathlib
 
 import pytest
 
+from _paths import opensim_or_skip  # noqa: E402
+
 from cornish_mtu import registry  # noqa: E402
 
 LFS_STUB = (b"version https://git-lfs.github.com/spec/v1\n"
@@ -136,6 +138,12 @@ def test_every_declared_console_script_target_resolves():
         "    try:",
         "        obj = getattr(importlib.import_module(module), func)",
         "    except Exception as exc:",
+        # A target that needs OpenSim cannot import where OpenSim is absent, which
+        # is not a broken console script -- it is the documented arrangement (the
+        # engine is needed to BUILD a surrogate, never to use one). Every other
+        # target is still checked, which is what this test is for.
+        "        if isinstance(exc, ImportError) and 'OpenSim' in str(exc):",
+        "            continue",
         "        bad.append(f'{name} -> {target}: {type(exc).__name__}: {exc}')",
         "        continue",
         "    if not callable(obj):",
@@ -162,6 +170,11 @@ def test_a_half_loaded_opensim_raises_the_actionable_hint():
     guidance instead.
     """
     import types
+
+    # Reaching `_require_real_modules` means importing the module that refuses to import
+    # without OpenSim. The state under test -- pyopensim installed but its shared
+    # libraries unloadable -- cannot arise where pyopensim is not installed at all.
+    opensim_or_skip()
 
     from cornish_mtu.opensim.env import _require_real_modules
 

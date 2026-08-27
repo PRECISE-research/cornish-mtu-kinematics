@@ -49,6 +49,36 @@ def _tiered_models():
 TIERED = _tiered_models()
 
 
+def _in_domain_probe(model):
+    """A pose every tier was actually trained on, built from the weights alone.
+
+    The probe here used to be `np.linspace(-0.3, 0.3, n_coordinates)`, which is in domain
+    for a model whose coordinates are all wide-ranging joint angles and out of it for one
+    that is not. `laiuhlrich2022_acl` has eight secondary knee coordinates with a
+    +/-0.1 rad range, and that probe drove them to 3x their limit; two tiers then differed
+    by 13 mm -- not because either is wrong, but because neither was ever shown that pose.
+    Clamp those eight back into range and the same pair agrees to 0.7 mm. The assumption
+    held for the first four bundles by luck: it puts 0 of gait2392's 17 coordinates out of
+    range and 1 of rajagopal2016's 10, by 0.1 rad.
+
+    Each sub-network standardises its own inputs, so the training distribution is already
+    in the checkpoint: `input_norm` carries mean and std over
+    [this group's coordinates..., scale factors...]. The probe walks +/-1 standard
+    deviation across the coordinates, which keeps the "a varied pose, not all zeros"
+    character of the linspace it replaces while staying inside what every tier was fitted
+    on. It reads the weights only -- no `samples.npz` -- so this still runs in the
+    weights-only CI job.
+    """
+    surrogate = model.surrogate
+    mean = np.zeros(model.n_coordinates)
+    spread = np.zeros(model.n_coordinates)
+    for net, indices in zip(surrogate.nets, surrogate.group_coordinates):
+        for position, coordinate in enumerate(indices):
+            mean[coordinate] = float(net.input_norm.mean[position])
+            spread[coordinate] = float(net.input_norm.std[position])
+    return mean + np.linspace(-1.0, 1.0, model.n_coordinates) * spread
+
+
 @pytest.mark.parametrize("model_name", TIERED)
 def test_the_default_variant_is_the_most_accurate_one(model_name):
     """A user who does not choose must get the best model, not the fastest."""
@@ -58,7 +88,7 @@ def test_the_default_variant_is_the_most_accurate_one(model_name):
     default = cornish_mtu.load_model(model_name)
     explicit = cornish_mtu.load_model(model_name, variant="accurate")
 
-    q = np.linspace(-0.3, 0.3, default.n_coordinates)
+    q = _in_domain_probe(default)
     assert np.array_equal(default.length(q), explicit.length(q))
     assert default.variant == "accurate"
 
@@ -77,7 +107,7 @@ def test_each_variant_loads_a_different_network(model_name):
         assert model.variant == variant
         config = model.surrogate.config
         shapes[variant] = (config.hidden_width, config.hidden_layers)
-        q = np.linspace(-0.3, 0.3, model.n_coordinates)
+        q = _in_domain_probe(model)
         outputs[variant] = model.length(q)
 
     assert len(set(shapes.values())) == len(variants), f"tiers share a shape: {shapes}"
