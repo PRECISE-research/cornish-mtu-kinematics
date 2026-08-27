@@ -1,5 +1,66 @@
 # Changelog
 
+## 1.1.0
+
+### Models
+
+Adds a fifth bundle, `laiuhlrich2022_acl`, built from `LaiUhlrich2022_Jin_ACL_force`: a
+Rajagopal2016-lineage model with the Lai (2017) and Uhlrich (2022) muscle updates and a
+six-degree-of-freedom knee chain added for ACL work.
+
+| model | muscles | coordinates | scaling |
+|---|---|---|---|
+| `laiuhlrich2022_acl` | 80 | 22 (lower limb + secondary knee) | 15 factors, pelvis per-axis, shank grouped |
+
+Three tiers, all inside the Cornish et al. reference:
+
+| tier | length %MFE | moment arm %MFE | one pose, one core (Eigen) |
+|---|---|---|---|
+| `accurate` | 0.0166% | 0.0781% | 0.360 ms |
+| `fast` | 0.0282% | 0.1344% | 0.109 ms |
+| `extreme` | 0.0540% | 0.2431% | 0.038 ms |
+
+`extreme` spends 97% of the moment-arm budget, the tightest margin in the package. Its
+`NOTES.md` recomputes every tier against a robust range so the margin is not taken on
+trust.
+
+Two properties of this model are unlike the other bundles:
+
+- Every shank muscle path point sits on `dummyTibia`, not `tibia`, so the default
+  per-segment scaling would have shipped a `tibia` factor that moved `soleus_r` by
+  0.00 mm. The factor is grouped over `tibia + dummyTibia`. `medialTibia` and
+  `lateralTibia` are deliberately excluded to match the scaled subject models the
+  surrogate serves, which costs at most 3.44 mm on the 13 knee-crossing muscles.
+- Eight secondary knee coordinates have a ±0.1 rad range and move muscle lengths by up to
+  13 mm, so they are sampled. Ordinary IK files omit those columns, which default to 0, so
+  nothing changes for standard use.
+
+Its source `.osim` is committed, unlike the other bundles': it is not fetchable, so the
+checksum alone would leave the bundle impossible to re-sample.
+
+### Fixes
+
+- **The `core` and `models` CI jobs were failing.** Neither installs OpenSim, and four test
+  modules import `cornish_mtu.opensim.env` at module scope; since pytest 8.2
+  `importorskip` re-raises an `ImportError` the imported module raised itself rather than
+  treating it as absent, so both jobs died at collection before running anything. Guarded
+  by `tests/_paths.py::opensim_or_skip`. The measured coverage recorded in `ci.yml` was
+  stale as a result and is refreshed: `core` 60 passed/102 skipped, `models` 146/16, full
+  suite 188 passed/1 skipped/2 xfailed.
+- **The inter-tier check probed outside the training domain.** It used
+  `linspace(-0.3, 0.3, n_coordinates)`, which is in domain only for a model whose
+  coordinates are all wide-ranging joint angles; on a model with narrow-range coordinates
+  it read a 13 mm extrapolation gap as a tier defect. The probe now derives from each
+  network's own input standardiser, so it is in domain for any model, and needs no
+  `samples.npz`. The 5 mm bound is unchanged.
+
+### Known gap
+
+`sampling.py`, `parse.py` and `reference.py` import the OpenSim namespace at module scope,
+so the engine-free helpers in `sampling.py` cannot be imported without OpenSim — contrary
+to both their own docstrings and the README's claim that importing the package never loads
+OpenSim. The affected tests are guarded rather than the modules restructured.
+
 ## 1.0.0
 
 First stable release. The API, the `.cmtu` binary format and the model-bundle layout are
@@ -7,14 +68,13 @@ considered stable from here.
 
 ### Models
 
-Five validated bundles, each with a generated validation report and a provenance file:
+Four validated bundles, each with a generated validation report and a provenance file:
 
 | model | muscles | coordinates | scaling |
 |---|---|---|---|
 | `rajagopal2016` | 80 | 10 (lower limb) | 16 factors, pelvis per-axis |
 | `arms_wrist_hand` | 43 | 23 (wrist + hand) | 10 grouped segments |
 | `gait2392` | 92 | 17 (lower limb + torso) | 14 factors, pelvis per-axis |
-| `laiuhlrich2022_acl` | 80 | 22 (lower limb + secondary knee) | 15 factors, pelvis per-axis, shank grouped |
 | `arm26` | 6 | 2 (shoulder + elbow) | 3 per-segment |
 
 All shipped tiers meet the Cornish et al. (2024) reference: 0.10% length, 0.25% moment
@@ -58,7 +118,6 @@ measurement, not a promise:
 | `arms_wrist_hand` | `accurate`, `fast`, `extreme` | all three inside |
 | `arm26` | `accurate`, `fast` | its default already runs at 0.048 ms, so the smallest tier would trade accuracy outside the reference for latency the model does not need |
 | `gait2392` | `accurate` | the hardest fit here: 92 muscles and 31 inputs, with the default already spending 83% of the moment-arm budget. `fast` reaches 0.314% and `extreme` 0.499% against a 0.25% limit |
-| `laiuhlrich2022_acl` | `accurate`, `fast`, `extreme` | all three inside, but `extreme` at 0.243% is the tightest margin in the package — 97% of the budget. Its `NOTES.md` recomputes every tier against a robust range so the margin is not taken on trust |
 
 `gait2392` therefore has **no real-time tier**; use `rajagopal2016` for real-time
 lower-limb work. Each bundle's `NOTES.md` records what was trained and rejected.
