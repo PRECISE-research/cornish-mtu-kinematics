@@ -1,0 +1,96 @@
+{
+  "name": "gait10dof18musc",
+  "source_osim": "gait10dof18musc_subject01.osim",
+  "source_sha256": "6b8c9773752f772c944ddc7cd42b974f1de9c7e4c4ac57aec2d736d73a23aaa9",
+  "opensim_version": "version 4.5.2-2025-06-25-ee2f2a2, build date 14:03:28 Oct 23 2025",
+  "muscle_names": [
+    "hamstrings_r",
+    "bifemsh_r",
+    "glut_max_r",
+    "iliopsoas_r",
+    "rect_fem_r",
+    "vasti_r",
+    "gastroc_r",
+    "soleus_r",
+    "tib_ant_r",
+    "hamstrings_l",
+    "bifemsh_l",
+    "glut_max_l",
+    "iliopsoas_l",
+    "rect_fem_l",
+    "vasti_l",
+    "gastroc_l",
+    "soleus_l",
+    "tib_ant_l"
+  ],
+  "coordinate_names": [
+    "hip_flexion_r",
+    "knee_angle_r",
+    "ankle_angle_r",
+    "hip_flexion_l",
+    "knee_angle_l",
+    "ankle_angle_l"
+  ],
+  "coordinate_motion_types": {
+    "hip_flexion_r": "rotational",
+    "knee_angle_r": "rotational",
+    "ankle_angle_r": "rotational",
+    "hip_flexion_l": "rotational",
+    "knee_angle_l": "rotational",
+    "ankle_angle_l": "rotational"
+  },
+  "scale_segment_names": [],
+  "training": {
+    "hidden_layers": 2,
+    "hidden_width": 256,
+    "activation": "silu",
+    "learning_rate": 0.001,
+    "weight_decay": 1e-06,
+    "batch_size": 512,
+    "epochs": 300,
+    "moment_arm_weight": 1.0,
+    "loa_weight": 0.0,
+    "seed": 20260721,
+    "validation_fraction": 0.15,
+    "robust_scaling": true,
+    "huber_delta": 1.0
+  },
+  "metrics": {
+    "length_mae_m": 0.0005008656713697645,
+    "length_max_m": 0.01563677191734314,
+    "length_median_rel": 2.6182189685641788e-05,
+    "moment_arm_mae_m": 0.00015947184628910488,
+    "moment_arm_max_m": 0.008697819896042347,
+    "n_length_excluded": 0,
+    "n_arm_excluded": 0
+  },
+  "samples": {
+    "filename": "samples.npz",
+    "sha256": "eb73a98b35ea6a71e52cf7a9491c607487e78ed4ce1c3685b95d54d37bbfdb0a",
+    "seed": 20260721,
+    "validation_fraction": 0.15
+  },
+  "loa": {
+    "trained": true,
+    "network": "GroupedLineOfActionNet (per muscle group)",
+    "training": {
+      "hidden_layers": 2,
+      "hidden_width": 256,
+      "activation": "silu",
+      "learning_rate": 0.001,
+      "weight_decay": 1e-06,
+      "batch_size": 512,
+      "epochs": 300,
+      "moment_arm_weight": 1.0,
+      "loa_weight": 0.0,
+      "seed": 20260721,
+      "validation_fraction": 0.15,
+      "robust_scaling": true,
+      "huber_delta": 1.0
+    }
+  },
+  "variants": {},
+  "created": "2026-08-31",
+  "notes": "Built by cornish-mtu-add-model.",
+  "card_version": 1
+}
