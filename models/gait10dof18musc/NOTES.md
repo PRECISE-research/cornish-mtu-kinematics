@@ -36,3 +36,30 @@ torque-capacity fractions per direction landed at 0.58–1.01 with left/right sy
 columns for unspanned coordinates came back zero to 1e-15 from OpenSim itself. Those
 numbers live in that repo's SCOPE status block; they are an independent, engine-level check
 that the tensor layout (muscle-first arms, radians in) survived the trip.
+
+### Three tiers, and a %MFE that is not flattered
+
+`fast` and `extreme` were trained after the fact, on the dataset already committed here,
+and both are comfortably inside the reference. Measured on the 6,000-sample held-out
+split; latency is one pose on one pinned core:
+
+| tier | length %MFE | moment arm %MFE | % of moment-arm budget | C++/Eigen |
+|---|---|---|---|---|
+| `accurate` | 0.0060 | 0.0721 | 29% | 0.181 ms |
+| `fast` | 0.0122 | 0.1012 | 40% | 0.053 ms |
+| `extreme` | 0.0240 | 0.1513 | 61% | 0.019 ms |
+
+Both smaller tiers are inside the 0.1 ms real-time budget; `accurate` is not, at 0.181 ms.
+
+The margin here is worth more than the same number would be on a scaled bundle. %MFE
+divides by each output's peak-to-peak range over the sampled poses, and on bundles that
+sample anthropometry that range is stretched by the degenerate scaled models a Latin
+hypercube inevitably contains — a median 1.225× on `catelli2018` and 1.211× on
+`laiuhlrich2022_acl`, measured against a robust 0.5–99.5 percentile range. **This bundle's
+inflation is 1.013×**: with no anthropometric scaling there are no degenerate scaled
+models, so the denominator is very nearly the honest one. Its `extreme` tier reads 61% of
+the moment-arm budget on the reported denominator and 61% on the robust one.
+
+That is the flip side of the note above about this being close to the easiest case the
+architecture faces: the numbers are not only good, they are good without the help the
+reported normalisation gives every other bundle here.
