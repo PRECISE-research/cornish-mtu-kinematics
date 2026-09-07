@@ -84,6 +84,13 @@ def test_scale_factors_reach_the_fused_path(name):
     never demand more movement than the model actually has.
     """
     model, fast = _load(name)
+    if model.n_scales == 0:
+        # A bundle built for one subject takes no scale factors, so there is no
+        # anthropometry for the fused path to carry and nothing here to assert.
+        # gait10dof18musc is the first such bundle; without this the test trips its own
+        # non-vacuity guard, which is designed to catch an insensitive PROBE rather than
+        # a model that is deliberately scale-free.
+        pytest.skip(f"{name} takes no scale factors")
     q = np.zeros(model.n_coordinates)
     unit = np.ones(model.n_scales)
     scaled = unit * 1.10

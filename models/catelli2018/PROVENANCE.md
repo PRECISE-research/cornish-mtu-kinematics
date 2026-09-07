@@ -1,0 +1,84 @@
+# catelli2018, provenance and structure
+
+A Rajagopal2016/LaiArnold2017-lineage full-body model with reworked wrapping surfaces,
+customised for movements that reach deep hip flexion — squatting, in the source paper.
+The model file is committed beside this one, as `laiuhlrich2022_acl`'s is: it is a local
+variant, not something `cornish-mtu-fetch-model` can reach, so the checksum alone would
+leave the bundle impossible to re-sample or re-audit.
+
+## Source
+
+| | |
+|---|---|
+| File | `Catelli-V3.0.osim_tda_qas_biospine.osim` (committed) |
+| SHA-256 | `261b1ebbbe48af3048d7d9174fac00eb649b5c806c317c37b1dfb920646f48e0` |
+| Size | 771,835 bytes |
+| Model name | `Catelli_high_hip_flexion` |
+| Format | OpenSim document version 30000; upgraded to the 4.x schema on load |
+| Distribution | Local; supplied for this bundle, not fetchable |
+| Read with | OpenSim `4.5.2` via `pyopensim` |
+
+> **Citation:** the model's publications field names Catelli, D.S.; Wesseling, M.;
+> Jonkers, I.; Lamontagne, M. *A Musculoskeletal Model Customized for Squatting Task*,
+> Computer Methods in Biomechanics and Biomedical Engineering (2018). Its credits field
+> reads "Rajagopal2016 LaiArnold2017 Model w/ updated wrapping surfaces, modified for
+> movements involving high hip flexion". This bundle records only the geometry and
+> parameters cornish-mtu consumes.
+
+The filename carries `tda_qas_biospine`, which does not correspond to anything in the
+model's structure: there is no separate spine chain, the trunk is a single `torso` body
+on three lumbar coordinates, exactly as in `rajagopal2016`. The checksum above, not the
+filename, identifies what was sampled.
+
+## Structure, as measured
+
+- **22 bodies.** Pelvis, and per side femur, tibia, patella, talus, calcaneus and toes;
+  torso; and per side humerus, ulna, radius and hand. The standard Rajagopal body set —
+  no auxiliary bodies.
+- **39 coordinates, 6 of them locked** (`mtp_angle_r/l`, `wrist_flex_r/l`,
+  `wrist_dev_r/l`), and two `CoordinateCouplerConstraint`s driving
+  `knee_angle_r/l_beta`, which also carry ±99999.9 sentinel ranges. The planner drops the
+  beta coordinates as constraint-dependent rather than sampling poses OpenSim could not
+  reach.
+- **80 `Millard2012EquilibriumMuscle`** actuators, all lower limb, 40 per side. Muscle
+  paths touch `pelvis`, `femur`, `tibia`, `patella`, `calcn` and `toes`. Nothing reaches
+  the torso, the arms or the head, so those coordinates are dropped.
+- **288 fixed `PathPoint`; no `ConditionalPathPoint` and no `MovingPathPoint`.** Path
+  topology is fixed; every path deviation comes from wrapping.
+- **51 wrap objects: 49 `WrapCylinder` and 2 `WrapEllipsoid`**, used by **68** `PathWrap`
+  entries — the densest wrapping of any bundle in the package (`laiuhlrich2022_acl`, the
+  next closest, has 45 objects and 46 uses). That density is the point of the model: the
+  reworked surfaces are what keep muscle paths well behaved through deep hip flexion.
+- **17 `CoordinateActuator`s**, torque-driving the trunk and arms. They carry no path and
+  are not part of the surrogate.
+
+**12 sampled coordinates:** hip flexion/adduction/rotation, knee, ankle and subtalar, per
+side. MTP is locked in this model, so unlike `gait2392` and `laiuhlrich2022_acl` it is not
+sampled. Muscles span 1–4 of the twelve, mean 2.8, giving 10 muscle groups.
+
+Coordinate ranges are the Rajagopal ones except at the ankle, which this model narrows to
+±0.6981 rad (±40°) from the ±1.309/0.785 of `laiuhlrich2022_acl`. The knee starts at 0
+rather than allowing slight hyperextension.
+
+## Scaling
+
+**16 factors over 14 bodies**, the package default (`DEFAULT_SCALED_SEGMENTS`) taken
+unmodified — every segment it names exists in this model. The pelvis takes three
+(`pelvis_x`, `pelvis_y`, `pelvis_z`) for the same reason as `rajagopal2016` and
+`gait2392`; the rest are isotropic, one per body.
+
+Each factor was checked against the muscles attached to it before sampling, at a 1.15
+draw: `tibia_r` moves `soleus_r` by +45.9 mm, `femur_r` moves `recfem_r` by +64.0 mm,
+`pelvis` moves `glmax1_r` by +19.9 mm, `toes_r` moves `edl_r` by +7.3 mm and `patella_r`
+moves `vasmed_r` by +1.2 mm. The one exception is `torso`, which moves nothing; see
+`NOTES.md`.
+
+## Sampling
+
+240,000 samples: **400 poses × 600 scaled models**, Latin hypercube over the 12
+coordinates and the 16 scale factors, scale factors drawn from 0.85–1.15.
+
+Sampled as 15 independent shards of 400 poses × 40 scaled models, seeds `20260721 +
+1000k`, then merged — the same construction as `rajagopal2016` and `laiuhlrich2022_acl`.
+The merged file covers **6,000** distinct poses rather than the 400 a single draw of this
+size would have reached.

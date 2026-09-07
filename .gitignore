@@ -22,6 +22,8 @@ models/*/Geometry/
 # not fetchable by `cornish-mtu-fetch-model`, so a checksum alone would leave the bundle
 # impossible to re-sample or re-audit.
 !models/laiuhlrich2022_acl/*.osim
+!models/catelli2018/*.osim
+!models/gait10dof18musc/*.osim
 
 # Scratch / working data (not part of the package).
 data/

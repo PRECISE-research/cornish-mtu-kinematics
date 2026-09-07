@@ -36,7 +36,7 @@ needed to build a new surrogate or regenerate the live part of a validation repo
 import cornish_mtu
 import numpy as np
 
-cornish_mtu.available_models()          # ['arm26', 'arms_wrist_hand', 'gait2392', 'laiuhlrich2022_acl', 'rajagopal2016']
+cornish_mtu.available_models()          # ['arm26', 'arms_wrist_hand', 'catelli2018', 'gait10dof18musc', 'gait2392', 'laiuhlrich2022_acl', 'rajagopal2016']
 model = cornish_mtu.load_model("rajagopal2016")
 
 # Array order, also as get_coordinate_names() etc.
@@ -86,8 +86,10 @@ independently between people can take one per axis: `rajagopal2016` and `gait239
 give the pelvis three, `pelvis_x`, `pelvis_y` and `pelvis_z`. A factor can also drive
 several bodies at once, where scaling them apart would be meaningless: `arms_wrist_hand`
 scales each finger as a unit, and `laiuhlrich2022_acl`'s `tibia` factor drives the extra
-shank body its muscle attachments actually sit on. Read `scale_segment_names` rather than
-assuming a count or an ordering. Each model's validation report says which scaling it has
+shank body its muscle attachments actually sit on. A bundle built for one subject takes
+no scale factors at all — `gait10dof18musc` reports an empty `scale_segment_names` and its
+anthropometry is fixed. Read `scale_segment_names` rather than assuming a count or an
+ordering. Each model's validation report says which scaling it has
 and why.
 
 ## OpenSim interoperability
@@ -123,6 +125,8 @@ on `CORNISH_MTU_MODELS`, and from runtime `register_model(name, path)` calls.
 | `arm26` | 6 | 2 (shoulder + elbow) | 3 per-segment | OpenSim example arm model | [report](models/arm26/validation.md) |
 | `gait2392` | 92 | 17 (lower limb + torso) | 14: per-segment, pelvis per-axis | OpenSim standard gait model | [report](models/gait2392/validation.md) |
 | `laiuhlrich2022_acl` | 80 | 22 (lower limb + secondary knee) | 15: per-segment, pelvis per-axis, shank grouped | Rajagopal/Lai/Uhlrich model with an ACL knee chain | [report](models/laiuhlrich2022_acl/validation.md) |
+| `catelli2018` | 80 | 12 (lower limb) | 16: per-segment, pelvis per-axis | Catelli et al. (2018), customised for high hip flexion | [report](models/catelli2018/validation.md) |
+| `gait10dof18musc` | 18 | 6 (lower limb) | none (single subject) | OpenSim reduced planar gait model, scaled to subject01 | [report](models/gait10dof18musc/validation.md) |
 
 How a model was sampled, why its scale factors are grouped as they are, and its known
 limitations are documented in its own validation report and provenance file.
@@ -168,8 +172,9 @@ dominates rather than arithmetic.
 A model may ship several networks. `variant` selects one; the default is the most
 accurate. **Call `available_variants` rather than assuming three.** A tier ships only if
 it stays inside the reference, so the count is per model: `rajagopal2016` three,
-`arms_wrist_hand` three, `laiuhlrich2022_acl` three, `arm26` two, `gait2392` one.
-`gait2392` therefore has no real-time tier at all.
+`arms_wrist_hand` three, `laiuhlrich2022_acl` three, `catelli2018` three,
+`gait10dof18musc` three, `arm26` two, `gait2392` one. `gait2392` therefore has no
+real-time tier at all.
 
 ```python
 cornish_mtu.available_variants("rajagopal2016")     # ['accurate', 'fast', 'extreme']
@@ -180,9 +185,10 @@ cornish_mtu.variant_info("rajagopal2016", "fast")   # network, accuracy, latency
 
 Every shipped tier is inside Cornish et al.'s tolerances (0.10% length, 0.25% moment arm);
 each model's validation report tabulates its own. The moment arm limits the choice, not
-the length: `extreme` uses 76% of the moment-arm budget on `rajagopal2016`, 96% on
-`arms_wrist_hand` and 97% on `laiuhlrich2022_acl`, so check it against your own tolerance
-rather than reading "inside the reference" as sufficient. A tier is a separate, smaller
+the length: `extreme` uses 61% of the moment-arm budget on `gait10dof18musc`, 76% on
+`rajagopal2016`, 96% on `arms_wrist_hand`, 97% on `laiuhlrich2022_acl` and 98% on
+`catelli2018`, so check it against your own tolerance rather than reading "inside the
+reference" as sufficient. A tier is a separate, smaller
 network rather than a quantisation, so its error is larger across the whole range;
 `MtuModel.variant` records which one produced a result.
 

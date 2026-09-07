@@ -1,0 +1,331 @@
+# Validation: `catelli2018`
+
+Predicted vs OpenSim. **Aggregate** figures use the held-out split of the cached samples (engine-free); the **per-muscle length-vs-DOF** figures are live OpenSim sweeps at scale=1 with other coordinates held at their defaults. Figures follow Cornish et al. (2024).
+
+## Provenance
+
+- Source model: `Catelli-V3.0.osim_tda_qas_biospine.osim` (sha256 `261b1ebbbe48…`)
+- OpenSim: version 4.5.2-2025-06-25-ee2f2a2, build date 14:03:28 Oct 23 2025
+- Muscles: 80 · Coordinates: 12 · Scale segments: 16
+
+### Training data
+
+- Samples: **240,000** total, 204,000 for training, 36,000 held out (15%, seed 20260721)
+- Poses: **400** per scaled model, Latin-hypercube sampled across each coordinate's range of motion
+- Anthropometric scaling: **600 scaled models**, factors spanning **0.850-1.150** over 16 factors, 3 of them per-axis
+- Network: 2×256 silu sub-networks per muscle group, 300 epochs
+
+Most segments take one isotropic factor, applied equally to x, y and z. `pelvis` takes one factor per axis, listed separately below, because its proportions vary independently between people. The surrogate takes the factors as inputs, so a subject is represented by choosing them rather than by refitting.
+
+| segment | scale factor: min | median | max |
+|---|---|---|---|
+| `pelvis_x` | 0.850 | 1.000 | 1.148 |
+| `pelvis_y` | 0.851 | 1.000 | 1.150 |
+| `pelvis_z` | 0.850 | 1.000 | 1.148 |
+| `femur_r` | 0.850 | 1.001 | 1.150 |
+| `tibia_r` | 0.851 | 1.000 | 1.150 |
+| `talus_r` | 0.850 | 0.999 | 1.150 |
+| `calcn_r` | 0.851 | 1.000 | 1.150 |
+| `toes_r` | 0.851 | 1.000 | 1.150 |
+| `patella_r` | 0.851 | 1.000 | 1.149 |
+| `femur_l` | 0.850 | 1.000 | 1.149 |
+| `tibia_l` | 0.850 | 1.000 | 1.148 |
+| `talus_l` | 0.851 | 1.000 | 1.149 |
+| `calcn_l` | 0.851 | 1.000 | 1.149 |
+| `toes_l` | 0.851 | 1.000 | 1.149 |
+| `patella_l` | 0.851 | 1.000 | 1.150 |
+| `torso` | 0.850 | 1.000 | 1.150 |
+
+## Speed and accuracy tiers
+
+`load_model(name, variant=...)` selects one of these. The accuracy figures below the table are for the default tier.
+
+| variant | network | length %MFE | moment arm %MFE | C++ +Eigen (ms) | C++ plain (ms) | Python fused (ms) |
+|---|---|---|---|---|---|---|
+| `accurate` | 256×2 | 0.0250 | 0.0969 | 0.313 ± 0.015 | 0.861 ± 0.035 | 0.648 ± 0.018 |
+| `fast` | 128×2 | 0.0342 | 0.1465 | 0.098 ± 0.008 | 0.227 ± 0.010 | 0.352 ± 0.012 |
+| `extreme` | 64×2 | 0.0591 | 0.2442 | 0.034 ± 0.003 | 0.075 ± 0.004 | 0.263 ± 0.023 |
+
+Latency is one pose on a single pinned core, mean ± standard deviation over 20000 frames. The distribution is right-skewed, so the p99 is the figure a real-time budget must accommodate: `accurate` 0.374 ms, `fast` 0.137 ms, `extreme` 0.048 ms.
+
+- `accurate`: Default. Most accurate; use for analysis, calibration and training.
+- `fast`: Real-time default.
+- `extreme`: Lowest latency; the tightest margin, so check it against your tolerance.
+
+Reference tolerances (Cornish et al. 2024): length 0.10%, moment arm 0.25%.
+
+## Aggregate accuracy (held-out)
+
+Scored on 36,000 held-out samples (the full held-out split).
+
+Reported as Cornish et al. do: **MFE**, the median fitting error against OpenSim, with its interquartile range, in absolute units and as **%MFE**: the same error relative to the **range** the quantity spans over the sampled poses. Median rather than mean because these residuals are not normally distributed.
+
+| quantity | MFE (IQR) | %MFE (IQR) | reference %MFE |
+|---|---|---|---|
+| length | 0.049 (0.012–0.172) mm | 0.025% (0.008–0.080) | 0.10% (0.05–0.18) |
+| moment arm | 0.060 (0.016–0.180) mm | 0.097% (0.034–0.233) | 0.25% (0.11–0.47) |
+
+Line of action is an orientation error, so **not** normalised. Measured as `atan2(|a×b|, a·b)`: **0.043°** (0.010–0.210°). Reference: 0.03–0.09° per attachment body.
+
+Tail behaviour, which the medians above deliberately do not show:
+
+| quantity | mean | p95 | max |
+|---|---|---|---|
+| length | 0.313 mm | 1.263 mm | 332.28 mm |
+| moment arm | 0.274 mm | 0.860 mm | 147.03 mm |
+
+A fraction of a percent of sampled poses are anatomically impossible, and OpenSim's muscle path degenerates there; those samples set `max` and inflate the mean, which is why the median is the headline and the mean is shown beside it. They also widen the peak-to-peak range that %MFE divides by (measured at 1.1-1.2x a robust 0.5-99.5 percentile range), so %MFE here is flattered by roughly that factor relative to a model whose sampled grid contains no such poses.
+
+![surrogate vs OpenSim](validation/agreement.png)
+![per-muscle length RMSE](validation/per_muscle_rmse.png)
+![error distributions](validation/error_hist.png)
+
+## Line of action
+
+Surrogate mLOA vs OpenSim on the held-out split: **median 0.04°**, p95 0.91°. (An untrained loa head reads ~90°, i.e. random; this is the check that catches it.)
+
+![line of action](validation/loa_error_hist.png)
+![per-muscle mLOA error](validation/per_muscle_loa_error.png)
+
+## Per-muscle length & moment arm vs DOF (live OpenSim, scale=1)
+
+Surrogate (dashed) vs live OpenSim (solid), one column per spanned coordinate: **musculotendon length on top, moment arm below**. Other coordinates held at their defaults.
+
+<details><summary><b>group: hip_adduction_r, hip_flexion_r, hip_rotation_r</b> (18 muscles)</summary>
+
+![addbrev_r](validation/muscles/addbrev_r.png)
+![addlong_r](validation/muscles/addlong_r.png)
+![addmagDist_r](validation/muscles/addmagDist_r.png)
+![addmagIsch_r](validation/muscles/addmagIsch_r.png)
+![addmagMid_r](validation/muscles/addmagMid_r.png)
+![addmagProx_r](validation/muscles/addmagProx_r.png)
+![glmax1_r](validation/muscles/glmax1_r.png)
+![glmax2_r](validation/muscles/glmax2_r.png)
+![glmax3_r](validation/muscles/glmax3_r.png)
+![glmed1_r](validation/muscles/glmed1_r.png)
+![glmed2_r](validation/muscles/glmed2_r.png)
+![glmed3_r](validation/muscles/glmed3_r.png)
+![glmin1_r](validation/muscles/glmin1_r.png)
+![glmin2_r](validation/muscles/glmin2_r.png)
+![glmin3_r](validation/muscles/glmin3_r.png)
+![iliacus_r](validation/muscles/iliacus_r.png)
+![piri_r](validation/muscles/piri_r.png)
+![psoas_r](validation/muscles/psoas_r.png)
+
+</details>
+
+<details><summary><b>group: hip_adduction_l, hip_flexion_l, hip_rotation_l</b> (18 muscles)</summary>
+
+![addbrev_l](validation/muscles/addbrev_l.png)
+![addlong_l](validation/muscles/addlong_l.png)
+![addmagDist_l](validation/muscles/addmagDist_l.png)
+![addmagIsch_l](validation/muscles/addmagIsch_l.png)
+![addmagMid_l](validation/muscles/addmagMid_l.png)
+![addmagProx_l](validation/muscles/addmagProx_l.png)
+![glmax1_l](validation/muscles/glmax1_l.png)
+![glmax2_l](validation/muscles/glmax2_l.png)
+![glmax3_l](validation/muscles/glmax3_l.png)
+![glmed1_l](validation/muscles/glmed1_l.png)
+![glmed2_l](validation/muscles/glmed2_l.png)
+![glmed3_l](validation/muscles/glmed3_l.png)
+![glmin1_l](validation/muscles/glmin1_l.png)
+![glmin2_l](validation/muscles/glmin2_l.png)
+![glmin3_l](validation/muscles/glmin3_l.png)
+![iliacus_l](validation/muscles/iliacus_l.png)
+![piri_l](validation/muscles/piri_l.png)
+![psoas_l](validation/muscles/psoas_l.png)
+
+</details>
+
+<details><summary><b>group: ankle_angle_r, subtalar_angle_r</b> (9 muscles)</summary>
+
+![edl_r](validation/muscles/edl_r.png)
+![ehl_r](validation/muscles/ehl_r.png)
+![fdl_r](validation/muscles/fdl_r.png)
+![fhl_r](validation/muscles/fhl_r.png)
+![perbrev_r](validation/muscles/perbrev_r.png)
+![perlong_r](validation/muscles/perlong_r.png)
+![soleus_r](validation/muscles/soleus_r.png)
+![tibant_r](validation/muscles/tibant_r.png)
+![tibpost_r](validation/muscles/tibpost_r.png)
+
+</details>
+
+<details><summary><b>group: ankle_angle_l, subtalar_angle_l</b> (9 muscles)</summary>
+
+![edl_l](validation/muscles/edl_l.png)
+![ehl_l](validation/muscles/ehl_l.png)
+![fdl_l](validation/muscles/fdl_l.png)
+![fhl_l](validation/muscles/fhl_l.png)
+![perbrev_l](validation/muscles/perbrev_l.png)
+![perlong_l](validation/muscles/perlong_l.png)
+![soleus_l](validation/muscles/soleus_l.png)
+![tibant_l](validation/muscles/tibant_l.png)
+![tibpost_l](validation/muscles/tibpost_l.png)
+
+</details>
+
+<details><summary><b>group: hip_adduction_r, hip_flexion_r, hip_rotation_r, knee_angle_r</b> (7 muscles)</summary>
+
+![bflh_r](validation/muscles/bflh_r.png)
+![grac_r](validation/muscles/grac_r.png)
+![recfem_r](validation/muscles/recfem_r.png)
+![sart_r](validation/muscles/sart_r.png)
+![semimem_r](validation/muscles/semimem_r.png)
+![semiten_r](validation/muscles/semiten_r.png)
+![tfl_r](validation/muscles/tfl_r.png)
+
+</details>
+
+<details><summary><b>group: hip_adduction_l, hip_flexion_l, hip_rotation_l, knee_angle_l</b> (7 muscles)</summary>
+
+![bflh_l](validation/muscles/bflh_l.png)
+![grac_l](validation/muscles/grac_l.png)
+![recfem_l](validation/muscles/recfem_l.png)
+![sart_l](validation/muscles/sart_l.png)
+![semimem_l](validation/muscles/semimem_l.png)
+![semiten_l](validation/muscles/semiten_l.png)
+![tfl_l](validation/muscles/tfl_l.png)
+
+</details>
+
+<details><summary><b>group: knee_angle_r</b> (4 muscles)</summary>
+
+![bfsh_r](validation/muscles/bfsh_r.png)
+![vasint_r](validation/muscles/vasint_r.png)
+![vaslat_r](validation/muscles/vaslat_r.png)
+![vasmed_r](validation/muscles/vasmed_r.png)
+
+</details>
+
+<details><summary><b>group: knee_angle_l</b> (4 muscles)</summary>
+
+![bfsh_l](validation/muscles/bfsh_l.png)
+![vasint_l](validation/muscles/vasint_l.png)
+![vaslat_l](validation/muscles/vaslat_l.png)
+![vasmed_l](validation/muscles/vasmed_l.png)
+
+</details>
+
+<details><summary><b>group: ankle_angle_r, knee_angle_r, subtalar_angle_r</b> (2 muscles)</summary>
+
+![gaslat_r](validation/muscles/gaslat_r.png)
+![gasmed_r](validation/muscles/gasmed_r.png)
+
+</details>
+
+<details><summary><b>group: ankle_angle_l, knee_angle_l, subtalar_angle_l</b> (2 muscles)</summary>
+
+![gaslat_l](validation/muscles/gaslat_l.png)
+![gasmed_l](validation/muscles/gasmed_l.png)
+
+</details>
+
+## Notes on this model
+
+### The only two muscles that wrap an ellipsoid are the only two OpenSim cannot differentiate
+
+3,507 of this model's moment-arm targets are non-finite — 0.0066% of the spanned
+entries. Every one belongs to `glmax2_r` or `glmax2_l`, and their lengths are valid at
+every affected pose. The failure is in the derivative only.
+
+The model carries exactly two `WrapEllipsoid` surfaces, `Gmax2_at_pelvis_r` and
+`Gmax2_at_pelvis_l`, and exactly two muscles use one:
+
+| muscle | wrap object | type | non-finite moment arms |
+|---|---|---|---|
+| `glmax1_r/l` | `Gmax1_at_pelvis_r/l` | cylinder | 0 |
+| `glmax2_r/l` | `Gmax2_at_pelvis_r/l` | **ellipsoid** | 1,608 / 1,899 |
+| `glmax3_r/l` | `Gmax3_at_pelvis_r/l` | cylinder | 0 |
+
+The set of muscles whose only wrap surface is an ellipsoid and the set of muscles with a
+failing moment-arm solve are, in this model, the same set. Three compartments of one
+muscle, attached to the same two bones over the same coordinates, differing only in the
+surface their path is routed over: the two on cylinders are clean, the one on an ellipsoid
+is not.
+
+`arm26`'s `NOTES.md` records the same pattern and declines to draw the conclusion, because
+its `TRIlong` wraps an ellipsoid *plus two cylinders* and is clean. This bundle is
+consistent with the narrower reading that survives that objection: a path whose **only**
+wrap surface is an ellipsoid is the one that fails. Two models is still not a proof, and
+the mechanism is OpenSim's, not this package's — but it is now the same finding twice, in
+models that share no geometry.
+
+The failures are **not** concentrated at extreme poses, which is what would be expected of
+a genuinely degenerate configuration. They are scattered over essentially the whole
+sampled range — for `glmax2_l`, hip flexion −0.517 to +2.406 rad against a sampled range
+of −0.523 to +2.408, with a median of +0.95 — and they affect 0.26% of poses. This looks
+like a solver that does not converge, not a geometry that has no answer.
+
+The samples are **kept, not repaired**, as `arm26`'s are: a wrap solve that fails is a
+fact about the model. Training and every reported metric exclude non-finite targets and
+report how many were excluded.
+
+### The `torso` factor moves nothing, and is kept anyway
+
+Scaling `torso` by 1.15 changes no muscle length in this model by more than 0.000 mm: no
+lower-limb muscle attaches to the trunk, and the trunk sits distal to nothing that does.
+The factor is nonetheless retained, so the 16 scale inputs are the package's
+`DEFAULT_SCALED_SEGMENTS` taken unmodified and this bundle's anthropometry is
+index-for-index comparable with `rajagopal2016`'s.
+
+That is not special to this model: `rajagopal2016`'s `torso` factor is inert by the same
+measurement, for the same reason. `gait2392` is where the factor earns its place — it
+carries `ercspn`, `intobl` and `extobl` on the torso.
+
+The surrogate learns to ignore the input. It is recorded here so that a reader who finds
+`torso` in `scale_segment_names` and expects it to do something is not left to discover
+this by experiment.
+
+### Everything else is the package default
+
+Unlike `laiuhlrich2022_acl`, this model needed no scale grouping. It has the standard
+Rajagopal body set, every segment in `DEFAULT_SCALED_SEGMENTS` exists in it, and each
+factor was checked against the muscles attached to it before sampling — `tibia_r` moves
+`soleus_r` by +45.9 mm at a 1.15 draw, `femur_r` moves `recfem_r` by +64.0 mm, `pelvis`
+moves `glmax1_r` by +19.9 mm. The `--scaled-segments` flag was not used.
+
+MTP is locked in this model, so it is not sampled; `gait2392` and `laiuhlrich2022_acl`
+both sample it. That is the only structural difference in the coordinate set against
+`rajagopal2016`, which additionally does not sample subtalar.
+
+### Three tiers, and the thinnest `extreme` margin in the package
+
+All three are inside the Cornish et al. reference and all three ship. Measured on the full
+36,000-sample held-out split; latency is one pose on one pinned core:
+
+| tier | length %MFE | moment arm %MFE | % of moment-arm budget | C++/Eigen |
+|---|---|---|---|---|
+| `accurate` | 0.0250 | 0.0969 | 39% | 0.313 ms |
+| `fast` | 0.0342 | 0.1465 | 59% | 0.098 ms |
+| `extreme` | 0.0591 | 0.2442 | **98%** | 0.034 ms |
+
+`extreme` spends 98% of the moment-arm budget — narrower than `laiuhlrich2022_acl`'s 97%
+and `arms_wrist_hand`'s 96%, which makes it the thinnest margin in the package. Treat the
+README's advice as binding here rather than advisory: check it against your own tolerance.
+
+How thin, stated the same way `laiuhlrich2022_acl` states it: %MFE normalises by each
+output's peak-to-peak range over the sampled poses, and the anatomically impossible poses
+in a Latin hypercube stretch that denominator. On this model the stretch is a median
+**1.225×** a robust 0.5–99.5 percentile range. Recomputed against the robust range:
+
+| tier | %MFE (peak-to-peak, as reported) | %MFE (robust range) |
+|---|---|---|
+| `accurate` | 0.0969 | 0.1187 |
+| `fast` | 0.1465 | 0.1795 |
+| `extreme` | 0.2442 | 0.3184 |
+
+So `extreme` is inside the reference as the package measures it and outside on the
+stricter denominator, at 127% of budget. `arms_wrist_hand` (122%) and
+`laiuhlrich2022_acl` (120%) already ship from the same position, so this tier is not less
+trustworthy than tiers already in the package — but it is the least trustworthy of them,
+and that is worth knowing before it is used.
+
+`fast` at 0.098 ms is inside a 0.1 ms real-time budget, which `laiuhlrich2022_acl`'s
+0.109 ms is not: 12 sampled coordinates against 22 buys a narrower input layer.
+
+## Known limitation
+
+Typical accuracy is excellent (see the median above), but the worst-case error is larger and concentrated in two places: **muscles whose path topology changes** at range-of-motion extremes, and **thinly-sampled corners** of a high-DOF coordinate space. A path changes topology when a wrap surface engages or disengages, or when a conditional or moving via-point switches; which mechanism applies depends on the model, and this bundle's provenance file records which it has. OpenSim is only piecewise smooth across such a transition and the surrogate smooths it, which is the intended behaviour rather than a defect. The per-muscle RMSE figure identifies which muscles dominate for this model; more training poses shrink the sampling tail.
+
+
