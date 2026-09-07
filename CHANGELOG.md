@@ -1,5 +1,62 @@
 # Changelog
 
+## 1.2.0
+
+### Models
+
+Two bundles, taking the package to seven. Both ship three tiers, all inside the Cornish
+et al. reference.
+
+| model | muscles | coordinates | scaling |
+|---|---|---|---|
+| `catelli2018` | 80 | 12 (lower limb) | 16 factors, pelvis per-axis |
+| `gait10dof18musc` | 18 | 6 (lower limb) | none (single subject) |
+
+**`catelli2018`** — `Catelli_high_hip_flexion`, a Rajagopal2016/LaiArnold2017 model with
+reworked wrapping surfaces for movements reaching deep hip flexion. The densest wrapping
+in the package: 51 wrap objects over 68 `PathWrap` uses. 240,000 samples, 6,000 poses,
+600 anthropometries.
+
+| tier | length %MFE | moment arm %MFE | one pose, one core (Eigen) |
+|---|---|---|---|
+| `accurate` | 0.0250% | 0.0969% | 0.313 ms |
+| `fast` | 0.0342% | 0.1465% | 0.098 ms |
+| `extreme` | 0.0591% | 0.2442% | 0.034 ms |
+
+Its `extreme` spends 98% of the moment-arm budget, the thinnest margin in the package;
+`NOTES.md` recomputes every tier against a robust range so that margin is not taken on
+trust.
+
+The bundle also produced a second instance of a failure `arm26` documented but could not
+conclude. This model carries exactly two `WrapEllipsoid` surfaces; exactly two muscles use
+one, `glmax2_r/l`; and those are exactly the two muscles whose moment arms OpenSim fails
+to return — 0.0066% of spanned targets, lengths valid at every affected pose. Their
+sibling compartments `glmax1` and `glmax3` span the same coordinates between the same
+bones over cylinders, and are clean. See `models/catelli2018/NOTES.md`.
+
+**`gait10dof18musc`** — the reduced planar gait model scaled to subject01, trained for
+**ceinms-newton**, whose muscle lane hash-checks this card's `source_sha256` against the
+`.osim` it runs. It had been sitting untracked; it is now a first-class bundle: `fast` and
+`extreme` tiers added, the full metric set on its card, latency on all three evaluation
+paths, and its `.osim` committed so that hash contract is verifiable from the repository.
+
+| tier | length %MFE | moment arm %MFE | one pose, one core (Eigen) |
+|---|---|---|---|
+| `accurate` | 0.0060% | 0.0721% | 0.181 ms |
+| `fast` | 0.0122% | 0.1012% | 0.053 ms |
+| `extreme` | 0.0240% | 0.1513% | 0.019 ms |
+
+It is the only bundle with no anthropometric scaling, which makes its reported %MFE the
+only one that is not flattered: peak-to-peak against robust-range denominators differ by
+1.013× here, against 1.211–1.225× on the scaled bundles.
+
+### Notes
+
+- `models/*/*.osim` stays gitignored for bundles whose model file upstream owns and
+  `cornish-mtu-fetch-model` can retrieve. Bundles built from a local file that is not
+  fetchable anywhere — `laiuhlrich2022_acl`, `catelli2018` and now `gait10dof18musc` —
+  commit theirs, because a checksum alone leaves such a bundle impossible to re-sample.
+
 ## 1.1.0
 
 ### Models
