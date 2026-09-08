@@ -125,7 +125,7 @@ on `CORNISH_MTU_MODELS`, and from runtime `register_model(name, path)` calls.
 | `arm26` | 6 | 2 (shoulder + elbow) | 3 per-segment | OpenSim example arm model | [report](models/arm26/validation.md) |
 | `gait2392` | 92 | 17 (lower limb + torso) | 14: per-segment, pelvis per-axis | OpenSim standard gait model | [report](models/gait2392/validation.md) |
 | `laiuhlrich2022_acl` | 80 | 22 (lower limb + secondary knee) | 15: per-segment, pelvis per-axis, shank grouped | Rajagopal/Lai/Uhlrich model with an ACL knee chain | [report](models/laiuhlrich2022_acl/validation.md) |
-| `catelli2018` | 80 | 12 (lower limb) | 16: per-segment, pelvis per-axis | Catelli et al. (2018), customised for high hip flexion | [report](models/catelli2018/validation.md) |
+| `catelli2018` | 80 | 12 (lower limb) | 16: per-segment, pelvis per-axis, 0.80-1.25 | Catelli et al. (2018), customised for high hip flexion | [report](models/catelli2018/validation.md) |
 | `gait10dof18musc` | 18 | 6 (lower limb) | none (single subject) | OpenSim reduced planar gait model, scaled to subject01 | [report](models/gait10dof18musc/validation.md) |
 
 How a model was sampled, why its scale factors are grouped as they are, and its known
@@ -186,9 +186,9 @@ cornish_mtu.variant_info("rajagopal2016", "fast")   # network, accuracy, latency
 Every shipped tier is inside Cornish et al.'s tolerances (0.10% length, 0.25% moment arm);
 each model's validation report tabulates its own. The moment arm limits the choice, not
 the length: `extreme` uses 61% of the moment-arm budget on `gait10dof18musc`, 76% on
-`rajagopal2016`, 96% on `arms_wrist_hand`, 97% on `laiuhlrich2022_acl` and 98% on
-`catelli2018`, so check it against your own tolerance rather than reading "inside the
-reference" as sufficient. A tier is a separate, smaller
+`rajagopal2016`, 81% on `catelli2018`, 96% on `arms_wrist_hand` and 97% on
+`laiuhlrich2022_acl`, so check it against your own tolerance rather than reading "inside
+the reference" as sufficient. A tier is a separate, smaller
 network rather than a quantisation, so its error is larger across the whole range;
 `MtuModel.variant` records which one produced a result.
 

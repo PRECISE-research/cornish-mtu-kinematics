@@ -7,7 +7,7 @@ on:
   release:
     types: [published]
 
-# Jobs are tiered by how much git-LFS payload they need. The bundles are ~2.1 GB and
+# Jobs are tiered by how much git-LFS payload they need. The bundles are ~2.6 GB and
 # GitHub's free LFS bandwidth is 1 GB a month, so fetching everything on every push would
 # exhaust the quota on the first day and then fail for a reason that has nothing to do
 # with the code.
@@ -49,7 +49,7 @@ jobs:
         # silent skip is indistinguishable from a pass.
         run: pytest -q -rs
 
-  # Weights only. `models/**/*.pt` is 52 MB against 2001 MB of samples, so this unlocks
+  # Weights only. `models/**/*.pt` is 52 MB against 2474 MB of samples, so this unlocks
   # most of the suite for ~3% of the payload: the model API, the fused real-time
   # evaluator, C++/Python conformance in both build modes, variant selection, registry.
   #
@@ -60,7 +60,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           lfs: false
-      - name: Fetch weights only, not the 2001 MB of samples
+      - name: Fetch weights only, not the 2474 MB of samples
         run: |
           git lfs install --local
           git lfs pull --include="models/**/*.pt"
@@ -77,7 +77,7 @@ jobs:
       - name: Suite with weights
         run: pytest -q -rs
 
-  # Everything, including the 2001 MB of samples: the accuracy re-measurement that checks
+  # Everything, including the 2474 MB of samples: the accuracy re-measurement that checks
   # each card against the weights shipped with it, report generation, and the Groups B/C
   # battery. Manual and on release only, for the bandwidth.
   #

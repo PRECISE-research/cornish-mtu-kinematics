@@ -1,5 +1,51 @@
 # Changelog
 
+## 1.2.1
+
+### `catelli2018` retrained over a wider anthropometric range
+
+Resampled and retrained over scale factors of **0.80–1.25**, where the package default —
+and every other scaled bundle — uses 0.85–1.15. All three tiers retrained; nothing else in
+the package changes.
+
+| tier | length %MFE | moment arm %MFE | 1.2.0 | budget |
+|---|---|---|---|---|
+| `accurate` | 0.0189% | 0.0714% | 0.0250% / 0.0969% | 29% |
+| `fast` | 0.0251% | 0.1093% | 0.0342% / 0.1465% | 44% |
+| `extreme` | 0.0494% | 0.2017% | 0.0591% / 0.2442% | 81% |
+
+`extreme` was the thinnest margin in the package at 98% of the moment-arm budget; it is
+now 81%, behind `arms_wrist_hand` and `laiuhlrich2022_acl`.
+
+The 1.2.0 dataset was kept rather than discarded. Its 240,000 rows are 600 draws that all
+lie inside the wider range, so they remain valid samples of it; 240,000 further rows were
+drawn over the full 0.80–1.25 and merged, giving **480,000 rows over 12,000 poses and
+1,200 anthropometries** — denser in the middle, where subjects cluster, and reaching the
+edges.
+
+**The reported %MFE improvements are not directly comparable across the two versions**: a
+wider scale range widens each output's peak-to-peak span, which is the denominator %MFE
+divides by. The controlled comparison uses the 5,285 rows held out by *both* models, all
+inside 1.2.0's own 0.85–1.15 domain and trained on by neither:
+
+| | length MFE | length p95 | moment arm MFE | moment arm p95 |
+|---|---|---|---|---|
+| 1.2.0 | 0.0487 mm | 1.2644 mm | 0.0602 mm | 0.8645 mm |
+| 1.2.1 | 0.0362 mm | 1.2693 mm | 0.0430 mm | 0.7418 mm |
+| change | −25.7% | +0.4% | −28.6% | −14.2% |
+
+Median error fell about a quarter in the range the older model was built for, with the
+length tail unchanged. Widening the range cost nothing in the common middle because the
+old samples were kept, so it got denser at the same time the edges were reached.
+
+### Measured, because the wider range made it measurable
+
+The `glmax2` wrap failures documented in 1.2.0 now have a dose-response. Sampling both
+sides of the old boundary, `glmax2_l`'s moment-arm solve fails on 0.264% of poses within
+±15% of the generic model and **0.537%** beyond it — twice the rate. Still confined to the
+two muscles whose only wrap surface is an ellipsoid, still derivative-only with valid
+lengths at every affected pose.
+
 ## 1.2.0
 
 ### Models

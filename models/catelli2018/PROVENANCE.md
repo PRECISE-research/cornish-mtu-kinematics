@@ -63,7 +63,9 @@ rather than allowing slight hyperextension.
 ## Scaling
 
 **16 factors over 14 bodies**, the package default (`DEFAULT_SCALED_SEGMENTS`) taken
-unmodified — every segment it names exists in this model. The pelvis takes three
+unmodified — every segment it names exists in this model. The scale RANGE is not the
+default: this bundle samples **0.80–1.25**, where the package default and every other
+scaled bundle use 0.85–1.15. The pelvis takes three
 (`pelvis_x`, `pelvis_y`, `pelvis_z`) for the same reason as `rajagopal2016` and
 `gait2392`; the rest are isotropic, one per body.
 
@@ -75,10 +77,22 @@ moves `vasmed_r` by +1.2 mm. The one exception is `torso`, which moves nothing; 
 
 ## Sampling
 
-240,000 samples: **400 poses × 600 scaled models**, Latin hypercube over the 12
-coordinates and the 16 scale factors, scale factors drawn from 0.85–1.15.
+480,000 samples over **12,000 distinct poses and 1,200 scaled models**, Latin hypercube
+over the 12 coordinates and the 16 scale factors, scale factors spanning **0.80–1.25**.
 
-Sampled as 15 independent shards of 400 poses × 40 scaled models, seeds `20260721 +
-1000k`, then merged — the same construction as `rajagopal2016` and `laiuhlrich2022_acl`.
-The merged file covers **6,000** distinct poses rather than the 400 a single draw of this
-size would have reached.
+The file is the merge of two draws, in this order:
+
+| rows | scale range | scale draws | seeds | built for |
+|---|---|---|---|---|
+| 240,000 | 0.85–1.15 | 600 | `20260721 + 1000k`, k = 0–14 | 1.2.0 |
+| 240,000 | 0.80–1.25 | 600 | `20280721 + 1000k`, k = 0–14 | 1.2.1 |
+
+Each draw is 15 independent shards of 400 poses × 40 scaled models, merged — the same
+construction as `rajagopal2016` and `laiuhlrich2022_acl`, whose datasets are also merges.
+The 1.2.0 draw was retained rather than discarded when the range widened: its rows all lie
+inside 0.80–1.25 and remain valid samples of it, so the merged set is denser in the middle
+of the range than at its edges. `NOTES.md` measures what that was worth.
+
+Seeds are spaced so the two draws share neither a pose nor an anthropometry: `sample()`
+consumes `seed`, `seed+1` and `seed+2`, and the merge asserts that the unique-pose counts
+of the parts add up to the unique-pose count of the whole.
