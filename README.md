@@ -219,6 +219,13 @@ cornish-mtu-export-cpp rajagopal2016 --out rajagopal2016.cmtu
 cornish-mtu-export-cpp rajagopal2016 --variant fast --out rajagopal2016_fast.cmtu
 ```
 
+A bundle that ships a line-of-action network (`loa.pt`) also gets a `.loa.cmtu` alongside
+the `.cmtu` above, written by `write_loa_weights` in the same self-describing layout
+(`cornish_mtu/cpp_export.py`). `cpp/cornish_mtu.hpp` does not read it yet -- there is no
+`Model::line_of_action()` in the header kernel -- so today this is only the weights file
+plus the muscle-to-attachment-body mapping in `card.json`'s `line_of_action_frame`, for a
+downstream reader to consume.
+
 ```cpp
 #include "cornish_mtu.hpp"
 

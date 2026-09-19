@@ -29,6 +29,24 @@ def _sha256(path: str) -> str:
     return h.hexdigest()
 
 
+def _line_of_action_frame(data: dict, muscle_names: list) -> list:
+    """`data["line_of_action_frame"]`, reordered to match `muscle_names`.
+
+    The two already agree in practice -- `restrict_to_coordinates` never touches the
+    muscle axis -- but going through a name lookup rather than trusting position means a
+    future reordering fails loudly here instead of silently mislabelling a muscle's
+    attachment body. Empty input (a dataset sampled before the attachment body was
+    recorded) stays empty rather than raising, matching every other bundle-predates-this
+    fallback in this file.
+    """
+    raw = data.get("line_of_action_frame", [])
+    if len(raw) == 0:
+        return []
+    frame_by_muscle = dict(zip((str(m) for m in data["muscle_names"]),
+                               (str(b) for b in raw)))
+    return [frame_by_muscle[str(m)] for m in muscle_names]
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -153,6 +171,7 @@ def main() -> None:
         card = ModelCard.from_json(card_path)
         card.loa = {"trained": True, "network": "GroupedLineOfActionNet (per muscle group)",
                     "training": {**cfg.__dict__}}
+        card.line_of_action_frame = _line_of_action_frame(data, card.muscle_names)
         card.to_json(card_path)
         print("writing validation report...")
         generate_report(args.name)
@@ -188,6 +207,7 @@ def main() -> None:
         notes="Built by cornish-mtu-add-model.",
         loa={"trained": True, "network": "GroupedLineOfActionNet (per muscle group)",
              "training": {**cfg.__dict__}},
+        line_of_action_frame=_line_of_action_frame(data, list(model.muscle_names)),
     )
     card.to_json(os.path.join(bundle, "card.json"))
 

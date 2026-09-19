@@ -43,6 +43,8 @@ from torch import nn
 
 MAGIC = b"CMTUW\0\0\0"
 VERSION = 1
+LOA_MAGIC = b"CMLOAW\0\0"
+LOA_VERSION = 1
 ACTIVATIONS = {"silu": 0, "gelu": 1, "tanh": 2}
 
 
@@ -100,6 +102,82 @@ def write_weights(model, path: str) -> dict:
             "n_muscles": surrogate.n_muscles, "n_coordinates": surrogate.n_coordinates}
 
 
+def write_loa_weights(model, path: str) -> dict:
+    """Write the line-of-action network's weights to `path`, a sibling format to `.cmtu`.
+
+    `model` is an `MtuModel` (its `loa_net`) or a `GroupedLineOfActionNet` directly. Raises
+    `ValueError` if the model has no line-of-action network -- a bundle built before
+    `loa.pt` existed, or with `SurrogateConfig.loa_weight` at its default of 0.
+
+    Layout, little-endian, the same row-major `(out, in)` convention as `write_weights`:
+
+        char[8]   "CMLOAW\0\0"
+        int32     format version (1)
+        int32     n_coordinates, n_muscles, n_scales, n_groups
+        int32     activation (0 silu, 1 gelu, 2 tanh)
+        int32     width, depth
+        per group:
+          int32   n_group_coordinates (k), n_group_muscles (m)
+          int32   [k] coordinate indices into the global coordinate vector
+          int32   [m] muscle indices into the global muscle vector
+          float32 [k + n_scales] input mean, then input std
+          float32 [width * (k + n_scales)] W0, [width] b0
+          float32 [width * width] W, [width] b          x (depth - 1)
+          float32 [(m * 3) * width] W_head, [m * 3] b_head
+
+    No `length_norm` block: this network has no length output to un-normalise. And unlike
+    the length head, the direction head's raw output is not usable as-is -- `forward()`
+    L2-normalises it per muscle after the matrix multiply (see `LineOfActionNet.forward`),
+    and that normalisation is not a trained parameter, so it cannot be folded into a
+    weight. A reader must L2-normalise each muscle's 3 output values itself; this file
+    carries no scale for that step because there is none to carry.
+
+    Muscle-to-attachment-body names (which frame each direction is expressed in) are not
+    here either -- they do not vary with pose or weights, so they belong in `card.json`'s
+    `line_of_action_frame`, alongside the other naming metadata this format never carries.
+    """
+    loa = getattr(model, "loa_net", model)
+    if loa is None:
+        raise ValueError("this model has no line-of-action network to export "
+                         "(the bundle has no loa.pt, or was built with loa_weight=0)")
+    nets = list(loa.nets)
+
+    activation = loa.config.activation
+    if activation not in ACTIVATIONS:
+        raise ValueError(f"the C++ kernel has no derivative for activation {activation!r}")
+
+    depths = {sum(isinstance(l, nn.Linear) for l in net.trunk) for net in nets}
+    widths = {net.config.hidden_width for net in nets}
+    if len(depths) != 1 or len(widths) != 1:
+        raise ValueError("export needs one trunk shape across groups; "
+                         f"got depths {depths}, widths {widths}")
+    depth, width = depths.pop(), widths.pop()
+
+    blob = bytearray(LOA_MAGIC)
+    blob += _i32(LOA_VERSION, loa.n_coordinates, loa.n_muscles,
+                 loa.n_scales, len(nets), ACTIVATIONS[activation], width, depth)
+
+    for net, coords, muscles in zip(nets, loa.group_coordinates, loa.group_muscles):
+        coords = [int(c) for c in coords]
+        muscles = [int(m) for m in muscles]
+        blob += _i32(len(coords), len(muscles))
+        blob += _i32(*coords) + _i32(*muscles)
+
+        with torch.no_grad():
+            blob += _f32(net.input_norm.mean.cpu()) + _f32(net.input_norm.std.cpu())
+            for layer in net.trunk:
+                if isinstance(layer, nn.Linear):
+                    blob += _f32(layer.weight.cpu()) + _f32(layer.bias.cpu())
+            blob += _f32(net.head.weight.cpu()) + _f32(net.head.bias.cpu())
+
+    with open(path, "wb") as fh:
+        fh.write(blob)
+
+    return {"path": path, "bytes": len(blob), "groups": len(nets),
+            "width": width, "depth": depth, "activation": activation,
+            "n_muscles": loa.n_muscles, "n_coordinates": loa.n_coordinates}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -107,15 +185,29 @@ def main() -> None:
     ap.add_argument("--out", default=None, help="output file (default <model>.cmtu)")
     ap.add_argument("--variant", default="accurate",
                     help="speed/accuracy tier to export (default: accurate)")
+    ap.add_argument("--loa-out", default=None,
+                    help="line-of-action output file (default <out stem>.loa.cmtu; "
+                         "skipped with a note if the bundle has no line-of-action network)")
     args = ap.parse_args()
 
     import cornish_mtu
 
     model = cornish_mtu.load_model(args.model, variant=args.variant)
-    summary = write_weights(model, args.out or f"{args.model}.cmtu")
+    out = args.out or f"{args.model}.cmtu"
+    summary = write_weights(model, out)
     print(f"wrote {summary['path']} ({args.variant}): {summary['bytes']:,} bytes, "
           f"{summary['groups']} groups, {summary['n_muscles']} muscles, "
           f"width {summary['width']} x depth {summary['depth']} ({summary['activation']})")
+
+    if model.loa_net is None:
+        print("no line-of-action network in this bundle; skipping loa export")
+    else:
+        loa_out = args.loa_out or f"{out.rsplit('.', 1)[0]}.loa.cmtu"
+        loa_summary = write_loa_weights(model, loa_out)
+        print(f"wrote {loa_summary['path']}: {loa_summary['bytes']:,} bytes, "
+              f"{loa_summary['groups']} groups, {loa_summary['n_muscles']} muscles, "
+              f"width {loa_summary['width']} x depth {loa_summary['depth']} "
+              f"({loa_summary['activation']})")
 
 
 if __name__ == "__main__":
