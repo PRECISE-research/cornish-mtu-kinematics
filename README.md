@@ -219,6 +219,10 @@ cornish-mtu-export-cpp rajagopal2016 --out rajagopal2016.cmtu
 cornish-mtu-export-cpp rajagopal2016 --variant fast --out rajagopal2016_fast.cmtu
 ```
 
+A bundle that ships a line-of-action network (`loa.pt`) also gets a `.loa.cmtu` alongside
+the `.cmtu` above, written by `write_loa_weights` in the same self-describing layout
+(`cornish_mtu/cpp_export.py`).
+
 ```cpp
 #include "cornish_mtu.hpp"
 
@@ -234,6 +238,21 @@ std::span<const float> arms = model.moment_arms();    // muscles x coords, row-m
 std::size_t muscle = 0, coordinate = 0;
 float r = model.moment_arm(muscle, coordinate);       // bounds-checked
 ```
+
+`LineOfActionModel` is the sibling class for the `.loa.cmtu` file, kept separate for the
+same reason the Python package keeps `GroupedLineOfActionNet` separate from
+`GroupedMtuSurrogate`: it is a different network with no length output at all.
+
+```cpp
+cornish_mtu::LineOfActionModel loa_model{"rajagopal2016.loa.cmtu"};
+
+loa_model.evaluate(q, scales);
+std::span<const float> directions = loa_model.line_of_action();  // muscles x 3, row-major
+```
+
+Which body frame each muscle's direction is expressed in is not a per-pose quantity, so
+it is not in this file: read it from the bundle's `card.json` `line_of_action_frame`
+instead, positional with the same `muscle_names` order.
 
 Requires C++20 for `std::span`. Eigen is header-only and worth about 2.5x with a tighter
 p99; the fallback needs no dependencies:

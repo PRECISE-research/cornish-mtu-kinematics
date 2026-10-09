@@ -112,6 +112,63 @@ struct Group {
     std::vector<float> x, z, h, pre, length, jac, jac_next, dact;
 };
 
+/// One line-of-action group. No Jacobian scratch: unlike length, a direction is not
+/// differentiated to produce anything else here, it IS the output, so there is nothing
+/// for this evaluator to backpropagate through.
+struct LoaGroup {
+    std::vector<std::int32_t> coordinates;
+    std::vector<std::int32_t> muscles;
+    std::vector<float> input_mean, input_std;
+    std::vector<std::vector<float>> weights, biases;
+    std::vector<float> head_weight, head_bias;  ///< head is (muscle_count * 3, width)
+    std::size_t inputs = 0, muscle_count = 0;
+
+    std::vector<float> x, z, h, direction;  ///< direction: muscle_count * 3, pre-normalise
+};
+
+/// Shared by `Model` and `LineOfActionModel`: both files are read the same way, just
+/// against different layouts after the header.
+class Reader {
+  public:
+    explicit Reader(const std::string& path) : in_{path, std::ios::binary} {
+        if (!in_) throw std::runtime_error("cornish_mtu: cannot open " + path);
+    }
+
+    [[nodiscard]] std::int32_t i32() {
+        std::int32_t value = 0;
+        read(&value, sizeof(value));
+        return value;
+    }
+
+    [[nodiscard]] std::vector<std::int32_t> i32s(std::size_t n) {
+        std::vector<std::int32_t> values(n);
+        read(values.data(), n * sizeof(std::int32_t));
+        return values;
+    }
+
+    [[nodiscard]] std::vector<float> f32s(std::size_t n) {
+        std::vector<float> values(n);
+        read(values.data(), n * sizeof(float));
+        return values;
+    }
+
+    [[nodiscard]] bool at_end() {
+        in_.peek();
+        return in_.eof();
+    }
+
+    void read_into(std::span<char> into) { read(into.data(), into.size()); }
+
+  private:
+    void read(void* into, std::size_t bytes) {
+        if (bytes == 0) return;
+        in_.read(static_cast<char*>(into), static_cast<std::streamsize>(bytes));
+        if (!in_) throw std::runtime_error("cornish_mtu: file ended early");
+    }
+
+    std::ifstream in_;
+};
+
 }  // namespace detail
 
 /// A loaded surrogate. Evaluates one pose into internal buffers.
@@ -164,49 +221,8 @@ class Model {
 
     // -- loading -----------------------------------------------------------
 
-    class Reader {
-      public:
-        explicit Reader(const std::string& path) : in_{path, std::ios::binary} {
-            if (!in_) throw std::runtime_error("cornish_mtu: cannot open " + path);
-        }
-
-        [[nodiscard]] std::int32_t i32() {
-            std::int32_t value = 0;
-            read(&value, sizeof(value));
-            return value;
-        }
-
-        [[nodiscard]] std::vector<std::int32_t> i32s(std::size_t n) {
-            std::vector<std::int32_t> values(n);
-            read(values.data(), n * sizeof(std::int32_t));
-            return values;
-        }
-
-        [[nodiscard]] std::vector<float> f32s(std::size_t n) {
-            std::vector<float> values(n);
-            read(values.data(), n * sizeof(float));
-            return values;
-        }
-
-        [[nodiscard]] bool at_end() {
-            in_.peek();
-            return in_.eof();
-        }
-
-        void read_into(std::span<char> into) { read(into.data(), into.size()); }
-
-      private:
-        void read(void* into, std::size_t bytes) {
-            if (bytes == 0) return;
-            in_.read(static_cast<char*>(into), static_cast<std::streamsize>(bytes));
-            if (!in_) throw std::runtime_error("cornish_mtu: file ended early");
-        }
-
-        std::ifstream in_;
-    };
-
     void load(const std::string& path) {
-        Reader reader{path};
+        detail::Reader reader{path};
         std::array<char, 8> magic{};
         reader.read_into(magic);
         if (std::memcmp(magic.data(), "CMTUW\0\0\0", magic.size()) != 0)
@@ -403,6 +419,201 @@ class Model {
             chain_through_activation(g, back);
         }
 #endif
+        scatter(g);
+    }
+};
+
+/// A loaded line-of-action network (see the Python package's `GroupedLineOfActionNet`).
+/// Evaluates one pose into a unit direction per muscle. Kept as its own class rather
+/// than folded into `Model`: it reads a separate file (`.loa.cmtu`, written by
+/// `write_loa_weights`) trained by a separate network with no length output at all, the
+/// same split the Python package keeps between `GroupedMtuSurrogate` and
+/// `GroupedLineOfActionNet` and for the same reason -- training a direction head off the
+/// length trunk measurably hurt both outputs, so nothing here shares weights with `Model`.
+///
+/// This header carries no naming: which body frame a muscle's direction is expressed in
+/// is not a per-pose quantity, so it does not live in the weights file at all. Read it
+/// from the bundle's `card.json` `line_of_action_frame` instead, positional with the
+/// same `muscle_names` order this class's output uses.
+class LineOfActionModel {
+  public:
+    explicit LineOfActionModel(std::string_view path) { load(std::string{path}); }
+
+    [[nodiscard]] std::size_t coordinate_count() const noexcept { return n_coordinates_; }
+    [[nodiscard]] std::size_t muscle_count() const noexcept { return n_muscles_; }
+    [[nodiscard]] std::size_t scale_count() const noexcept { return n_scales_; }
+    [[nodiscard]] std::size_t width() const noexcept { return width_; }
+    [[nodiscard]] std::size_t depth() const noexcept { return depth_; }
+
+    /// Unit direction per muscle, row-major (muscle, xyz): 3 floats per muscle, in the
+    /// Python `muscle_names` order. A muscle no kept group serves is exactly zero, not a
+    /// unit vector -- there is no direction to report for it, the same "no lookalike
+    /// value" rule `Model::moment_arm` follows for a pair a muscle does not span.
+    [[nodiscard]] std::span<const float> line_of_action() const noexcept {
+        return directions_;
+    }
+
+    /// Evaluate one pose. `scales` may be empty, meaning an unscaled model.
+    /// Allocation-free; throws only when an input is the wrong length.
+    void evaluate(std::span<const float> q, std::span<const float> scales = {}) {
+        if (q.size() != n_coordinates_)
+            throw std::invalid_argument("cornish_mtu: expected " +
+                                        std::to_string(n_coordinates_) +
+                                        " coordinates, got " + std::to_string(q.size()));
+        if (!scales.empty() && scales.size() != n_scales_)
+            throw std::invalid_argument("cornish_mtu: expected " +
+                                        std::to_string(n_scales_) +
+                                        " scale factors, got " +
+                                        std::to_string(scales.size()));
+
+        std::fill(directions_.begin(), directions_.end(), 0.0f);
+        for (detail::LoaGroup& group : groups_) evaluate_group(group, q, scales);
+    }
+
+  private:
+    std::size_t n_coordinates_ = 0, n_muscles_ = 0, n_scales_ = 0, width_ = 0, depth_ = 0;
+    Activation activation_ = Activation::silu;
+    std::vector<detail::LoaGroup> groups_;
+    std::vector<float> directions_;
+
+    void load(const std::string& path) {
+        detail::Reader reader{path};
+        std::array<char, 8> magic{};
+        reader.read_into(magic);
+        if (std::memcmp(magic.data(), "CMLOAW\0\0", magic.size()) != 0)
+            throw std::runtime_error("cornish_mtu: " + path + " is not a .loa.cmtu file");
+        if (const std::int32_t version = reader.i32(); version != 1)
+            throw std::runtime_error("cornish_mtu: unsupported line-of-action format "
+                                     "version " + std::to_string(version));
+
+        n_coordinates_ = static_cast<std::size_t>(reader.i32());
+        n_muscles_ = static_cast<std::size_t>(reader.i32());
+        n_scales_ = static_cast<std::size_t>(reader.i32());
+        const auto n_groups = static_cast<std::size_t>(reader.i32());
+        activation_ = static_cast<Activation>(reader.i32());
+        width_ = static_cast<std::size_t>(reader.i32());
+        depth_ = static_cast<std::size_t>(reader.i32());
+
+        groups_.resize(n_groups);
+        for (detail::LoaGroup& group : groups_) {
+            const auto k = static_cast<std::size_t>(reader.i32());
+            group.muscle_count = static_cast<std::size_t>(reader.i32());
+            group.inputs = k + n_scales_;
+
+            group.coordinates = reader.i32s(k);
+            group.muscles = reader.i32s(group.muscle_count);
+            group.input_mean = reader.f32s(group.inputs);
+            group.input_std = reader.f32s(group.inputs);
+
+            for (std::size_t layer = 0; layer < depth_; ++layer) {
+                const std::size_t cols = layer == 0 ? group.inputs : width_;
+                group.weights.push_back(reader.f32s(width_ * cols));
+                group.biases.push_back(reader.f32s(width_));
+            }
+            group.head_weight = reader.f32s(group.muscle_count * 3 * width_);
+            group.head_bias = reader.f32s(group.muscle_count * 3);
+
+            group.x.resize(group.inputs);
+            group.z.resize(width_);
+            group.h.resize(width_);
+            group.direction.resize(group.muscle_count * 3);
+        }
+
+        if (!reader.at_end())
+            throw std::runtime_error("cornish_mtu: " + path +
+                                     " has trailing data; writer and reader disagree "
+                                     "on the layout");
+
+        directions_.assign(n_muscles_ * 3, 0.0f);
+    }
+
+    void gather_inputs(detail::LoaGroup& g, std::span<const float> q,
+                       std::span<const float> scales) const {
+        const std::size_t k = g.coordinates.size();
+        for (std::size_t i = 0; i < k; ++i)
+            g.x[i] = q[static_cast<std::size_t>(g.coordinates[i])];
+        for (std::size_t i = 0; i < n_scales_; ++i)
+            g.x[k + i] = scales.empty() ? 1.0f : scales[i];
+        for (std::size_t i = 0; i < g.inputs; ++i)
+            g.x[i] = (g.x[i] - g.input_mean[i]) / g.input_std[i];
+    }
+
+    void scatter(const detail::LoaGroup& g) {
+        for (std::size_t r = 0; r < g.muscle_count; ++r) {
+            const auto muscle = static_cast<std::size_t>(g.muscles[r]);
+            for (std::size_t a = 0; a < 3; ++a)
+                directions_[muscle * 3 + a] = g.direction[r * 3 + a];
+        }
+    }
+
+    void evaluate_group(detail::LoaGroup& g, std::span<const float> q,
+                        std::span<const float> scales) {
+        gather_inputs(g, q, scales);
+
+#ifndef CORNISH_MTU_NO_EIGEN
+        using RowMatrix =
+            Eigen::Matrix<float, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>;
+        using Vector = Eigen::VectorXf;
+        const auto rows = static_cast<Eigen::Index>(width_);
+        const auto heads = static_cast<Eigen::Index>(g.muscle_count * 3);
+
+        Eigen::Map<const Vector> x{g.x.data(), static_cast<Eigen::Index>(g.inputs)};
+        Eigen::Map<Vector> z{g.z.data(), rows};
+        Eigen::Map<Vector> h{g.h.data(), rows};
+
+        for (std::size_t layer = 0; layer < depth_; ++layer) {
+            const auto cols = static_cast<Eigen::Index>(layer == 0 ? g.inputs : width_);
+            Eigen::Map<const RowMatrix> w{g.weights[layer].data(), rows, cols};
+            Eigen::Map<const Vector> b{g.biases[layer].data(), rows};
+            if (layer == 0) z.noalias() = w * x;
+            else            z.noalias() = w * h;
+            z += b;
+            for (std::size_t j = 0; j < width_; ++j)
+                g.h[j] = detail::activate(g.z[j], activation_);
+        }
+
+        Eigen::Map<const RowMatrix> head{g.head_weight.data(), heads, rows};
+        Eigen::Map<const Vector> head_b{g.head_bias.data(), heads};
+        Eigen::Map<Vector> out{g.direction.data(), heads};
+        out.noalias() = head * h;
+        out += head_b;
+#else
+        // Dependency-free fallback: identical results, ~2.5x slower.
+        std::span<const float> source{g.x};
+        for (std::size_t layer = 0; layer < depth_; ++layer) {
+            const std::size_t cols = layer == 0 ? g.inputs : width_;
+            const std::span<const float> w{g.weights[layer]};
+            for (std::size_t j = 0; j < width_; ++j) {
+                float acc = g.biases[layer][j];
+                for (std::size_t i = 0; i < cols; ++i) acc += w[j * cols + i] * source[i];
+                g.z[j] = acc;
+            }
+            for (std::size_t j = 0; j < width_; ++j)
+                g.h[j] = detail::activate(g.z[j], activation_);
+            source = std::span<const float>{g.h};
+        }
+
+        for (std::size_t r = 0; r < g.muscle_count * 3; ++r) {
+            float acc = g.head_bias[r];
+            for (std::size_t i = 0; i < width_; ++i)
+                acc += g.head_weight[r * width_ + i] * g.h[i];
+            g.direction[r] = acc;
+        }
+#endif
+        // The head's raw output is not usable as-is: `LineOfActionNet.forward` L2-
+        // normalises it per muscle after the matmul, and that step is not a trained
+        // parameter, so it is not in the file and has to happen here. `clamp_min` matches
+        // the Python side's own guard against a zero-norm row.
+        for (std::size_t r = 0; r < g.muscle_count; ++r) {
+            float norm_sq = 0.0f;
+            for (std::size_t a = 0; a < 3; ++a) {
+                const float v = g.direction[r * 3 + a];
+                norm_sq += v * v;
+            }
+            const float norm = std::max(std::sqrt(norm_sq), 1e-8f);
+            for (std::size_t a = 0; a < 3; ++a) g.direction[r * 3 + a] /= norm;
+        }
+
         scatter(g);
     }
 };

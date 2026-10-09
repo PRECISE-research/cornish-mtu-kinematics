@@ -142,5 +142,13 @@
   },
   "created": "2026-08-01",
   "notes": "Built by cornish-mtu-add-model.",
-  "card_version": 1
+  "card_version": 1,
+  "line_of_action_frame": [
+    "r_ulna_radius_hand",
+    "r_ulna_radius_hand",
+    "r_ulna_radius_hand",
+    "r_ulna_radius_hand",
+    "r_ulna_radius_hand",
+    "r_ulna_radius_hand"
+  ]
 }

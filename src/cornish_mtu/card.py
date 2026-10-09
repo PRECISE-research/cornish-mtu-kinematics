@@ -40,6 +40,12 @@ class ModelCard:
     coordinate_motion_types: dict[str, str]
     scale_segment_names: list[str]
 
+    # Muscle -> body name, the frame each muscle's line_of_action direction is expressed
+    # in (its most distal attachment). Positional with muscle_names. Empty for bundles
+    # built before the attachment body was recorded (`recompute_line_of_action`'s own
+    # migration note) or with no line-of-action network at all.
+    line_of_action_frame: list[str] = field(default_factory=list)
+
     training: dict = field(default_factory=dict)
     metrics: dict = field(default_factory=dict)
     # {filename, sha256, seed, validation_fraction} -- enough to recover the held-out split.
