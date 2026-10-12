@@ -65,7 +65,7 @@ Reported as Cornish et al. do: **MFE**, the median fitting error against OpenSim
 | length | 0.017 (0.005–0.059) mm | 0.009% (0.003–0.037) | 0.10% (0.05–0.18) |
 | moment arm | 0.034 (0.010–0.096) mm | 0.061% (0.022–0.147) | 0.25% (0.11–0.47) |
 
-Line of action is an orientation error, so **not** normalised. Measured as `atan2(|a×b|, a·b)`: **0.024°** (0.006–0.096°). Reference: 0.03–0.09° per attachment body.
+Line of action is an orientation error, so **not** normalised. Measured as `atan2(|a×b|, a·b)`: **0.023°** (0.006–0.085°). Reference: 0.03–0.09° per attachment body.
 
 Tail behaviour, which the medians above deliberately do not show:
 
@@ -82,7 +82,30 @@ A fraction of a percent of sampled poses are anatomically impossible, and OpenSi
 
 ## Line of action
 
-Surrogate mLOA vs OpenSim on the held-out split: **median 0.02°**, p95 0.39°. (An untrained loa head reads ~90°, i.e. random; this is the check that catches it.)
+Surrogate mLOA vs OpenSim on the held-out split: **median 0.02°**, p95 0.33°. (An untrained loa head reads ~90°, i.e. random; this is the check that catches it.) This is each muscle's pull on the body its path ends on.
+
+**Per (muscle, body) pair.** The network gives the force per unit tension each muscle applies to every body it loads, in that body's frame: 186 pairs over 80 muscles. 154 sit at one end of their muscle's path and are unit vectors; 32 are on a body the path passes through (a patella, a wrap surface's bone), where the path's entry and exit sum to a resultant whose magnitude is generally not 1.
+
+| pairs | n | angle median (p95) | vector error median (p95) |
+|---|---|---|---|
+| path ends (unit) | 154 | 0.022° (0.219°) | — |
+| passed through (resultant) | 32 | 0.028° (0.608°) | 0.0005 (0.0114) |
+
+Vector error is |v̂ − v| in units of muscle tension. A resultant's angle is scored only where |v| > 0.1: it goes to zero as a wrap disengages, and the direction of a vanishing vector means nothing. 0 held-out targets OpenSim did not supply (a failed wrap solve) are excluded.
+
+| body | pairs | of which unit | unit angle median | resultant error median |
+|---|---|---|---|---|
+| `calcn_l` | 11 | 7 | 0.005° | 0.0002 |
+| `calcn_r` | 11 | 7 | 0.005° | 0.0002 |
+| `femur_l` | 27 | 23 | 0.066° | 0.0008 |
+| `femur_r` | 27 | 22 | 0.059° | 0.0011 |
+| `patella_l` | 4 | 0 | — | 0.0008 |
+| `patella_r` | 4 | 0 | — | 0.0008 |
+| `pelvis` | 50 | 47 | 0.048° | 0.0058 |
+| `tibia_l` | 22 | 20 | 0.008° | 0.0003 |
+| `tibia_r` | 22 | 20 | 0.008° | 0.0002 |
+| `toes_l` | 4 | 4 | 0.003° | — |
+| `toes_r` | 4 | 4 | 0.003° | — |
 
 ![line of action](validation/loa_error_hist.png)
 ![per-muscle mLOA error](validation/per_muscle_loa_error.png)

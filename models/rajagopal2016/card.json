@@ -127,6 +127,1263 @@
     "patella_l",
     "torso"
   ],
+  "line_of_action_frame": [
+    "femur_r",
+    "femur_r",
+    "femur_r",
+    "femur_r",
+    "femur_r",
+    "femur_r",
+    "tibia_r",
+    "tibia_r",
+    "toes_r",
+    "toes_r",
+    "toes_r",
+    "toes_r",
+    "calcn_r",
+    "calcn_r",
+    "femur_r",
+    "femur_r",
+    "femur_r",
+    "femur_r",
+    "femur_r",
+    "femur_r",
+    "femur_r",
+    "femur_r",
+    "femur_r",
+    "tibia_r",
+    "femur_r",
+    "calcn_r",
+    "calcn_r",
+    "femur_r",
+    "femur_r",
+    "tibia_r",
+    "tibia_r",
+    "tibia_r",
+    "tibia_r",
+    "calcn_r",
+    "tibia_r",
+    "calcn_r",
+    "calcn_r",
+    "tibia_r",
+    "tibia_r",
+    "tibia_r",
+    "femur_l",
+    "femur_l",
+    "femur_l",
+    "femur_l",
+    "femur_l",
+    "femur_l",
+    "tibia_l",
+    "tibia_l",
+    "toes_l",
+    "toes_l",
+    "toes_l",
+    "toes_l",
+    "calcn_l",
+    "calcn_l",
+    "femur_l",
+    "femur_l",
+    "femur_l",
+    "femur_l",
+    "femur_l",
+    "femur_l",
+    "femur_l",
+    "femur_l",
+    "femur_l",
+    "tibia_l",
+    "femur_l",
+    "calcn_l",
+    "calcn_l",
+    "femur_l",
+    "femur_l",
+    "tibia_l",
+    "tibia_l",
+    "tibia_l",
+    "tibia_l",
+    "calcn_l",
+    "tibia_l",
+    "calcn_l",
+    "calcn_l",
+    "tibia_l",
+    "tibia_l",
+    "tibia_l"
+  ],
+  "line_of_action_pairs": [
+    {
+      "muscle": "addbrev_r",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "addbrev_r",
+      "body": "femur_r",
+      "unit": true
+    },
+    {
+      "muscle": "addlong_r",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "addlong_r",
+      "body": "femur_r",
+      "unit": true
+    },
+    {
+      "muscle": "addmagDist_r",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "addmagDist_r",
+      "body": "femur_r",
+      "unit": true
+    },
+    {
+      "muscle": "addmagIsch_r",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "addmagIsch_r",
+      "body": "femur_r",
+      "unit": true
+    },
+    {
+      "muscle": "addmagMid_r",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "addmagMid_r",
+      "body": "femur_r",
+      "unit": true
+    },
+    {
+      "muscle": "addmagProx_r",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "addmagProx_r",
+      "body": "femur_r",
+      "unit": true
+    },
+    {
+      "muscle": "bflh_r",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "bflh_r",
+      "body": "tibia_r",
+      "unit": true
+    },
+    {
+      "muscle": "bfsh_r",
+      "body": "femur_r",
+      "unit": true
+    },
+    {
+      "muscle": "bfsh_r",
+      "body": "tibia_r",
+      "unit": true
+    },
+    {
+      "muscle": "edl_r",
+      "body": "tibia_r",
+      "unit": true
+    },
+    {
+      "muscle": "edl_r",
+      "body": "calcn_r",
+      "unit": false
+    },
+    {
+      "muscle": "edl_r",
+      "body": "toes_r",
+      "unit": true
+    },
+    {
+      "muscle": "ehl_r",
+      "body": "tibia_r",
+      "unit": true
+    },
+    {
+      "muscle": "ehl_r",
+      "body": "calcn_r",
+      "unit": false
+    },
+    {
+      "muscle": "ehl_r",
+      "body": "toes_r",
+      "unit": true
+    },
+    {
+      "muscle": "fdl_r",
+      "body": "tibia_r",
+      "unit": true
+    },
+    {
+      "muscle": "fdl_r",
+      "body": "calcn_r",
+      "unit": false
+    },
+    {
+      "muscle": "fdl_r",
+      "body": "toes_r",
+      "unit": true
+    },
+    {
+      "muscle": "fhl_r",
+      "body": "tibia_r",
+      "unit": true
+    },
+    {
+      "muscle": "fhl_r",
+      "body": "calcn_r",
+      "unit": false
+    },
+    {
+      "muscle": "fhl_r",
+      "body": "toes_r",
+      "unit": true
+    },
+    {
+      "muscle": "gaslat_r",
+      "body": "femur_r",
+      "unit": true
+    },
+    {
+      "muscle": "gaslat_r",
+      "body": "tibia_r",
+      "unit": false
+    },
+    {
+      "muscle": "gaslat_r",
+      "body": "calcn_r",
+      "unit": true
+    },
+    {
+      "muscle": "gasmed_r",
+      "body": "femur_r",
+      "unit": true
+    },
+    {
+      "muscle": "gasmed_r",
+      "body": "tibia_r",
+      "unit": false
+    },
+    {
+      "muscle": "gasmed_r",
+      "body": "calcn_r",
+      "unit": true
+    },
+    {
+      "muscle": "glmax1_r",
+      "body": "pelvis",
+      "unit": false
+    },
+    {
+      "muscle": "glmax1_r",
+      "body": "femur_r",
+      "unit": false
+    },
+    {
+      "muscle": "glmax2_r",
+      "body": "pelvis",
+      "unit": false
+    },
+    {
+      "muscle": "glmax2_r",
+      "body": "femur_r",
+      "unit": false
+    },
+    {
+      "muscle": "glmax3_r",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "glmax3_r",
+      "body": "femur_r",
+      "unit": true
+    },
+    {
+      "muscle": "glmed1_r",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "glmed1_r",
+      "body": "femur_r",
+      "unit": true
+    },
+    {
+      "muscle": "glmed2_r",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "glmed2_r",
+      "body": "femur_r",
+      "unit": true
+    },
+    {
+      "muscle": "glmed3_r",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "glmed3_r",
+      "body": "femur_r",
+      "unit": true
+    },
+    {
+      "muscle": "glmin1_r",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "glmin1_r",
+      "body": "femur_r",
+      "unit": true
+    },
+    {
+      "muscle": "glmin2_r",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "glmin2_r",
+      "body": "femur_r",
+      "unit": true
+    },
+    {
+      "muscle": "glmin3_r",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "glmin3_r",
+      "body": "femur_r",
+      "unit": true
+    },
+    {
+      "muscle": "grac_r",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "grac_r",
+      "body": "tibia_r",
+      "unit": true
+    },
+    {
+      "muscle": "iliacus_r",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "iliacus_r",
+      "body": "femur_r",
+      "unit": true
+    },
+    {
+      "muscle": "perbrev_r",
+      "body": "tibia_r",
+      "unit": true
+    },
+    {
+      "muscle": "perbrev_r",
+      "body": "calcn_r",
+      "unit": true
+    },
+    {
+      "muscle": "perlong_r",
+      "body": "tibia_r",
+      "unit": true
+    },
+    {
+      "muscle": "perlong_r",
+      "body": "calcn_r",
+      "unit": true
+    },
+    {
+      "muscle": "piri_r",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "piri_r",
+      "body": "femur_r",
+      "unit": true
+    },
+    {
+      "muscle": "psoas_r",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "psoas_r",
+      "body": "femur_r",
+      "unit": true
+    },
+    {
+      "muscle": "recfem_r",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "recfem_r",
+      "body": "femur_r",
+      "unit": false
+    },
+    {
+      "muscle": "recfem_r",
+      "body": "patella_r",
+      "unit": false
+    },
+    {
+      "muscle": "recfem_r",
+      "body": "tibia_r",
+      "unit": true
+    },
+    {
+      "muscle": "sart_r",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "sart_r",
+      "body": "femur_r",
+      "unit": false
+    },
+    {
+      "muscle": "sart_r",
+      "body": "tibia_r",
+      "unit": true
+    },
+    {
+      "muscle": "semimem_r",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "semimem_r",
+      "body": "tibia_r",
+      "unit": true
+    },
+    {
+      "muscle": "semiten_r",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "semiten_r",
+      "body": "tibia_r",
+      "unit": true
+    },
+    {
+      "muscle": "soleus_r",
+      "body": "tibia_r",
+      "unit": true
+    },
+    {
+      "muscle": "soleus_r",
+      "body": "calcn_r",
+      "unit": true
+    },
+    {
+      "muscle": "tfl_r",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "tfl_r",
+      "body": "femur_r",
+      "unit": false
+    },
+    {
+      "muscle": "tfl_r",
+      "body": "tibia_r",
+      "unit": true
+    },
+    {
+      "muscle": "tibant_r",
+      "body": "tibia_r",
+      "unit": true
+    },
+    {
+      "muscle": "tibant_r",
+      "body": "calcn_r",
+      "unit": true
+    },
+    {
+      "muscle": "tibpost_r",
+      "body": "tibia_r",
+      "unit": true
+    },
+    {
+      "muscle": "tibpost_r",
+      "body": "calcn_r",
+      "unit": true
+    },
+    {
+      "muscle": "vasint_r",
+      "body": "femur_r",
+      "unit": true
+    },
+    {
+      "muscle": "vasint_r",
+      "body": "patella_r",
+      "unit": false
+    },
+    {
+      "muscle": "vasint_r",
+      "body": "tibia_r",
+      "unit": true
+    },
+    {
+      "muscle": "vaslat_r",
+      "body": "femur_r",
+      "unit": true
+    },
+    {
+      "muscle": "vaslat_r",
+      "body": "patella_r",
+      "unit": false
+    },
+    {
+      "muscle": "vaslat_r",
+      "body": "tibia_r",
+      "unit": true
+    },
+    {
+      "muscle": "vasmed_r",
+      "body": "femur_r",
+      "unit": true
+    },
+    {
+      "muscle": "vasmed_r",
+      "body": "patella_r",
+      "unit": false
+    },
+    {
+      "muscle": "vasmed_r",
+      "body": "tibia_r",
+      "unit": true
+    },
+    {
+      "muscle": "addbrev_l",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "addbrev_l",
+      "body": "femur_l",
+      "unit": true
+    },
+    {
+      "muscle": "addlong_l",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "addlong_l",
+      "body": "femur_l",
+      "unit": true
+    },
+    {
+      "muscle": "addmagDist_l",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "addmagDist_l",
+      "body": "femur_l",
+      "unit": true
+    },
+    {
+      "muscle": "addmagIsch_l",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "addmagIsch_l",
+      "body": "femur_l",
+      "unit": true
+    },
+    {
+      "muscle": "addmagMid_l",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "addmagMid_l",
+      "body": "femur_l",
+      "unit": true
+    },
+    {
+      "muscle": "addmagProx_l",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "addmagProx_l",
+      "body": "femur_l",
+      "unit": true
+    },
+    {
+      "muscle": "bflh_l",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "bflh_l",
+      "body": "tibia_l",
+      "unit": true
+    },
+    {
+      "muscle": "bfsh_l",
+      "body": "femur_l",
+      "unit": true
+    },
+    {
+      "muscle": "bfsh_l",
+      "body": "tibia_l",
+      "unit": true
+    },
+    {
+      "muscle": "edl_l",
+      "body": "tibia_l",
+      "unit": true
+    },
+    {
+      "muscle": "edl_l",
+      "body": "calcn_l",
+      "unit": false
+    },
+    {
+      "muscle": "edl_l",
+      "body": "toes_l",
+      "unit": true
+    },
+    {
+      "muscle": "ehl_l",
+      "body": "tibia_l",
+      "unit": true
+    },
+    {
+      "muscle": "ehl_l",
+      "body": "calcn_l",
+      "unit": false
+    },
+    {
+      "muscle": "ehl_l",
+      "body": "toes_l",
+      "unit": true
+    },
+    {
+      "muscle": "fdl_l",
+      "body": "tibia_l",
+      "unit": true
+    },
+    {
+      "muscle": "fdl_l",
+      "body": "calcn_l",
+      "unit": false
+    },
+    {
+      "muscle": "fdl_l",
+      "body": "toes_l",
+      "unit": true
+    },
+    {
+      "muscle": "fhl_l",
+      "body": "tibia_l",
+      "unit": true
+    },
+    {
+      "muscle": "fhl_l",
+      "body": "calcn_l",
+      "unit": false
+    },
+    {
+      "muscle": "fhl_l",
+      "body": "toes_l",
+      "unit": true
+    },
+    {
+      "muscle": "gaslat_l",
+      "body": "femur_l",
+      "unit": true
+    },
+    {
+      "muscle": "gaslat_l",
+      "body": "tibia_l",
+      "unit": false
+    },
+    {
+      "muscle": "gaslat_l",
+      "body": "calcn_l",
+      "unit": true
+    },
+    {
+      "muscle": "gasmed_l",
+      "body": "femur_l",
+      "unit": true
+    },
+    {
+      "muscle": "gasmed_l",
+      "body": "tibia_l",
+      "unit": false
+    },
+    {
+      "muscle": "gasmed_l",
+      "body": "calcn_l",
+      "unit": true
+    },
+    {
+      "muscle": "glmax1_l",
+      "body": "pelvis",
+      "unit": false
+    },
+    {
+      "muscle": "glmax1_l",
+      "body": "femur_l",
+      "unit": false
+    },
+    {
+      "muscle": "glmax2_l",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "glmax2_l",
+      "body": "femur_l",
+      "unit": true
+    },
+    {
+      "muscle": "glmax3_l",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "glmax3_l",
+      "body": "femur_l",
+      "unit": true
+    },
+    {
+      "muscle": "glmed1_l",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "glmed1_l",
+      "body": "femur_l",
+      "unit": true
+    },
+    {
+      "muscle": "glmed2_l",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "glmed2_l",
+      "body": "femur_l",
+      "unit": true
+    },
+    {
+      "muscle": "glmed3_l",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "glmed3_l",
+      "body": "femur_l",
+      "unit": true
+    },
+    {
+      "muscle": "glmin1_l",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "glmin1_l",
+      "body": "femur_l",
+      "unit": true
+    },
+    {
+      "muscle": "glmin2_l",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "glmin2_l",
+      "body": "femur_l",
+      "unit": true
+    },
+    {
+      "muscle": "glmin3_l",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "glmin3_l",
+      "body": "femur_l",
+      "unit": true
+    },
+    {
+      "muscle": "grac_l",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "grac_l",
+      "body": "tibia_l",
+      "unit": true
+    },
+    {
+      "muscle": "iliacus_l",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "iliacus_l",
+      "body": "femur_l",
+      "unit": true
+    },
+    {
+      "muscle": "perbrev_l",
+      "body": "tibia_l",
+      "unit": true
+    },
+    {
+      "muscle": "perbrev_l",
+      "body": "calcn_l",
+      "unit": true
+    },
+    {
+      "muscle": "perlong_l",
+      "body": "tibia_l",
+      "unit": true
+    },
+    {
+      "muscle": "perlong_l",
+      "body": "calcn_l",
+      "unit": true
+    },
+    {
+      "muscle": "piri_l",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "piri_l",
+      "body": "femur_l",
+      "unit": true
+    },
+    {
+      "muscle": "psoas_l",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "psoas_l",
+      "body": "femur_l",
+      "unit": true
+    },
+    {
+      "muscle": "recfem_l",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "recfem_l",
+      "body": "femur_l",
+      "unit": false
+    },
+    {
+      "muscle": "recfem_l",
+      "body": "patella_l",
+      "unit": false
+    },
+    {
+      "muscle": "recfem_l",
+      "body": "tibia_l",
+      "unit": true
+    },
+    {
+      "muscle": "sart_l",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "sart_l",
+      "body": "femur_l",
+      "unit": false
+    },
+    {
+      "muscle": "sart_l",
+      "body": "tibia_l",
+      "unit": true
+    },
+    {
+      "muscle": "semimem_l",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "semimem_l",
+      "body": "tibia_l",
+      "unit": true
+    },
+    {
+      "muscle": "semiten_l",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "semiten_l",
+      "body": "tibia_l",
+      "unit": true
+    },
+    {
+      "muscle": "soleus_l",
+      "body": "tibia_l",
+      "unit": true
+    },
+    {
+      "muscle": "soleus_l",
+      "body": "calcn_l",
+      "unit": true
+    },
+    {
+      "muscle": "tfl_l",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "tfl_l",
+      "body": "femur_l",
+      "unit": false
+    },
+    {
+      "muscle": "tfl_l",
+      "body": "tibia_l",
+      "unit": true
+    },
+    {
+      "muscle": "tibant_l",
+      "body": "tibia_l",
+      "unit": true
+    },
+    {
+      "muscle": "tibant_l",
+      "body": "calcn_l",
+      "unit": true
+    },
+    {
+      "muscle": "tibpost_l",
+      "body": "tibia_l",
+      "unit": true
+    },
+    {
+      "muscle": "tibpost_l",
+      "body": "calcn_l",
+      "unit": true
+    },
+    {
+      "muscle": "vasint_l",
+      "body": "femur_l",
+      "unit": true
+    },
+    {
+      "muscle": "vasint_l",
+      "body": "patella_l",
+      "unit": false
+    },
+    {
+      "muscle": "vasint_l",
+      "body": "tibia_l",
+      "unit": true
+    },
+    {
+      "muscle": "vaslat_l",
+      "body": "femur_l",
+      "unit": true
+    },
+    {
+      "muscle": "vaslat_l",
+      "body": "patella_l",
+      "unit": false
+    },
+    {
+      "muscle": "vaslat_l",
+      "body": "tibia_l",
+      "unit": true
+    },
+    {
+      "muscle": "vasmed_l",
+      "body": "femur_l",
+      "unit": true
+    },
+    {
+      "muscle": "vasmed_l",
+      "body": "patella_l",
+      "unit": false
+    },
+    {
+      "muscle": "vasmed_l",
+      "body": "tibia_l",
+      "unit": true
+    }
+  ],
+  "topology": {
+    "bodies": [
+      "pelvis",
+      "femur_r",
+      "tibia_r",
+      "patella_r",
+      "talus_r",
+      "calcn_r",
+      "toes_r",
+      "femur_l",
+      "tibia_l",
+      "patella_l",
+      "talus_l",
+      "calcn_l",
+      "toes_l",
+      "torso",
+      "humerus_r",
+      "ulna_r",
+      "radius_r",
+      "hand_r",
+      "humerus_l",
+      "ulna_l",
+      "radius_l",
+      "hand_l"
+    ],
+    "joints": [
+      {
+        "name": "ground_pelvis",
+        "type": "CustomJoint",
+        "parent": "ground",
+        "child": "pelvis",
+        "coordinates": [
+          "pelvis_tilt",
+          "pelvis_list",
+          "pelvis_rotation",
+          "pelvis_tx",
+          "pelvis_ty",
+          "pelvis_tz"
+        ]
+      },
+      {
+        "name": "hip_r",
+        "type": "CustomJoint",
+        "parent": "pelvis",
+        "child": "femur_r",
+        "coordinates": [
+          "hip_flexion_r",
+          "hip_adduction_r",
+          "hip_rotation_r"
+        ]
+      },
+      {
+        "name": "walker_knee_r",
+        "type": "CustomJoint",
+        "parent": "femur_r",
+        "child": "tibia_r",
+        "coordinates": [
+          "knee_angle_r"
+        ]
+      },
+      {
+        "name": "patellofemoral_r",
+        "type": "CustomJoint",
+        "parent": "femur_r",
+        "child": "patella_r",
+        "coordinates": [
+          "knee_angle_r_beta"
+        ]
+      },
+      {
+        "name": "ankle_r",
+        "type": "PinJoint",
+        "parent": "tibia_r",
+        "child": "talus_r",
+        "coordinates": [
+          "ankle_angle_r"
+        ]
+      },
+      {
+        "name": "subtalar_r",
+        "type": "PinJoint",
+        "parent": "talus_r",
+        "child": "calcn_r",
+        "coordinates": [
+          "subtalar_angle_r"
+        ]
+      },
+      {
+        "name": "mtp_r",
+        "type": "PinJoint",
+        "parent": "calcn_r",
+        "child": "toes_r",
+        "coordinates": [
+          "mtp_angle_r"
+        ]
+      },
+      {
+        "name": "hip_l",
+        "type": "CustomJoint",
+        "parent": "pelvis",
+        "child": "femur_l",
+        "coordinates": [
+          "hip_flexion_l",
+          "hip_adduction_l",
+          "hip_rotation_l"
+        ]
+      },
+      {
+        "name": "walker_knee_l",
+        "type": "CustomJoint",
+        "parent": "femur_l",
+        "child": "tibia_l",
+        "coordinates": [
+          "knee_angle_l"
+        ]
+      },
+      {
+        "name": "patellofemoral_l",
+        "type": "CustomJoint",
+        "parent": "femur_l",
+        "child": "patella_l",
+        "coordinates": [
+          "knee_angle_l_beta"
+        ]
+      },
+      {
+        "name": "ankle_l",
+        "type": "PinJoint",
+        "parent": "tibia_l",
+        "child": "talus_l",
+        "coordinates": [
+          "ankle_angle_l"
+        ]
+      },
+      {
+        "name": "subtalar_l",
+        "type": "PinJoint",
+        "parent": "talus_l",
+        "child": "calcn_l",
+        "coordinates": [
+          "subtalar_angle_l"
+        ]
+      },
+      {
+        "name": "mtp_l",
+        "type": "PinJoint",
+        "parent": "calcn_l",
+        "child": "toes_l",
+        "coordinates": [
+          "mtp_angle_l"
+        ]
+      },
+      {
+        "name": "back",
+        "type": "CustomJoint",
+        "parent": "pelvis",
+        "child": "torso",
+        "coordinates": [
+          "lumbar_extension",
+          "lumbar_bending",
+          "lumbar_rotation"
+        ]
+      },
+      {
+        "name": "acromial_r",
+        "type": "CustomJoint",
+        "parent": "torso",
+        "child": "humerus_r",
+        "coordinates": [
+          "arm_flex_r",
+          "arm_add_r",
+          "arm_rot_r"
+        ]
+      },
+      {
+        "name": "elbow_r",
+        "type": "PinJoint",
+        "parent": "humerus_r",
+        "child": "ulna_r",
+        "coordinates": [
+          "elbow_flex_r"
+        ]
+      },
+      {
+        "name": "radioulnar_r",
+        "type": "PinJoint",
+        "parent": "ulna_r",
+        "child": "radius_r",
+        "coordinates": [
+          "pro_sup_r"
+        ]
+      },
+      {
+        "name": "radius_hand_r",
+        "type": "UniversalJoint",
+        "parent": "radius_r",
+        "child": "hand_r",
+        "coordinates": [
+          "wrist_flex_r",
+          "wrist_dev_r"
+        ]
+      },
+      {
+        "name": "acromial_l",
+        "type": "CustomJoint",
+        "parent": "torso",
+        "child": "humerus_l",
+        "coordinates": [
+          "arm_flex_l",
+          "arm_add_l",
+          "arm_rot_l"
+        ]
+      },
+      {
+        "name": "elbow_l",
+        "type": "PinJoint",
+        "parent": "humerus_l",
+        "child": "ulna_l",
+        "coordinates": [
+          "elbow_flex_l"
+        ]
+      },
+      {
+        "name": "radioulnar_l",
+        "type": "PinJoint",
+        "parent": "ulna_l",
+        "child": "radius_l",
+        "coordinates": [
+          "pro_sup_l"
+        ]
+      },
+      {
+        "name": "radius_hand_l",
+        "type": "UniversalJoint",
+        "parent": "radius_l",
+        "child": "hand_l",
+        "coordinates": [
+          "wrist_flex_l",
+          "wrist_dev_l"
+        ]
+      }
+    ]
+  },
   "training": {
     "hidden_layers": 2,
     "hidden_width": 256,
@@ -157,19 +1414,32 @@
     "length_mfe_pct": 0.00930518,
     "moment_arm_mfe_m": 3.42e-05,
     "moment_arm_mfe_pct": 0.06111403,
-    "loa_mfe_deg": 0.02385937,
-    "loa_median_deg": 0.02385937,
-    "loa_p95_deg": 0.39413556
+    "loa_mfe_deg": [
+      0.02321094647049904,
+      0.006174991838634014,
+      0.08453941345214844
+    ],
+    "loa_median_deg": 0.02321094647049904,
+    "loa_p95_deg": 0.3267260789871216,
+    "loa_pairs": 186,
+    "loa_unit_pairs": 154,
+    "loa_n_nan": 0,
+    "loa_unit_median_deg": 0.02225933037698269,
+    "loa_unit_p95_deg": 0.21869999170303345,
+    "loa_resultant_median_error": 0.0005352570442482829,
+    "loa_resultant_p95_error": 0.011401917785406113,
+    "loa_resultant_median_deg": 0.028003167361021042,
+    "loa_resultant_p95_deg": 0.6078776717185974
   },
   "samples": {
     "filename": "samples.npz",
-    "sha256": "88eef8a9c5915639ea5db12869a19204324d5ff755b5f50944cdfea2ba35c661",
+    "sha256": "fd1fb9062cf5f39fbfa3c04922a50163e05fb6b42188e3215c1dc66b0772be1e",
     "seed": 20260721,
     "validation_fraction": 0.15
   },
   "loa": {
     "trained": true,
-    "network": "GroupedLineOfActionNet (per muscle group, own trunk)",
+    "network": "GroupedLineOfActionNet (per muscle group, per (muscle, body) pair; last-body pairs, other path ends and resultants on separate trunks)",
     "training": {
       "hidden_layers": 2,
       "hidden_width": 256,
@@ -179,7 +1449,7 @@
       "batch_size": 512,
       "epochs": 300,
       "moment_arm_weight": 1.0,
-      "loa_weight": 0.1,
+      "loa_weight": 0.0,
       "seed": 20260721,
       "validation_fraction": 0.15,
       "robust_scaling": true,
@@ -277,87 +1547,5 @@
   },
   "created": "2026-07-29",
   "notes": "Pelvis scaled per axis (pelvis_x/y/z); trained on 240000 samples, the off-diagonal draw plus the earlier isotropic one lifted onto the diagonal.",
-  "card_version": 1,
-  "line_of_action_frame": [
-    "femur_r",
-    "femur_r",
-    "femur_r",
-    "femur_r",
-    "femur_r",
-    "femur_r",
-    "tibia_r",
-    "tibia_r",
-    "toes_r",
-    "toes_r",
-    "toes_r",
-    "toes_r",
-    "calcn_r",
-    "calcn_r",
-    "femur_r",
-    "femur_r",
-    "femur_r",
-    "femur_r",
-    "femur_r",
-    "femur_r",
-    "femur_r",
-    "femur_r",
-    "femur_r",
-    "tibia_r",
-    "femur_r",
-    "calcn_r",
-    "calcn_r",
-    "femur_r",
-    "femur_r",
-    "tibia_r",
-    "tibia_r",
-    "tibia_r",
-    "tibia_r",
-    "calcn_r",
-    "tibia_r",
-    "calcn_r",
-    "calcn_r",
-    "tibia_r",
-    "tibia_r",
-    "tibia_r",
-    "femur_l",
-    "femur_l",
-    "femur_l",
-    "femur_l",
-    "femur_l",
-    "femur_l",
-    "tibia_l",
-    "tibia_l",
-    "toes_l",
-    "toes_l",
-    "toes_l",
-    "toes_l",
-    "calcn_l",
-    "calcn_l",
-    "femur_l",
-    "femur_l",
-    "femur_l",
-    "femur_l",
-    "femur_l",
-    "femur_l",
-    "femur_l",
-    "femur_l",
-    "femur_l",
-    "tibia_l",
-    "femur_l",
-    "calcn_l",
-    "calcn_l",
-    "femur_l",
-    "femur_l",
-    "tibia_l",
-    "tibia_l",
-    "tibia_l",
-    "tibia_l",
-    "calcn_l",
-    "tibia_l",
-    "calcn_l",
-    "calcn_l",
-    "tibia_l",
-    "tibia_l",
-    "tibia_l"
-  ]
+  "card_version": 1
 }

@@ -110,6 +110,1345 @@
     "digit4",
     "digit5"
   ],
+  "line_of_action_frame": [
+    "capitate",
+    "capitate",
+    "capitate",
+    "capitate",
+    "capitate",
+    "thirdmc",
+    "5midph",
+    "4midph",
+    "3midph",
+    "2midph",
+    "5distph",
+    "4distph",
+    "3distph",
+    "2distph",
+    "5distph",
+    "4distph",
+    "3distph",
+    "2distph",
+    "5distph",
+    "2distph",
+    "distal_thumb",
+    "proximal_thumb",
+    "distal_thumb",
+    "firstmc",
+    "proximal_thumb",
+    "proximal_thumb",
+    "firstmc",
+    "proximal_thumb",
+    "proximal_thumb",
+    "5proxph",
+    "5proxph",
+    "2proxph",
+    "4proxph",
+    "5proxph",
+    "2proxph",
+    "2proxph",
+    "3proxph",
+    "3proxph",
+    "4proxph",
+    "5proxph",
+    "4proxph",
+    "3proxph",
+    "2proxph"
+  ],
+  "line_of_action_pairs": [
+    {
+      "muscle": "ECRL",
+      "body": "humerus",
+      "unit": true
+    },
+    {
+      "muscle": "ECRL",
+      "body": "radius",
+      "unit": false
+    },
+    {
+      "muscle": "ECRL",
+      "body": "proximal_row",
+      "unit": false
+    },
+    {
+      "muscle": "ECRL",
+      "body": "capitate",
+      "unit": true
+    },
+    {
+      "muscle": "ECRB",
+      "body": "humerus",
+      "unit": true
+    },
+    {
+      "muscle": "ECRB",
+      "body": "radius",
+      "unit": false
+    },
+    {
+      "muscle": "ECRB",
+      "body": "proximal_row",
+      "unit": false
+    },
+    {
+      "muscle": "ECRB",
+      "body": "capitate",
+      "unit": true
+    },
+    {
+      "muscle": "ECU",
+      "body": "humerus",
+      "unit": true
+    },
+    {
+      "muscle": "ECU",
+      "body": "ulna",
+      "unit": false
+    },
+    {
+      "muscle": "ECU",
+      "body": "radius",
+      "unit": false
+    },
+    {
+      "muscle": "ECU",
+      "body": "capitate",
+      "unit": true
+    },
+    {
+      "muscle": "FCR",
+      "body": "humerus",
+      "unit": true
+    },
+    {
+      "muscle": "FCR",
+      "body": "radius",
+      "unit": false
+    },
+    {
+      "muscle": "FCR",
+      "body": "proximal_row",
+      "unit": false
+    },
+    {
+      "muscle": "FCR",
+      "body": "capitate",
+      "unit": true
+    },
+    {
+      "muscle": "FCU",
+      "body": "humerus",
+      "unit": true
+    },
+    {
+      "muscle": "FCU",
+      "body": "radius",
+      "unit": false
+    },
+    {
+      "muscle": "FCU",
+      "body": "proximal_row",
+      "unit": false
+    },
+    {
+      "muscle": "FCU",
+      "body": "capitate",
+      "unit": true
+    },
+    {
+      "muscle": "PL",
+      "body": "humerus",
+      "unit": true
+    },
+    {
+      "muscle": "PL",
+      "body": "radius",
+      "unit": false
+    },
+    {
+      "muscle": "PL",
+      "body": "proximal_row",
+      "unit": false
+    },
+    {
+      "muscle": "PL",
+      "body": "capitate",
+      "unit": false
+    },
+    {
+      "muscle": "PL",
+      "body": "thirdmc",
+      "unit": true
+    },
+    {
+      "muscle": "FDSL",
+      "body": "humerus",
+      "unit": true
+    },
+    {
+      "muscle": "FDSL",
+      "body": "radius",
+      "unit": false
+    },
+    {
+      "muscle": "FDSL",
+      "body": "proximal_row",
+      "unit": false
+    },
+    {
+      "muscle": "FDSL",
+      "body": "capitate",
+      "unit": false
+    },
+    {
+      "muscle": "FDSL",
+      "body": "fourthmc",
+      "unit": false
+    },
+    {
+      "muscle": "FDSL",
+      "body": "fifthmc",
+      "unit": false
+    },
+    {
+      "muscle": "FDSL",
+      "body": "5proxph",
+      "unit": false
+    },
+    {
+      "muscle": "FDSL",
+      "body": "5midph",
+      "unit": true
+    },
+    {
+      "muscle": "FDSR",
+      "body": "humerus",
+      "unit": true
+    },
+    {
+      "muscle": "FDSR",
+      "body": "radius",
+      "unit": false
+    },
+    {
+      "muscle": "FDSR",
+      "body": "proximal_row",
+      "unit": false
+    },
+    {
+      "muscle": "FDSR",
+      "body": "capitate",
+      "unit": false
+    },
+    {
+      "muscle": "FDSR",
+      "body": "thirdmc",
+      "unit": false
+    },
+    {
+      "muscle": "FDSR",
+      "body": "fourthmc",
+      "unit": false
+    },
+    {
+      "muscle": "FDSR",
+      "body": "4proxph",
+      "unit": false
+    },
+    {
+      "muscle": "FDSR",
+      "body": "4midph",
+      "unit": true
+    },
+    {
+      "muscle": "FDSM",
+      "body": "ulna",
+      "unit": true
+    },
+    {
+      "muscle": "FDSM",
+      "body": "radius",
+      "unit": false
+    },
+    {
+      "muscle": "FDSM",
+      "body": "proximal_row",
+      "unit": false
+    },
+    {
+      "muscle": "FDSM",
+      "body": "capitate",
+      "unit": false
+    },
+    {
+      "muscle": "FDSM",
+      "body": "thirdmc",
+      "unit": false
+    },
+    {
+      "muscle": "FDSM",
+      "body": "3proxph",
+      "unit": false
+    },
+    {
+      "muscle": "FDSM",
+      "body": "3midph",
+      "unit": true
+    },
+    {
+      "muscle": "FDSI",
+      "body": "ulna",
+      "unit": true
+    },
+    {
+      "muscle": "FDSI",
+      "body": "radius",
+      "unit": false
+    },
+    {
+      "muscle": "FDSI",
+      "body": "proximal_row",
+      "unit": false
+    },
+    {
+      "muscle": "FDSI",
+      "body": "capitate",
+      "unit": false
+    },
+    {
+      "muscle": "FDSI",
+      "body": "secondmc",
+      "unit": false
+    },
+    {
+      "muscle": "FDSI",
+      "body": "2proxph",
+      "unit": false
+    },
+    {
+      "muscle": "FDSI",
+      "body": "2midph",
+      "unit": true
+    },
+    {
+      "muscle": "FDPL",
+      "body": "ulna",
+      "unit": true
+    },
+    {
+      "muscle": "FDPL",
+      "body": "radius",
+      "unit": false
+    },
+    {
+      "muscle": "FDPL",
+      "body": "proximal_row",
+      "unit": false
+    },
+    {
+      "muscle": "FDPL",
+      "body": "capitate",
+      "unit": false
+    },
+    {
+      "muscle": "FDPL",
+      "body": "fourthmc",
+      "unit": false
+    },
+    {
+      "muscle": "FDPL",
+      "body": "fifthmc",
+      "unit": false
+    },
+    {
+      "muscle": "FDPL",
+      "body": "5proxph",
+      "unit": false
+    },
+    {
+      "muscle": "FDPL",
+      "body": "5midph",
+      "unit": false
+    },
+    {
+      "muscle": "FDPL",
+      "body": "5distph",
+      "unit": true
+    },
+    {
+      "muscle": "FDPR",
+      "body": "ulna",
+      "unit": true
+    },
+    {
+      "muscle": "FDPR",
+      "body": "radius",
+      "unit": false
+    },
+    {
+      "muscle": "FDPR",
+      "body": "proximal_row",
+      "unit": false
+    },
+    {
+      "muscle": "FDPR",
+      "body": "capitate",
+      "unit": false
+    },
+    {
+      "muscle": "FDPR",
+      "body": "thirdmc",
+      "unit": false
+    },
+    {
+      "muscle": "FDPR",
+      "body": "fourthmc",
+      "unit": false
+    },
+    {
+      "muscle": "FDPR",
+      "body": "4proxph",
+      "unit": false
+    },
+    {
+      "muscle": "FDPR",
+      "body": "4midph",
+      "unit": false
+    },
+    {
+      "muscle": "FDPR",
+      "body": "4distph",
+      "unit": true
+    },
+    {
+      "muscle": "FDPM",
+      "body": "ulna",
+      "unit": true
+    },
+    {
+      "muscle": "FDPM",
+      "body": "radius",
+      "unit": false
+    },
+    {
+      "muscle": "FDPM",
+      "body": "proximal_row",
+      "unit": false
+    },
+    {
+      "muscle": "FDPM",
+      "body": "capitate",
+      "unit": false
+    },
+    {
+      "muscle": "FDPM",
+      "body": "thirdmc",
+      "unit": false
+    },
+    {
+      "muscle": "FDPM",
+      "body": "3proxph",
+      "unit": false
+    },
+    {
+      "muscle": "FDPM",
+      "body": "3midph",
+      "unit": false
+    },
+    {
+      "muscle": "FDPM",
+      "body": "3distph",
+      "unit": true
+    },
+    {
+      "muscle": "FDPI",
+      "body": "ulna",
+      "unit": true
+    },
+    {
+      "muscle": "FDPI",
+      "body": "radius",
+      "unit": false
+    },
+    {
+      "muscle": "FDPI",
+      "body": "proximal_row",
+      "unit": false
+    },
+    {
+      "muscle": "FDPI",
+      "body": "capitate",
+      "unit": false
+    },
+    {
+      "muscle": "FDPI",
+      "body": "secondmc",
+      "unit": false
+    },
+    {
+      "muscle": "FDPI",
+      "body": "2proxph",
+      "unit": false
+    },
+    {
+      "muscle": "FDPI",
+      "body": "2midph",
+      "unit": false
+    },
+    {
+      "muscle": "FDPI",
+      "body": "2distph",
+      "unit": true
+    },
+    {
+      "muscle": "EDCL",
+      "body": "humerus",
+      "unit": true
+    },
+    {
+      "muscle": "EDCL",
+      "body": "radius",
+      "unit": false
+    },
+    {
+      "muscle": "EDCL",
+      "body": "proximal_row",
+      "unit": false
+    },
+    {
+      "muscle": "EDCL",
+      "body": "fifthmc",
+      "unit": false
+    },
+    {
+      "muscle": "EDCL",
+      "body": "5proxph",
+      "unit": false
+    },
+    {
+      "muscle": "EDCL",
+      "body": "5midph",
+      "unit": false
+    },
+    {
+      "muscle": "EDCL",
+      "body": "5distph",
+      "unit": true
+    },
+    {
+      "muscle": "EDCR",
+      "body": "humerus",
+      "unit": true
+    },
+    {
+      "muscle": "EDCR",
+      "body": "radius",
+      "unit": false
+    },
+    {
+      "muscle": "EDCR",
+      "body": "proximal_row",
+      "unit": false
+    },
+    {
+      "muscle": "EDCR",
+      "body": "fourthmc",
+      "unit": false
+    },
+    {
+      "muscle": "EDCR",
+      "body": "4proxph",
+      "unit": false
+    },
+    {
+      "muscle": "EDCR",
+      "body": "4midph",
+      "unit": false
+    },
+    {
+      "muscle": "EDCR",
+      "body": "4distph",
+      "unit": true
+    },
+    {
+      "muscle": "EDCM",
+      "body": "humerus",
+      "unit": true
+    },
+    {
+      "muscle": "EDCM",
+      "body": "radius",
+      "unit": false
+    },
+    {
+      "muscle": "EDCM",
+      "body": "proximal_row",
+      "unit": false
+    },
+    {
+      "muscle": "EDCM",
+      "body": "thirdmc",
+      "unit": false
+    },
+    {
+      "muscle": "EDCM",
+      "body": "3proxph",
+      "unit": false
+    },
+    {
+      "muscle": "EDCM",
+      "body": "3midph",
+      "unit": false
+    },
+    {
+      "muscle": "EDCM",
+      "body": "3distph",
+      "unit": true
+    },
+    {
+      "muscle": "EDCI",
+      "body": "humerus",
+      "unit": true
+    },
+    {
+      "muscle": "EDCI",
+      "body": "radius",
+      "unit": false
+    },
+    {
+      "muscle": "EDCI",
+      "body": "proximal_row",
+      "unit": false
+    },
+    {
+      "muscle": "EDCI",
+      "body": "secondmc",
+      "unit": false
+    },
+    {
+      "muscle": "EDCI",
+      "body": "2proxph",
+      "unit": false
+    },
+    {
+      "muscle": "EDCI",
+      "body": "2midph",
+      "unit": false
+    },
+    {
+      "muscle": "EDCI",
+      "body": "2distph",
+      "unit": true
+    },
+    {
+      "muscle": "EDM",
+      "body": "humerus",
+      "unit": true
+    },
+    {
+      "muscle": "EDM",
+      "body": "ulna",
+      "unit": false
+    },
+    {
+      "muscle": "EDM",
+      "body": "radius",
+      "unit": false
+    },
+    {
+      "muscle": "EDM",
+      "body": "proximal_row",
+      "unit": false
+    },
+    {
+      "muscle": "EDM",
+      "body": "fifthmc",
+      "unit": false
+    },
+    {
+      "muscle": "EDM",
+      "body": "5proxph",
+      "unit": false
+    },
+    {
+      "muscle": "EDM",
+      "body": "5midph",
+      "unit": false
+    },
+    {
+      "muscle": "EDM",
+      "body": "5distph",
+      "unit": true
+    },
+    {
+      "muscle": "EIP",
+      "body": "ulna",
+      "unit": true
+    },
+    {
+      "muscle": "EIP",
+      "body": "radius",
+      "unit": false
+    },
+    {
+      "muscle": "EIP",
+      "body": "proximal_row",
+      "unit": false
+    },
+    {
+      "muscle": "EIP",
+      "body": "secondmc",
+      "unit": false
+    },
+    {
+      "muscle": "EIP",
+      "body": "2proxph",
+      "unit": false
+    },
+    {
+      "muscle": "EIP",
+      "body": "2midph",
+      "unit": false
+    },
+    {
+      "muscle": "EIP",
+      "body": "2distph",
+      "unit": true
+    },
+    {
+      "muscle": "EPL",
+      "body": "ulna",
+      "unit": true
+    },
+    {
+      "muscle": "EPL",
+      "body": "radius",
+      "unit": false
+    },
+    {
+      "muscle": "EPL",
+      "body": "capitate",
+      "unit": false
+    },
+    {
+      "muscle": "EPL",
+      "body": "trapezium",
+      "unit": false
+    },
+    {
+      "muscle": "EPL",
+      "body": "firstmc",
+      "unit": false
+    },
+    {
+      "muscle": "EPL",
+      "body": "proximal_thumb",
+      "unit": false
+    },
+    {
+      "muscle": "EPL",
+      "body": "distal_thumb",
+      "unit": true
+    },
+    {
+      "muscle": "EPB",
+      "body": "radius",
+      "unit": true
+    },
+    {
+      "muscle": "EPB",
+      "body": "capitate",
+      "unit": false
+    },
+    {
+      "muscle": "EPB",
+      "body": "firstmc1",
+      "unit": false
+    },
+    {
+      "muscle": "EPB",
+      "body": "firstmc",
+      "unit": false
+    },
+    {
+      "muscle": "EPB",
+      "body": "proximal_thumb",
+      "unit": true
+    },
+    {
+      "muscle": "FPL",
+      "body": "radius",
+      "unit": true
+    },
+    {
+      "muscle": "FPL",
+      "body": "proximal_row",
+      "unit": false
+    },
+    {
+      "muscle": "FPL",
+      "body": "capitate",
+      "unit": false
+    },
+    {
+      "muscle": "FPL",
+      "body": "firstmc",
+      "unit": false
+    },
+    {
+      "muscle": "FPL",
+      "body": "proximal_thumb",
+      "unit": false
+    },
+    {
+      "muscle": "FPL",
+      "body": "distal_thumb",
+      "unit": true
+    },
+    {
+      "muscle": "APL",
+      "body": "radius",
+      "unit": true
+    },
+    {
+      "muscle": "APL",
+      "body": "capitate",
+      "unit": false
+    },
+    {
+      "muscle": "APL",
+      "body": "firstmc1",
+      "unit": false
+    },
+    {
+      "muscle": "APL",
+      "body": "firstmc",
+      "unit": true
+    },
+    {
+      "muscle": "APB",
+      "body": "capitate",
+      "unit": true
+    },
+    {
+      "muscle": "APB",
+      "body": "trapezium",
+      "unit": false
+    },
+    {
+      "muscle": "APB",
+      "body": "proximal_thumb",
+      "unit": true
+    },
+    {
+      "muscle": "FPB",
+      "body": "capitate",
+      "unit": true
+    },
+    {
+      "muscle": "FPB",
+      "body": "trapezium",
+      "unit": false
+    },
+    {
+      "muscle": "FPB",
+      "body": "proximal_thumb",
+      "unit": true
+    },
+    {
+      "muscle": "OPP",
+      "body": "capitate",
+      "unit": true
+    },
+    {
+      "muscle": "OPP",
+      "body": "firstmc",
+      "unit": true
+    },
+    {
+      "muscle": "ADPt",
+      "body": "capitate",
+      "unit": true
+    },
+    {
+      "muscle": "ADPt",
+      "body": "trapezium",
+      "unit": false
+    },
+    {
+      "muscle": "ADPt",
+      "body": "proximal_thumb",
+      "unit": true
+    },
+    {
+      "muscle": "ADPo",
+      "body": "capitate",
+      "unit": true
+    },
+    {
+      "muscle": "ADPo",
+      "body": "trapezium",
+      "unit": false
+    },
+    {
+      "muscle": "ADPo",
+      "body": "proximal_thumb",
+      "unit": true
+    },
+    {
+      "muscle": "ADM",
+      "body": "fifthmc",
+      "unit": true
+    },
+    {
+      "muscle": "ADM",
+      "body": "5proxph",
+      "unit": true
+    },
+    {
+      "muscle": "FDM",
+      "body": "fifthmc",
+      "unit": true
+    },
+    {
+      "muscle": "FDM",
+      "body": "5proxph",
+      "unit": true
+    },
+    {
+      "muscle": "1stPI",
+      "body": "secondmc",
+      "unit": true
+    },
+    {
+      "muscle": "1stPI",
+      "body": "2proxph",
+      "unit": true
+    },
+    {
+      "muscle": "2ndPI",
+      "body": "thirdmc",
+      "unit": true
+    },
+    {
+      "muscle": "2ndPI",
+      "body": "fourthmc",
+      "unit": false
+    },
+    {
+      "muscle": "2ndPI",
+      "body": "4proxph",
+      "unit": true
+    },
+    {
+      "muscle": "3rdPI",
+      "body": "fifthmc",
+      "unit": true
+    },
+    {
+      "muscle": "3rdPI",
+      "body": "5proxph",
+      "unit": true
+    },
+    {
+      "muscle": "1stDI_MC1",
+      "body": "firstmc",
+      "unit": true
+    },
+    {
+      "muscle": "1stDI_MC1",
+      "body": "secondmc",
+      "unit": false
+    },
+    {
+      "muscle": "1stDI_MC1",
+      "body": "2proxph",
+      "unit": true
+    },
+    {
+      "muscle": "1stDI_MC2",
+      "body": "secondmc",
+      "unit": true
+    },
+    {
+      "muscle": "1stDI_MC2",
+      "body": "2proxph",
+      "unit": true
+    },
+    {
+      "muscle": "2ndDI",
+      "body": "thirdmc",
+      "unit": true
+    },
+    {
+      "muscle": "2ndDI",
+      "body": "3proxph",
+      "unit": true
+    },
+    {
+      "muscle": "3rdDI",
+      "body": "thirdmc",
+      "unit": true
+    },
+    {
+      "muscle": "3rdDI",
+      "body": "3proxph",
+      "unit": true
+    },
+    {
+      "muscle": "4thDI",
+      "body": "fourthmc",
+      "unit": true
+    },
+    {
+      "muscle": "4thDI",
+      "body": "4proxph",
+      "unit": true
+    },
+    {
+      "muscle": "LUML",
+      "body": "fourthmc",
+      "unit": true
+    },
+    {
+      "muscle": "LUML",
+      "body": "fifthmc",
+      "unit": false
+    },
+    {
+      "muscle": "LUML",
+      "body": "5proxph",
+      "unit": true
+    },
+    {
+      "muscle": "LUMR",
+      "body": "thirdmc",
+      "unit": true
+    },
+    {
+      "muscle": "LUMR",
+      "body": "fourthmc",
+      "unit": false
+    },
+    {
+      "muscle": "LUMR",
+      "body": "4proxph",
+      "unit": true
+    },
+    {
+      "muscle": "LUMM",
+      "body": "thirdmc",
+      "unit": true
+    },
+    {
+      "muscle": "LUMM",
+      "body": "3proxph",
+      "unit": true
+    },
+    {
+      "muscle": "LUMI",
+      "body": "secondmc",
+      "unit": true
+    },
+    {
+      "muscle": "LUMI",
+      "body": "2proxph",
+      "unit": true
+    }
+  ],
+  "topology": {
+    "bodies": [
+      "clavicle",
+      "scapula",
+      "humerus",
+      "ulna",
+      "radius",
+      "proximal_row",
+      "capitate",
+      "trapezium",
+      "trapezoid",
+      "hamate",
+      "firstmc1",
+      "firstmc",
+      "proximal_thumb",
+      "distal_thumb",
+      "secondmc",
+      "thirdmc",
+      "fourthmc",
+      "fifthmc",
+      "2proxph",
+      "2midph",
+      "2distph",
+      "3proxph",
+      "3midph",
+      "3distph",
+      "4proxph",
+      "4midph",
+      "4distph",
+      "5proxph",
+      "5midph",
+      "5distph"
+    ],
+    "joints": [
+      {
+        "name": "sternoclavicular",
+        "type": "WeldJoint",
+        "parent": "ground",
+        "child": "clavicle",
+        "coordinates": []
+      },
+      {
+        "name": "acromioclavicular",
+        "type": "WeldJoint",
+        "parent": "clavicle",
+        "child": "scapula",
+        "coordinates": []
+      },
+      {
+        "name": "shoulder2",
+        "type": "WeldJoint",
+        "parent": "scapula",
+        "child": "humerus",
+        "coordinates": []
+      },
+      {
+        "name": "elbow",
+        "type": "WeldJoint",
+        "parent": "humerus",
+        "child": "ulna",
+        "coordinates": []
+      },
+      {
+        "name": "radioulnar",
+        "type": "WeldJoint",
+        "parent": "ulna",
+        "child": "radius",
+        "coordinates": []
+      },
+      {
+        "name": "radiocarpal",
+        "type": "CustomJoint",
+        "parent": "radius",
+        "child": "proximal_row",
+        "coordinates": [
+          "deviation",
+          "flexion"
+        ]
+      },
+      {
+        "name": "wrist_hand",
+        "type": "CustomJoint",
+        "parent": "proximal_row",
+        "child": "capitate",
+        "coordinates": [
+          "wrist_hand_r1",
+          "wrist_hand_r3"
+        ]
+      },
+      {
+        "name": "cap_trpzm",
+        "type": "WeldJoint",
+        "parent": "capitate",
+        "child": "trapezium",
+        "coordinates": []
+      },
+      {
+        "name": "cap_trpzd",
+        "type": "WeldJoint",
+        "parent": "capitate",
+        "child": "trapezoid",
+        "coordinates": []
+      },
+      {
+        "name": "cap_ham",
+        "type": "WeldJoint",
+        "parent": "capitate",
+        "child": "hamate",
+        "coordinates": []
+      },
+      {
+        "name": "CMC1a",
+        "type": "CustomJoint",
+        "parent": "trapezium",
+        "child": "firstmc1",
+        "coordinates": [
+          "cmc_flexion"
+        ]
+      },
+      {
+        "name": "CMC1b",
+        "type": "CustomJoint",
+        "parent": "firstmc1",
+        "child": "firstmc",
+        "coordinates": [
+          "cmc_abduction"
+        ]
+      },
+      {
+        "name": "MCP",
+        "type": "CustomJoint",
+        "parent": "firstmc",
+        "child": "proximal_thumb",
+        "coordinates": [
+          "mp_flexion"
+        ]
+      },
+      {
+        "name": "IP",
+        "type": "CustomJoint",
+        "parent": "proximal_thumb",
+        "child": "distal_thumb",
+        "coordinates": [
+          "ip_flexion"
+        ]
+      },
+      {
+        "name": "CMC2",
+        "type": "WeldJoint",
+        "parent": "capitate",
+        "child": "secondmc",
+        "coordinates": []
+      },
+      {
+        "name": "CMC3",
+        "type": "WeldJoint",
+        "parent": "capitate",
+        "child": "thirdmc",
+        "coordinates": []
+      },
+      {
+        "name": "CMC4",
+        "type": "CustomJoint",
+        "parent": "capitate",
+        "child": "fourthmc",
+        "coordinates": [
+          "4cmc_flexion"
+        ]
+      },
+      {
+        "name": "CMC5",
+        "type": "CustomJoint",
+        "parent": "capitate",
+        "child": "fifthmc",
+        "coordinates": [
+          "CMC5_r1"
+        ]
+      },
+      {
+        "name": "_2MCP",
+        "type": "CustomJoint",
+        "parent": "secondmc",
+        "child": "2proxph",
+        "coordinates": [
+          "2mcp_abduction",
+          "2mcp_flexion"
+        ]
+      },
+      {
+        "name": "_2prox-midph_b",
+        "type": "CustomJoint",
+        "parent": "2proxph",
+        "child": "2midph",
+        "coordinates": [
+          "2pm_flexion"
+        ]
+      },
+      {
+        "name": "_2mid-distph",
+        "type": "CustomJoint",
+        "parent": "2midph",
+        "child": "2distph",
+        "coordinates": [
+          "2md_flexion"
+        ]
+      },
+      {
+        "name": "_3MCP",
+        "type": "CustomJoint",
+        "parent": "thirdmc",
+        "child": "3proxph",
+        "coordinates": [
+          "3mcp_abduction",
+          "3mcp_flexion"
+        ]
+      },
+      {
+        "name": "_3prox-midph_b",
+        "type": "CustomJoint",
+        "parent": "3proxph",
+        "child": "3midph",
+        "coordinates": [
+          "3pm_flexion"
+        ]
+      },
+      {
+        "name": "_3mid-distph",
+        "type": "CustomJoint",
+        "parent": "3midph",
+        "child": "3distph",
+        "coordinates": [
+          "3md_flexion"
+        ]
+      },
+      {
+        "name": "_4MCP",
+        "type": "CustomJoint",
+        "parent": "fourthmc",
+        "child": "4proxph",
+        "coordinates": [
+          "4mcp_abduction",
+          "4mcp_flexion"
+        ]
+      },
+      {
+        "name": "_4prox-midph_b",
+        "type": "CustomJoint",
+        "parent": "4proxph",
+        "child": "4midph",
+        "coordinates": [
+          "4pm_flexion"
+        ]
+      },
+      {
+        "name": "_4mid-distph",
+        "type": "CustomJoint",
+        "parent": "4midph",
+        "child": "4distph",
+        "coordinates": [
+          "4md_flexion"
+        ]
+      },
+      {
+        "name": "_5MCP",
+        "type": "CustomJoint",
+        "parent": "fifthmc",
+        "child": "5proxph",
+        "coordinates": [
+          "5mcp_abduction",
+          "5mcp_flexion"
+        ]
+      },
+      {
+        "name": "_5prox-midph_b",
+        "type": "CustomJoint",
+        "parent": "5proxph",
+        "child": "5midph",
+        "coordinates": [
+          "5pm_flexion"
+        ]
+      },
+      {
+        "name": "_5mid-distph",
+        "type": "CustomJoint",
+        "parent": "5midph",
+        "child": "5distph",
+        "coordinates": [
+          "5md_flexion"
+        ]
+      }
+    ]
+  },
   "training": {
     "hidden_layers": 2,
     "hidden_width": 256,
@@ -130,17 +1469,33 @@
     "length_max_m": 0.4615601897239685,
     "length_median_rel": 5.412894824985415e-05,
     "moment_arm_mae_m": 6.248882297508255e-05,
-    "moment_arm_max_m": 0.1932002156972885
+    "moment_arm_max_m": 0.1932002156972885,
+    "loa_mfe_deg": [
+      0.012416177429258823,
+      0.006444196216762066,
+      0.02750387042760849
+    ],
+    "loa_median_deg": 0.012416177429258823,
+    "loa_p95_deg": 0.11320077627897263,
+    "loa_pairs": 200,
+    "loa_unit_pairs": 86,
+    "loa_n_nan": 8,
+    "loa_unit_median_deg": 0.00968475453555584,
+    "loa_unit_p95_deg": 0.09148891270160675,
+    "loa_resultant_median_error": 0.0017053682822734118,
+    "loa_resultant_p95_error": 0.007204762194305658,
+    "loa_resultant_median_deg": 0.12167057394981384,
+    "loa_resultant_p95_deg": 0.8625195026397705
   },
   "samples": {
     "filename": "samples.npz",
-    "sha256": "043ba6dbd256c3f34530f2826d5fa08dbc496887de117077f23b4e1d872970af",
+    "sha256": "b3c7f315ec28255243c5b34c946479fd085bac1f75d0bbf7176770f5c8923269",
     "seed": 20260721,
     "validation_fraction": 0.15
   },
   "loa": {
     "trained": true,
-    "network": "GroupedLineOfActionNet (per muscle group, own trunk)",
+    "network": "GroupedLineOfActionNet (per muscle group, per (muscle, body) pair; last-body pairs, other path ends and resultants on separate trunks)",
     "training": {
       "hidden_layers": 2,
       "hidden_width": 256,
@@ -150,7 +1505,7 @@
       "batch_size": 512,
       "epochs": 300,
       "moment_arm_weight": 1.0,
-      "loa_weight": 0.1,
+      "loa_weight": 0.0,
       "seed": 20260721,
       "validation_fraction": 0.15,
       "robust_scaling": true,
@@ -248,50 +1603,5 @@
   },
   "created": "2026-07-30",
   "notes": "Built by cornish-mtu-add-model.",
-  "card_version": 1,
-  "line_of_action_frame": [
-    "capitate",
-    "capitate",
-    "capitate",
-    "capitate",
-    "capitate",
-    "thirdmc",
-    "5midph",
-    "4midph",
-    "3midph",
-    "2midph",
-    "5distph",
-    "4distph",
-    "3distph",
-    "2distph",
-    "5distph",
-    "4distph",
-    "3distph",
-    "2distph",
-    "5distph",
-    "2distph",
-    "distal_thumb",
-    "proximal_thumb",
-    "distal_thumb",
-    "firstmc",
-    "proximal_thumb",
-    "proximal_thumb",
-    "firstmc",
-    "proximal_thumb",
-    "proximal_thumb",
-    "5proxph",
-    "5proxph",
-    "2proxph",
-    "4proxph",
-    "5proxph",
-    "2proxph",
-    "2proxph",
-    "3proxph",
-    "3proxph",
-    "4proxph",
-    "5proxph",
-    "4proxph",
-    "3proxph",
-    "2proxph"
-  ]
+  "card_version": 1
 }
