@@ -80,6 +80,61 @@ def test_array_shapes(model):
     assert model.moment_arms(batch).shape == (5, model.n_muscles, model.n_coordinates)
 
 
+def test_the_line_of_action_has_one_vector_per_named_pair(model):
+    """The pair axis is named, sized and shaped consistently on both tiers."""
+    q = np.zeros(model.n_coordinates)
+    pairs = model.line_of_action_pairs
+    assert len(pairs) == model.n_line_of_action_pairs == len(model.line_of_action_pair_unit)
+    assert model.line_of_action_by_pair(q).shape == (len(pairs), 3)
+    assert model.line_of_action_by_pair(np.zeros((4, model.n_coordinates))).shape == \
+        (4, len(pairs), 3)
+    unit = np.array(model.line_of_action_pair_unit)
+    norms = np.linalg.norm(model.line_of_action_by_pair(q), axis=-1)
+    assert np.allclose(norms[unit], 1.0, atol=1e-5)
+
+
+def test_gastrocnemius_loads_the_femur_and_the_tibia_too(model):
+    """The reason pairs exist: a two-joint muscle loads every body along its path, not
+    just the one it ends on, and the knee contact force needs the femur's share."""
+    bodies = [b for m, b in model.line_of_action_pairs if m == "gasmed_r"]
+    assert bodies == ["femur_r", "tibia_r", "calcn_r"]
+    unit = dict(zip(model.line_of_action_pairs, model.line_of_action_pair_unit))
+    assert unit[("gasmed_r", "femur_r")] and unit[("gasmed_r", "calcn_r")]
+    assert not unit[("gasmed_r", "tibia_r")], "the shank wrap's resultant is not unit"
+
+
+def test_the_per_muscle_line_of_action_is_each_muscles_last_pair(model):
+    rng = np.random.default_rng(0)
+    q = rng.uniform(-0.3, 0.3, (6, model.n_coordinates))
+    index = {pair: k for k, pair in enumerate(model.line_of_action_pairs)}
+    last = [index[(m, b)] for m, b in zip(model.muscle_names,
+                                          model.info.line_of_action_frame)]
+    # Equal up to the renormalisation `line_of_action` applies (the direction of a
+    # resultant, where a path comes back to its last body; roundoff everywhere else).
+    by_pair = model.line_of_action_by_pair(q)[:, last]
+    direction = by_pair / np.linalg.norm(by_pair, axis=-1, keepdims=True)
+    assert np.allclose(model.line_of_action(q), direction, atol=1e-12)
+
+
+def test_compute_names_the_bodies_each_muscle_loads(model):
+    result = model.compute({"knee_angle_r": 0.5})
+    by_body = result.line_of_action_by_body
+    assert set(by_body) == set(model.muscle_names)
+    assert set(by_body["gasmed_r"]) == {"femur_r", "tibia_r", "calcn_r"}
+    assert np.allclose(by_body["soleus_r"]["calcn_r"], result.line_of_action["soleus_r"],
+                       atol=1e-12)
+    batch = model.compute_batch(np.zeros((3, model.n_coordinates)))
+    assert batch.line_of_action_pair_array.shape == (3, model.n_line_of_action_pairs, 3)
+
+
+def test_the_topology_places_each_body_relative_to_its_joint(model):
+    joints = {j["name"]: j for j in model.topology["joints"]}
+    assert (joints["walker_knee_r"]["parent"], joints["walker_knee_r"]["child"]) == \
+        ("femur_r", "tibia_r")
+    assert "knee_angle_r" in joints["walker_knee_r"]["coordinates"]
+    assert {"femur_r", "tibia_r", "calcn_r"} <= set(model.topology["bodies"])
+
+
 def test_named_compute_equals_array_call(model):
     named = {"knee_angle_r": 0.5, "hip_flexion_r": 0.3}
     q = _q_from_named(model, named)

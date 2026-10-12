@@ -5,7 +5,7 @@ models.
 
 Given generalized joint coordinates, and optionally anthropometric scale factors,
 `cornish-mtu` returns the musculotendon length, moment arm and line of action of every
-muscle in a model. It replaces OpenSim's `GeometryPath` evaluation with a compact neural
+muscle in a model, the line of action on every body a muscle loads. It replaces OpenSim's `GeometryPath` evaluation with a compact neural
 network: differentiable (PyTorch), no OpenSim at inference time, and ~70x faster than
 OpenSim over a trial. A header-only C++ kernel evaluates one pose in 0.09 ms on the
 real-time tier, for closed-loop use.
@@ -50,7 +50,8 @@ q[model.coordinate_names.index("knee_angle_r")] = 0.5
 
 lmt  = model.length(q)                  # (n_muscles,)
 arms = model.moment_arms(q)             # (n_muscles, n_coordinates)
-loa  = model.line_of_action(q)          # (n_muscles, 3)
+loa  = model.line_of_action(q)          # (n_muscles, 3), on the body each path ends on
+pull = model.line_of_action_by_pair(q)  # (n_pairs, 3), every (muscle, body) pair
 lmt, arms = model.kinematics(q)         # both from one forward pass
 
 # Anthropometry is the second argument, in scale_segment_names order.
@@ -72,6 +73,7 @@ result = model.compute(
 result.length["recfem_r"]                        # metres
 result.moment_arm["recfem_r"]["knee_angle_r"]    # metres
 result.lengthening_speed["recfem_r"]             # m/s
+result.line_of_action_by_body["gasmed_r"]["femur_r"]   # pull on the femur, femur frame
 result.length_array                              # same as model.length(q)
 
 model.surrogate    # the differentiable torch module
@@ -91,6 +93,40 @@ no scale factors at all — `gait10dof18musc` reports an empty `scale_segment_na
 anthropometry is fixed. Read `scale_segment_names` rather than assuming a count or an
 ordering. Each model's validation report says which scaling it has
 and why.
+
+## Line of action
+
+A muscle pulls on every body its path touches, not only on the one it inserts on:
+gastrocnemius loads the femur and, over its shank wrap, the tibia, as well as the
+calcaneus. `line_of_action_by_pair` gives one vector per (muscle, body) pair. Each vector
+is the force the path applies to that body per unit of muscle tension, expressed in that
+body's own frame. It is what OpenSim's `getPointForceDirections` gives, summed per body,
+so it follows wrap surfaces rather than the straight line between path points.
+
+```python
+model.line_of_action_pairs        # (('addbrev_r', 'pelvis'), ('addbrev_r', 'femur_r'), ...)
+model.line_of_action_pair_unit    # (True, True, ...)
+```
+
+Two kinds of pair:
+
+- **Path ends.** At the body where a path starts or ends, the vector is one segment end,
+  so it is a **unit vector** (`line_of_action_pair_unit`).
+- **Bodies the path passes through.** On a body such as the patella under the
+  quadriceps, or the tibia under the gastrocnemius wrap, the path's entry and exit sum to
+  a **resultant**. Its magnitude is generally not 1, and it goes to zero when nothing of
+  the path is active on that body (a wrap that has let go).
+
+The magnitude is kept because it is part of the physics. A muscle of force `F` loads
+body `b` with `F` times its pair's vector, so summing over muscles gives the muscle-borne
+force on `b`, e.g. for a joint contact force. Pairs are ordered by muscle, then along the
+path. Look them up by name: another bundle orders them differently.
+
+`line_of_action(q)` is each muscle's pair on the body its path ends on (named in
+`card.line_of_action_frame`), as a unit direction.
+
+`model.topology` lists the source model's bodies and its joints, with parent and child
+bodies and coordinates, so a body can be placed relative to a joint without the `.osim`.
 
 ## OpenSim interoperability
 
@@ -159,7 +195,7 @@ cornish-mtu-validate <model> --no-live   # aggregate only, no OpenSim
 
 Each report states that model's accuracy using Cornish et al.'s metrics and explains how
 to read them. Line of action is fitted by its own network (`loa.pt`) and reported per
-attachment body.
+(muscle, body) pair, with a breakdown per body.
 
 ## Real-time use
 
@@ -221,7 +257,8 @@ cornish-mtu-export-cpp rajagopal2016 --variant fast --out rajagopal2016_fast.cmt
 
 A bundle that ships a line-of-action network (`loa.pt`) also gets a `.loa.cmtu` alongside
 the `.cmtu` above, written by `write_loa_weights` in the same self-describing layout
-(`cornish_mtu/cpp_export.py`).
+(`cornish_mtu/cpp_export.py`). A per-pair network writes format 2, which adds the pair
+table; a per-muscle network still writes format 1.
 
 ```cpp
 #include "cornish_mtu.hpp"
@@ -247,12 +284,16 @@ same reason the Python package keeps `GroupedLineOfActionNet` separate from
 cornish_mtu::LineOfActionModel loa_model{"rajagopal2016.loa.cmtu"};
 
 loa_model.evaluate(q, scales);
-std::span<const float> directions = loa_model.line_of_action();  // muscles x 3, row-major
+std::span<const float> pull = loa_model.line_of_action();  // pairs x 3, row-major
+
+std::size_t pair = 0;
+std::size_t muscle = loa_model.pair_muscle(pair);         // index into muscle_names
+bool unit = loa_model.pair_is_unit(pair);                 // a path end
 ```
 
-Which body frame each muscle's direction is expressed in is not a per-pose quantity, so
-it is not in this file: read it from the bundle's `card.json` `line_of_action_frame`
-instead, positional with the same `muscle_names` order.
+Which body each pair is on is not a per-pose quantity, so it is not in this file. Read it
+from the bundle's `card.json` `line_of_action_pairs`, positional with `pair_count()`. A
+format-1 file has one unit pair per muscle, on the body named in `line_of_action_frame`.
 
 Requires C++20 for `std::span`. Eigen is header-only and worth about 2.5x with a tighter
 p99; the fallback needs no dependencies:
@@ -334,7 +375,10 @@ people, as the pelvis's do; a subset such as `torso:xz` is allowed.
 
 The network follows Cornish et al.: one feed-forward sub-network per group of muscles
 spanning the same coordinates, with a length head from which the moment arm is
-differentiated. The line of action is a separate network. Training uses a median/MAD scale
+differentiated. The line of action is a separate network with the same grouping and one
+output per (muscle, body) pair. Within each group, the muscles' last-body pairs, their
+other path ends and the resultants each get their own sub-network: sharing one cost the
+per-muscle direction accuracy it always had. Training uses a median/MAD scale
 and a Huber loss (`SurrogateConfig.robust_scaling`, `huber_delta`), because sampling a
 full range of motion produces anatomically impossible poses whose extreme lengths would
 otherwise dominate a least-squares objective. Those samples are down-weighted, not
@@ -349,7 +393,7 @@ with the count reported rather than absorbed.
 | `cornish-mtu-analyze` | Compute lengths and moment arms from a `.mot`, write MuscleAnalysis `.sto` |
 | `cornish-mtu-validate` | Regenerate a model's validation report |
 | `cornish-mtu-add-model` | Build a new bundle from an `.osim` |
-| `cornish-mtu-sample` | Sample musculotendon kinematics from OpenSim |
+| `cornish-mtu-sample` | Sample musculotendon kinematics from OpenSim, or refill a dataset's line of action (`--line-of-action-only`) |
 | `cornish-mtu-train` | Train the grouped surrogate from sampled data |
 | `cornish-mtu-export-cpp` | Write a model's weights for the C++ kernel (`.cmtu`) |
 | `cornish-mtu-fetch-model` | Fetch a reference `.osim` into its bundle (they are not committed) |

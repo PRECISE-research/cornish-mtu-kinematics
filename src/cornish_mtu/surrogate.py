@@ -348,16 +348,41 @@ def load_dataset(path: str):
 
     check_not_lfs_pointer(pathlib.Path(path))
     raw = np.load(path, allow_pickle=False)
+    muscle_names = [str(m) for m in raw["muscle_names"]]
+    # The body each muscle's path ends on (absent in datasets built before it was
+    # recorded in the attachment-body frame).
+    frame = ([str(b) for b in raw["line_of_action_frame"]]
+             if "line_of_action_frame" in raw.files else [])
+    if "line_of_action_by_pair" in raw.files:
+        by_pair = raw["line_of_action_by_pair"]
+        pairs = [(str(m), str(b)) for m, b in raw["line_of_action_pairs"]]
+        unit = np.asarray(raw["line_of_action_pair_unit"], dtype=bool)
+        # The per-muscle line of action is the direction of each muscle's last-body pair,
+        # so it is rebuilt rather than stored twice. Normalised: that pair is unit except
+        # where a wrap sends the path back onto its last body (see `MtuModel.line_of_action`).
+        index = {pair: k for k, pair in enumerate(pairs)}
+        per_muscle = by_pair[:, [index[(m, b)] for m, b in zip(muscle_names, frame)]]
+        with np.errstate(invalid="ignore", divide="ignore"):       # a failed solve: NaN
+            per_muscle = per_muscle / np.linalg.norm(per_muscle, axis=-1, keepdims=True)
+    else:
+        # One direction per muscle: the same thing as one pair per muscle, every one an
+        # end of its path and therefore a unit vector.
+        per_muscle = raw["line_of_action"]
+        by_pair = per_muscle
+        pairs = [(m, frame[i] if frame else "") for i, m in enumerate(muscle_names)]
+        unit = np.ones(len(pairs), dtype=bool)
     return {
         "coordinates": raw["coordinates"],
         "scale_factors": raw["scale_factors"],
         "lmt": raw["lmt"],
         "moment_arms": raw["moment_arms"],
-        "line_of_action": raw["line_of_action"],
-        # The body each line of action is expressed in (absent in datasets built
-        # before it was recorded in the attachment-body frame).
-        "line_of_action_frame": (list(raw["line_of_action_frame"])
-                                 if "line_of_action_frame" in raw.files else []),
+        "line_of_action": per_muscle,
+        "line_of_action_frame": frame,
+        # Per (muscle, body) pair: the force per unit tension each muscle's path applies to
+        # each body it loads, in that body's frame (`opensim.reference.line_of_action_by_body`).
+        "line_of_action_by_pair": by_pair,
+        "line_of_action_pairs": pairs,
+        "line_of_action_pair_unit": unit,
         "spanned_mask": raw["spanned_mask"],
         "coordinate_names": list(raw["coordinate_names"]),
         "muscle_names": list(raw["muscle_names"]),
@@ -879,11 +904,9 @@ def train_grouped(dataset: dict, groups, config: SurrogateConfig,
     train_loa_head = "line_of_action" in dataset and config.loa_weight > 0
     loa = (torch.tensor(dataset["line_of_action"], dtype=torch.float32)
            if train_loa_head else None)
-    # NB: line of action is NOT trained here. It is a ground-frame direction that
-    # depends on the whole proximal chain's orientation -- not just the coordinates a
-    # muscle's LENGTH spans -- so the grouped, per-span design cannot represent it (the
-    # target varies with inputs each sub-network never sees). It is trained instead by a
-    # separate full-coordinate network (`LineOfActionNet` / `train_loa`).
+    # Off by default (`loa_weight` 0), and per muscle only: the line of action a bundle
+    # ships is `GroupedLineOfActionNet`, on its own trunk and per (muscle, body) pair --
+    # sharing this trunk measurably cost the moment arm (see that class's docstring).
 
     n = coordinates.shape[0]
     generator = torch.Generator().manual_seed(config.seed)
@@ -1040,7 +1063,14 @@ def train_grouped(dataset: dict, groups, config: SurrogateConfig,
 
 
 class LineOfActionNet(nn.Module):
-    """Muscle line of action (unit vector) from ALL coordinates + scales.
+    """Line of action, one 3-vector per output, from its coordinates + scales.
+
+    `n_muscles` is the number of 3-vector OUTPUTS: one per muscle for the original
+    per-muscle network, one per (muscle, body) pair inside `GroupedLineOfActionNet`.
+    `unit` says which outputs are unit vectors (a pair at one end of its muscle's path)
+    and are L2-normalised; the rest are resultants whose magnitude is part of the answer
+    and are returned as the head produces them. Omitted, every output is unit -- the
+    per-muscle network as it always was.
 
     Written when the line of action was sampled in the GROUND frame, where the direction
     turns with the whole proximal chain and a per-span network therefore cannot represent
@@ -1051,12 +1081,18 @@ class LineOfActionNet(nn.Module):
     """
 
     def __init__(self, n_coordinates, n_scales, n_muscles, config,
-                 input_mean=None, input_std=None):
+                 input_mean=None, input_std=None, unit=None):
         super().__init__()
         self.n_coordinates = n_coordinates
         self.n_scales = n_scales
         self.n_muscles = n_muscles
         self.config = config
+        # Not persistent: the mask is rebuilt from the checkpoint's own record of it, so
+        # a per-muscle checkpoint saved before it existed still loads key for key.
+        unit = torch.ones(n_muscles, dtype=torch.bool) if unit is None else \
+            torch.as_tensor(unit, dtype=torch.bool)
+        self.register_buffer("unit", unit, persistent=False)
+        self.all_unit = bool(unit.all())
 
         n_in = n_coordinates + n_scales
         self.input_norm = Standardiser(
@@ -1073,7 +1109,10 @@ class LineOfActionNet(nn.Module):
     def forward(self, coordinates: torch.Tensor, scales: torch.Tensor) -> torch.Tensor:
         features = self.input_norm(torch.cat([coordinates, scales], dim=-1))
         loa = self.head(self.trunk(features)).reshape(*features.shape[:-1], self.n_muscles, 3)
-        return loa / loa.norm(dim=-1, keepdim=True).clamp_min(1e-8)
+        normalised = loa / loa.norm(dim=-1, keepdim=True).clamp_min(1e-8)
+        if self.all_unit:
+            return normalised
+        return torch.where(self.unit.unsqueeze(-1), normalised, loa)
 
 
 def train_loa(dataset: dict, config: SurrogateConfig, device: str = "cuda",
@@ -1162,10 +1201,44 @@ class GroupedLineOfActionNet(nn.Module):
     moment arm exactly (the length surrogate is not retrained at all) AND fits the
     direction better than either alternative on both models. It costs one small extra
     network, which is why `SurrogateConfig.loa_weight` defaults to 0.
+
+    **Per (muscle, body) pair.** Given `pairs`, each sub-network has one 3-vector output
+    per pair of its group's muscles rather than one per muscle: the force per unit tension
+    the muscle applies to each body it loads, in that body's frame. That is still a
+    function of the group's coordinates alone -- every body a muscle loads sits within
+    the chain it spans -- so the grouping carries over unchanged. Pairs flagged `unit`
+    (a muscle's two path ends) are normalised; the others are resultants, whose
+    magnitude is the point (see `opensim.reference.line_of_action_by_body`). Without
+    `pairs` there is one unit pair per muscle, which is the per-muscle network exactly,
+    output for output and parameter for parameter.
+
+    **Each kind of pair on its own trunk** (`part`). Given more to predict, a group's trunk
+    gave up accuracy on the direction it always had -- each muscle's pull on the body its
+    path ends on. Measured on arm26, whose one shoulder-and-elbow group carries both ends
+    of three muscles and four pass-through resultants, median per-muscle error in degrees:
+
+    | line of action network                          | 2x256 | 2x384 |
+    |-------------------------------------------------|-------|-------|
+    | per muscle (as shipped before pairs)            | 0.062 | 0.052 |
+    | every pair on one trunk                         |       | 0.096 |
+    | unit pairs and resultants on separate trunks    |       | 0.087 |
+    | last-body pairs, other ends, resultants apart   |       | 0.055 |
+
+    (gait2392, every pair on one trunk at 2x256: 0.099 against the shipped 0.076.)
+    Splitting directions from resultants was not enough: the OTHER end of each muscle
+    competes too. So `part` labels every pair, and each group gets one sub-network per
+    label: `train_loa_grouped` uses three -- each muscle's last-body pair, the other unit
+    pairs, and the resultants. The first IS the per-muscle network it replaces: same
+    inputs, targets and shape, built first so it draws the same initial weights, and
+    trained on its own mean (`train_loa_grouped`), so it trains exactly as before. A wider
+    trunk helped some bundles and not others (the hand model: 0.012 -> 0.016), so the
+    width stays. The same lesson as the length trunk and the moment arm, one level
+    down. The export needs nothing new: a sub-network is a group of the file, whose
+    coordinates may repeat.
     """
 
     def __init__(self, groups, coordinate_names, muscle_names, n_scales, config,
-                 stats: dict | None = None):
+                 stats: dict | None = None, pairs=None, unit=None, part=None):
         super().__init__()
         self.groups = [(list(coords), list(muscles)) for coords, muscles in groups]
         self.coordinate_names = list(coordinate_names)
@@ -1174,35 +1247,127 @@ class GroupedLineOfActionNet(nn.Module):
         self.n_muscles = len(muscle_names)
         self.n_scales = n_scales
         self.config = config
+        # `pairs` None is the per-muscle network a bundle shipped before pairs existed:
+        # kept as None (not filled in) so a checkpoint records which kind it is.
+        self.pairs = None if pairs is None else [(str(m), str(b)) for m, b in pairs]
+        listed = self.pairs or [(m, "") for m in self.muscle_names]
+        self.n_pairs = len(listed)
+        self.unit = ([True] * self.n_pairs if unit is None
+                     else [bool(u) for u in unit])
+        if len(self.unit) != self.n_pairs:
+            raise ValueError(f"{len(self.unit)} unit flags for {self.n_pairs} pairs")
 
         coord_index = {n: i for i, n in enumerate(self.coordinate_names)}
         muscle_index = {n: i for i, n in enumerate(self.muscle_names)}
-        self.group_coordinates, self.group_muscles = [], []
+        pairs_of: dict[str, list[int]] = {}
+        for p, (muscle, _body) in enumerate(listed):
+            pairs_of.setdefault(muscle, []).append(p)
+        unknown = sorted(set(pairs_of) - set(muscle_index))
+        if unknown:
+            raise ValueError(f"pairs name muscles the network does not have: {unknown}")
+        #: Global muscle index of each pair.
+        self.pair_muscle = [muscle_index[m] for m, _b in listed]
+
+        self.part = None if part is None else [int(x) for x in part]
+        if self.part is not None and len(self.part) != self.n_pairs:
+            raise ValueError(f"{len(self.part)} part labels for {self.n_pairs} pairs")
+        # One entry per SUB-NETWORK: a group, or with `part` one labelled share of a
+        # group's pairs. `groups` stays the muscle grouping it was built from.
+        subnets = []                                   # (label, group, coordinates, pairs)
+        for g, (coords, muscles) in enumerate(groups):
+            # A group's outputs are its muscles' pairs, muscle by muscle in the group's
+            # own order -- for one pair per muscle exactly the layout the per-muscle
+            # head always had.
+            pi = [p for m in muscles for p in pairs_of.get(m, [])]
+            labels = [0] if self.part is None else sorted({self.part[p] for p in pi})
+            for label in labels:
+                part = pi if self.part is None else [p for p in pi if self.part[p] == label]
+                subnets.append((label, g, coords, part))
+        # Built label by label, groups in order within each. Part 0 -- the muscles'
+        # last-body pairs -- is then created first and draws from the random stream
+        # exactly what the per-muscle network's groups drew: the same initial weights.
+        subnets.sort(key=lambda sub: (sub[0], sub[1]))
+
+        self.group_coordinates, self.group_muscles, self.group_pairs = [], [], []
+        self.subnet_part = []
         self.nets = nn.ModuleList()
-        for coords, muscles in groups:
+        for label, g, coords, part in subnets:
+            k = len(self.nets)
             ci = [coord_index[c] for c in coords]
+            self.subnet_part.append(label)
             self.group_coordinates.append(ci)
-            self.group_muscles.append([muscle_index[m] for m in muscles])
+            self.group_muscles.append([muscle_index[m] for m in groups[g][1]])
+            self.group_pairs.append(part)
+            self.register_buffer(f"_coords_{k}", torch.tensor(ci, dtype=torch.long),
+                                 persistent=False)
+            self.register_buffer(f"_pairs_{k}", torch.tensor(part, dtype=torch.long),
+                                 persistent=False)
             kwargs = {}
             if stats is not None:
                 kwargs = dict(
                     input_mean=torch.cat([stats["coord_mean"][ci], stats["scale_mean"]]),
                     input_std=torch.cat([stats["coord_std"][ci], stats["scale_std"]]),
                 )
-            self.nets.append(
-                LineOfActionNet(len(coords), n_scales, len(muscles), config, **kwargs))
+            self.nets.append(LineOfActionNet(len(coords), n_scales, len(part), config,
+                                             unit=[self.unit[p] for p in part], **kwargs))
+
+    @property
+    def line_of_action_pairs(self) -> list:
+        """(muscle, body) per output; the body is "" for a per-muscle network."""
+        return self.pairs or [(m, "") for m in self.muscle_names]
 
     def forward(self, coordinates: torch.Tensor, scales: torch.Tensor) -> torch.Tensor:
-        loa = coordinates.new_zeros((coordinates.shape[0], self.n_muscles, 3))
-        for net, ci, mi in zip(self.nets, self.group_coordinates, self.group_muscles):
-            index = torch.tensor(mi, device=loa.device)
-            loa = loa.index_copy(1, index, net(coordinates[:, ci], scales))
+        """-> (B, n_pairs, 3); for a per-muscle network n_pairs is n_muscles."""
+        loa = coordinates.new_zeros((coordinates.shape[0], self.n_pairs, 3))
+        for k, net in enumerate(self.nets):
+            ci = getattr(self, f"_coords_{k}")
+            pi = getattr(self, f"_pairs_{k}")
+            loa = loa.index_copy(1, pi, net(coordinates.index_select(1, ci), scales))
         return loa
 
 
+#: `GroupedLineOfActionNet` part labels used by `train_loa_grouped`.
+PART_LAST_BODY, PART_OTHER_UNIT, PART_RESULTANT = 0, 1, 2
+
+
+def line_of_action_parts(pairs, unit, frame, muscle_names) -> list:
+    """Label each pair: the muscle's last-body pair, another unit pair, or a resultant.
+
+    `frame` names each muscle's last body; without it (empty), each muscle's final pair
+    is taken, pairs being ordered along the path.
+    """
+    if len(frame):
+        last = {(m, str(b)) for m, b in zip(muscle_names, frame)}
+    else:
+        last = {tuple(pair) for pair in {pair[0]: tuple(pair) for pair in pairs}.values()}
+    return [PART_LAST_BODY if tuple(pair) in last else
+            PART_OTHER_UNIT if u else PART_RESULTANT
+            for pair, u in zip(pairs, unit)]
+
+
 def train_loa_grouped(dataset: dict, groups, config: SurrogateConfig,
-                      device: str = "cuda", progress: bool = True):
-    """Train `GroupedLineOfActionNet` with the same 1 - cos objective as `train_loa`.
+                      device: str = "cuda", progress: bool = True, pairs: bool = True,
+                      split: bool = True):
+    """Train `GroupedLineOfActionNet`, per (muscle, body) pair when the dataset has them.
+
+    Two terms, each over the entries that have a target:
+
+    * unit pairs (a muscle's path ends) keep the `1 - cos` objective of `train_loa`, the
+      natural one for a direction;
+    * resultant pairs (bodies the path passes through) are fitted as vectors,
+      `0.5 |v_hat - v|^2`, since their magnitude is part of the answer and goes to zero as
+      a wrap disengages, where a direction is undefined.
+
+    For small errors both are about `theta^2 / 2` per unit of magnitude. Entries OpenSim did
+    not supply (NaN: a failed wrap solve) are left out rather than poisoning the loss.
+
+    `split` (the default) gives each group's last-body pairs, other unit pairs and
+    resultants their own trunks (see `GroupedLineOfActionNet`), and takes each part's mean
+    over its own entries. The parts share no parameters, the last-body sub-networks start
+    from the per-muscle network's initial weights and see its batches, so they train
+    exactly as the per-muscle network did: the per-muscle line of action cannot get worse
+    for the pairs added beside it. `pairs=False` trains the per-muscle network on
+    `line_of_action` regardless of what the dataset carries.
 
     The split is derived from the same seed and validation fraction as the length
     surrogate, so held-out comparisons between them are on identical rows.
@@ -1212,7 +1377,21 @@ def train_loa_grouped(dataset: dict, groups, config: SurrogateConfig,
 
     coordinates = torch.tensor(dataset["coordinates"], dtype=torch.float32)
     scales = torch.tensor(dataset["scale_factors"], dtype=torch.float32)
-    loa = torch.tensor(dataset["line_of_action"], dtype=torch.float32)
+    muscle_names = [str(m) for m in dataset["muscle_names"]]
+    if pairs and "line_of_action_pairs" in dataset:
+        pair_list = [(str(m), str(b)) for m, b in dataset["line_of_action_pairs"]]
+        unit_list = [bool(u) for u in dataset["line_of_action_pair_unit"]]
+        target = torch.tensor(np.asarray(dataset["line_of_action_by_pair"]),
+                              dtype=torch.float32)
+        part_list = (line_of_action_parts(pair_list, unit_list,
+                                          dataset.get("line_of_action_frame", []),
+                                          muscle_names)
+                     if split else None)
+    else:
+        pair_list, unit_list, part_list = None, None, None
+        target = torch.tensor(np.asarray(dataset["line_of_action"]), dtype=torch.float32)
+    finite = torch.isfinite(target).all(-1)                          # (N, P)
+    target = torch.nan_to_num(target, nan=0.0)
 
     n = coordinates.shape[0]
     generator = torch.Generator().manual_seed(config.seed)
@@ -1224,9 +1403,17 @@ def train_loa_grouped(dataset: dict, groups, config: SurrogateConfig,
              "coord_std": coordinates[train_idx].std(0),
              "scale_mean": scales[train_idx].mean(0),
              "scale_std": scales[train_idx].std(0)}
-    net = GroupedLineOfActionNet(groups, dataset["coordinate_names"],
-                                 [str(m) for m in dataset["muscle_names"]],
-                                 scales.shape[1], config, stats=stats).to(device)
+    net = GroupedLineOfActionNet(groups, dataset["coordinate_names"], muscle_names,
+                                 scales.shape[1], config, stats=stats,
+                                 pairs=pair_list, unit=unit_list,
+                                 part=part_list).to(device)
+    unit = torch.tensor(net.unit, dtype=torch.bool, device=device)
+    # One mean per part, over that part's own entries: the parts share no parameters, so
+    # each sub-network then sees exactly the objective it would alone -- for the
+    # last-body part, the per-muscle network's objective.
+    labels = net.part or [0] * net.n_pairs
+    part_masks = [torch.tensor([lab == label for lab in labels], device=device)
+                  for label in sorted(set(labels))]
 
     optimiser = torch.optim.AdamW(net.parameters(), lr=config.learning_rate,
                                   weight_decay=config.weight_decay)
@@ -1240,7 +1427,12 @@ def train_loa_grouped(dataset: dict, groups, config: SurrogateConfig,
         for start in range(0, len(perm), config.batch_size):
             batch = perm[start:start + config.batch_size]
             predicted = net(coordinates[batch].to(device), scales[batch].to(device))
-            loss = (1.0 - (predicted * loa[batch].to(device)).sum(-1)).mean()
+            truth = target[batch].to(device)
+            valid = finite[batch].to(device)
+            per_entry = torch.where(unit, 1.0 - (predicted * truth).sum(-1),
+                                    0.5 * ((predicted - truth) ** 2).sum(-1))
+            loss = sum((per_entry * (valid & mask)).sum() / (valid & mask).sum().clamp_min(1)
+                       for mask in part_masks)
             optimiser.zero_grad(set_to_none=True)
             loss.backward()
             optimiser.step()
@@ -1249,7 +1441,7 @@ def train_loa_grouped(dataset: dict, groups, config: SurrogateConfig,
         schedule.step()
         history.append({"epoch": epoch, "loa": total / max(count, 1)})
         if progress and (epoch % 10 == 0 or epoch == config.epochs - 1):
-            print(f"  epoch {epoch:4d}  loa(1-cos) {history[-1]['loa']:.4e}")
+            print(f"  epoch {epoch:4d}  loa {history[-1]['loa']:.4e}")
 
     return net, history, {"train": train_idx, "validation": val_idx}
 
@@ -1268,6 +1460,12 @@ def save_loa(net, path: str, dataset: dict) -> None:
         # rebuilt -- the gap that once left the shipped surrogate unreproducible.
         "grouped": grouped,
         "groups": [[list(c), list(m)] for c, m in net.groups] if grouped else None,
+        # The pair axis likewise: which (muscle, body) each output is, and which outputs
+        # are unit vectors. Absent (None) for a per-muscle network.
+        "pairs": ([list(p) for p in net.pairs]
+                  if grouped and net.pairs is not None else None),
+        "unit": list(net.unit) if grouped and net.pairs is not None else None,
+        "part": getattr(net, "part", None) if grouped else None,
     }, path)
 
 
@@ -1280,7 +1478,9 @@ def load_loa(path: str, device: str = "cpu"):
             [(list(c), list(m)) for c, m in blob["groups"]],
             [str(c) for c in blob["coordinate_names"]],
             [str(m) for m in blob["muscle_names"]],
-            blob["n_scales"], config)
+            blob["n_scales"], config,
+            pairs=blob.get("pairs"), unit=blob.get("unit"),
+            part=blob.get("part"))
     else:
         net = LineOfActionNet(blob["n_coordinates"], blob["n_scales"],
                               blob["n_muscles"], config)

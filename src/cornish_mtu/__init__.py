@@ -27,6 +27,7 @@ from cornish_mtu.registry import (
     register_model,
 )
 from cornish_mtu.surrogate import (
+    GroupedLineOfActionNet,
     GroupedMtuSurrogate,
     LineOfActionNet,
     MtuSurrogate,
@@ -44,6 +45,7 @@ from cornish_mtu.surrogate import (
     train,
     train_grouped,
     train_loa,
+    train_loa_grouped,
 )
 
 #: Single source of truth for the version. `pyproject.toml` reads it through setuptools'
@@ -64,6 +66,7 @@ __all__ = [
     "MtuBatchResult",
     "ModelCard",
     # low-level surrogate
+    "GroupedLineOfActionNet",
     "GroupedMtuSurrogate",
     "LineOfActionNet",
     "MtuSurrogate",
@@ -81,6 +84,7 @@ __all__ = [
     "train",
     "train_grouped",
     "train_loa",
+    "train_loa_grouped",
     # lazily provided (import OpenSim on first access) -- see __getattr__
     "build_plan",
     "sample",

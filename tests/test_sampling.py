@@ -148,10 +148,24 @@ def test_moment_arms_are_zero_exactly_where_unspanned(data):
     assert np.all(np.abs(spanned) < 0.25), "a moment arm over 25 cm is not credible"
 
 
-def test_line_of_action_is_a_unit_vector(data):
-    norms = np.linalg.norm(data["line_of_action"], axis=2)
+def test_line_of_action_pairs_are_unit_at_path_ends_and_resultants_between(data):
+    """Path ends are directions; a body the path passes through carries a resultant."""
+    norms = np.linalg.norm(data["line_of_action_by_pair"], axis=2)
+    unit = data["line_of_action_pair_unit"]
     assert np.all(np.isfinite(norms))
-    assert np.allclose(norms, 1.0, atol=1e-5), "line of action is not normalised"
+    assert np.allclose(norms[:, unit], 1.0, atol=1e-5), "a path end is not normalised"
+    assert (~unit).any(), "no pass-through body at all -- the patella alone should be one"
+    assert not np.allclose(norms[:, ~unit], 1.0, atol=1e-3)
+
+
+def test_every_muscle_ends_on_one_recorded_body(data):
+    pairs = {tuple(p) for p in data["line_of_action_pairs"]}
+    frames = [str(b) for b in data["line_of_action_frame"]]
+    assert len(frames) == len(data["muscle_names"])
+    for muscle, body in zip(data["muscle_names"], frames):
+        assert (str(muscle), body) in pairs
+    gasmed = [str(b) for m, b in data["line_of_action_pairs"] if m == "gasmed_r"]
+    assert gasmed[0] == "femur_r" and gasmed[-1] == "calcn_r"
 
 
 def test_samples_actually_vary(data):

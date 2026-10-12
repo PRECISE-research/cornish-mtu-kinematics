@@ -70,3 +70,36 @@ def smoke_dataset():
         "model_sha256": np.array("synthetic"),
         "opensim_version": np.array("synthetic"),
     }
+
+
+@pytest.fixture
+def pair_loa_net():
+    """A small, untrained, per-(muscle, body) line-of-action network.
+
+    Three muscles in two groups, pairs at path ends (unit) and on pass-through bodies
+    (resultants), two scale inputs and non-trivial input statistics -- enough for the
+    export and the C++ kernel to be checked against `forward()` without any bundle. The
+    weights are random: these check that every reader computes the SAME function, not a
+    good one.
+    """
+    torch = pytest.importorskip("torch")
+    from cornish_mtu.surrogate import GroupedLineOfActionNet, SurrogateConfig, derive_groups
+
+    torch.manual_seed(3)
+    groups = derive_groups({"m0": ["c0", "c1"], "m1": ["c2"], "m2": ["c0", "c1"]})
+    pairs = [("m0", "b0"), ("m0", "b1"), ("m0", "b2"), ("m1", "b0"), ("m1", "b3"),
+             ("m2", "b1"), ("m2", "b2")]
+    unit = [True, False, True, True, True, True, True]
+    stats = {"coord_mean": torch.tensor([0.1, -0.2, 0.05]),
+             "coord_std": torch.tensor([0.5, 0.7, 0.3]),
+             "scale_mean": torch.tensor([1.0, 1.02]),
+             "scale_std": torch.tensor([0.08, 0.1])}
+    cfg = SurrogateConfig(hidden_layers=2, hidden_width=16, activation="silu")
+    net = GroupedLineOfActionNet(groups, ["c0", "c1", "c2"], ["m0", "m1", "m2"], 2, cfg,
+                                 stats=stats, pairs=pairs, unit=unit,
+                                 part=[0, 2, 1, 0, 1, 0, 1])
+    # Labelled parts split each group into several sub-networks over the same
+    # coordinates -- the case a reader must not assume away: {m0, m2} into three,
+    # {m1} into two.
+    assert len(net.nets) == 5
+    return net.eval()

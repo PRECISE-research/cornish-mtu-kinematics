@@ -44,7 +44,7 @@ from torch import nn
 MAGIC = b"CMTUW\0\0\0"
 VERSION = 1
 LOA_MAGIC = b"CMLOAW\0\0"
-LOA_VERSION = 1
+LOA_VERSION = 2
 ACTIVATIONS = {"silu": 0, "gelu": 1, "tanh": 2}
 
 
@@ -109,32 +109,41 @@ def write_loa_weights(model, path: str) -> dict:
     `ValueError` if the model has no line-of-action network -- a bundle built before
     `loa.pt` existed, or with `SurrogateConfig.loa_weight` at its default of 0.
 
-    Layout, little-endian, the same row-major `(out, in)` convention as `write_weights`:
+    A network with one output per (muscle, body) pair is written as format version 2; a
+    per-muscle network, one output per muscle, as version 1, byte for byte what it always
+    was. Layout, little-endian, the same row-major `(out, in)` convention as
+    `write_weights`:
 
         char[8]   "CMLOAW\0\0"
-        int32     format version (1)
-        int32     n_coordinates, n_muscles, n_scales, n_groups
+        int32     format version (1 or 2)
+        int32     n_coordinates, n_muscles, n_scales
+        int32     n_pairs                                          (version 2 only)
+        int32     n_groups
         int32     activation (0 silu, 1 gelu, 2 tanh)
         int32     width, depth
+        int32     [n_pairs] muscle index of each pair              (version 2 only)
+        int32     [n_pairs] 1 if the pair is a unit vector, else 0 (version 2 only)
         per group:
-          int32   n_group_coordinates (k), n_group_muscles (m)
+          int32   n_group_coordinates (k), n_group_outputs (m)
           int32   [k] coordinate indices into the global coordinate vector
-          int32   [m] muscle indices into the global muscle vector
+          int32   [m] output indices: muscles (version 1) or pairs (version 2)
           float32 [k + n_scales] input mean, then input std
           float32 [width * (k + n_scales)] W0, [width] b0
           float32 [width * width] W, [width] b          x (depth - 1)
           float32 [(m * 3) * width] W_head, [m * 3] b_head
 
     No `length_norm` block: this network has no length output to un-normalise. And unlike
-    the length head, the direction head's raw output is not usable as-is -- `forward()`
-    L2-normalises it per muscle after the matrix multiply (see `LineOfActionNet.forward`),
-    and that normalisation is not a trained parameter, so it cannot be folded into a
-    weight. A reader must L2-normalise each muscle's 3 output values itself; this file
-    carries no scale for that step because there is none to carry.
+    the length head, the direction head's raw output is not always usable as-is --
+    `forward()` L2-normalises the UNIT outputs after the matrix multiply (see
+    `LineOfActionNet.forward`), and that normalisation is not a trained parameter, so it
+    cannot be folded into a weight. A reader must L2-normalise each output flagged unit
+    (every output, in version 1) itself, and leave the others -- resultants on bodies a
+    path passes through, whose magnitude is the point -- as the head produces them.
 
-    Muscle-to-attachment-body names (which frame each direction is expressed in) are not
-    here either -- they do not vary with pose or weights, so they belong in `card.json`'s
-    `line_of_action_frame`, alongside the other naming metadata this format never carries.
+    Names are not here: which body each pair is on, and which body each muscle's
+    version-1 direction is expressed in, do not vary with pose or weights, so they
+    belong in `card.json` (`line_of_action_pairs`, `line_of_action_frame`) alongside the
+    other naming metadata this format never carries.
     """
     loa = getattr(model, "loa_net", model)
     if loa is None:
@@ -153,15 +162,23 @@ def write_loa_weights(model, path: str) -> dict:
                          f"got depths {depths}, widths {widths}")
     depth, width = depths.pop(), widths.pop()
 
+    per_pair = getattr(loa, "pairs", None) is not None
     blob = bytearray(LOA_MAGIC)
-    blob += _i32(LOA_VERSION, loa.n_coordinates, loa.n_muscles,
-                 loa.n_scales, len(nets), ACTIVATIONS[activation], width, depth)
+    if per_pair:
+        blob += _i32(LOA_VERSION, loa.n_coordinates, loa.n_muscles, loa.n_scales,
+                     loa.n_pairs, len(nets), ACTIVATIONS[activation], width, depth)
+        blob += _i32(*loa.pair_muscle) + _i32(*(int(u) for u in loa.unit))
+        outputs = loa.group_pairs
+    else:
+        blob += _i32(1, loa.n_coordinates, loa.n_muscles,
+                     loa.n_scales, len(nets), ACTIVATIONS[activation], width, depth)
+        outputs = loa.group_muscles
 
-    for net, coords, muscles in zip(nets, loa.group_coordinates, loa.group_muscles):
+    for net, coords, members in zip(nets, loa.group_coordinates, outputs):
         coords = [int(c) for c in coords]
-        muscles = [int(m) for m in muscles]
-        blob += _i32(len(coords), len(muscles))
-        blob += _i32(*coords) + _i32(*muscles)
+        members = [int(m) for m in members]
+        blob += _i32(len(coords), len(members))
+        blob += _i32(*coords) + _i32(*members)
 
         with torch.no_grad():
             blob += _f32(net.input_norm.mean.cpu()) + _f32(net.input_norm.std.cpu())
@@ -175,7 +192,9 @@ def write_loa_weights(model, path: str) -> dict:
 
     return {"path": path, "bytes": len(blob), "groups": len(nets),
             "width": width, "depth": depth, "activation": activation,
-            "n_muscles": loa.n_muscles, "n_coordinates": loa.n_coordinates}
+            "version": LOA_VERSION if per_pair else 1,
+            "n_muscles": loa.n_muscles, "n_coordinates": loa.n_coordinates,
+            "n_pairs": loa.n_pairs if per_pair else loa.n_muscles}
 
 
 def main() -> None:
@@ -204,8 +223,9 @@ def main() -> None:
     else:
         loa_out = args.loa_out or f"{out.rsplit('.', 1)[0]}.loa.cmtu"
         loa_summary = write_loa_weights(model, loa_out)
-        print(f"wrote {loa_summary['path']}: {loa_summary['bytes']:,} bytes, "
-              f"{loa_summary['groups']} groups, {loa_summary['n_muscles']} muscles, "
+        print(f"wrote {loa_summary['path']} (format {loa_summary['version']}): "
+              f"{loa_summary['bytes']:,} bytes, {loa_summary['groups']} groups, "
+              f"{loa_summary['n_muscles']} muscles, {loa_summary['n_pairs']} outputs, "
               f"width {loa_summary['width']} x depth {loa_summary['depth']} "
               f"({loa_summary['activation']})")
 

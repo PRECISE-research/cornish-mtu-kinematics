@@ -16,6 +16,9 @@ coordinate is learned, and one driven by an out-of-group coordinate is not. If a
 change routes the ground frame back into the sampler, the second test is what notices --
 the targets would become unlearnable per-group in exactly this way.
 
+Per (muscle, body) pair, the same holds body by body; the tests at the end pin what is
+different about pairs: path ends are unit vectors, pass-through bodies are resultants.
+
 Engine-free and synthetic: no OpenSim, no data files.
 """
 
@@ -120,3 +123,155 @@ def test_the_predicted_line_of_action_is_a_unit_vector():
     with torch.no_grad():
         norms = net(q, s).norm(dim=-1).numpy()
     assert np.allclose(norms, 1.0, atol=1e-5)
+
+
+# -- per (muscle, body) pair --------------------------------------------------------------
+#
+# A muscle loads every body its path touches. At the two ends of the path that is one
+# segment end, a unit vector; on a body the path passes through it is the path's entry and
+# exit summed, whose magnitude is part of the answer. These pin how the network treats the
+# two kinds, and that the per-muscle network is still exactly the one-pair-per-muscle case.
+
+PAIRS = [("m0", "b0"), ("m0", "b1"), ("m0", "b2"), ("m1", "b0"), ("m1", "b3")]
+UNIT = [True, False, True, True, True]
+
+
+def _pair_dataset(n: int = 800, seed: int = 0):
+    """m0 runs b0 -> b1 -> b2; on b1 its resultant turns AND changes size with c0."""
+    data = _dataset(driver_for_m0=0, n=n, seed=seed)
+    angle = data["coordinates"][:, 0].astype("float64")
+    other = data["coordinates"][:, 1].astype("float64")
+    zeros = np.zeros(n)
+    magnitude = 0.6 + 0.5 * np.sin(angle)              # 0.18 .. 1.02: not a unit vector
+    loa = np.stack([
+        np.stack([np.cos(angle), np.sin(angle), zeros], 1),
+        magnitude[:, None] * np.stack([zeros, np.cos(angle), np.sin(angle)], 1),
+        np.stack([-np.sin(angle), np.cos(angle), zeros], 1),
+        np.stack([zeros, np.cos(other), np.sin(other)], 1),
+        np.stack([np.sin(other), zeros, np.cos(other)], 1),
+    ], axis=1)
+    data["line_of_action_by_pair"] = loa.astype("float32")
+    data["line_of_action_pairs"] = PAIRS
+    data["line_of_action_pair_unit"] = np.array(UNIT)
+    return data
+
+
+def _train_pairs(data, epochs: int = 60):
+    cfg = SurrogateConfig(hidden_layers=2, hidden_width=64, activation="silu",
+                          batch_size=128, epochs=epochs, seed=5)
+    return train_loa_grouped(data, derive_groups(SPANNED), cfg, device="cpu",
+                             progress=False)
+
+
+@functools.lru_cache(maxsize=None)
+def _trained_pair_net():
+    data = _pair_dataset()
+    net, history, _split = _train_pairs(data)
+    q = torch.tensor(data["coordinates"], dtype=torch.float32)
+    s = torch.tensor(data["scale_factors"], dtype=torch.float32)
+    with torch.no_grad():
+        predicted = net(q, s).numpy()
+    return net, history, predicted, data["line_of_action_by_pair"]
+
+
+def test_the_network_has_one_output_per_pair_in_the_dataset_order():
+    net, _history, predicted, _target = _trained_pair_net()
+    assert net.pairs == PAIRS
+    assert net.unit == UNIT
+    assert predicted.shape == (800, len(PAIRS), 3)
+
+
+def test_each_muscles_last_body_pair_has_a_trunk_of_its_own():
+    """The per-muscle direction must not share capacity with anything new: each group's
+    last-body pairs, other path ends and resultants train on separate sub-networks."""
+    net, _history, _predicted, _target = _trained_pair_net()
+    # last body: m0 -> b2, m1 -> b3 (each muscle's final pair along its path)
+    assert net.part == [1, 2, 0, 1, 0]
+    assert sorted(map(sorted, net.group_pairs)) == [[0], [1], [2], [3], [4]]
+
+
+def test_unit_pairs_are_normalised_and_resultants_are_not():
+    """A path end is a direction; a pass-through body's magnitude is the physics."""
+    _net, _history, predicted, target = _trained_pair_net()
+    norms = np.linalg.norm(predicted, axis=-1)
+    unit = np.array(UNIT)
+    assert np.allclose(norms[:, unit], 1.0, atol=1e-5)
+    # The resultant on b1 spans 0.18-1.02 in the targets; a network that normalised it
+    # would sit at 1 everywhere.
+    assert norms[:, 1].min() < 0.5 and norms[:, 1].max() > 0.9
+    assert np.corrcoef(norms[:, 1], np.linalg.norm(target[:, 1], axis=-1))[0, 1] > 0.95
+
+
+def test_a_resultant_is_learned_as_a_vector():
+    _net, history, predicted, target = _trained_pair_net()
+    assert history[-1]["loa"] < history[0]["loa"]
+    error = np.linalg.norm(predicted[:, 1] - target[:, 1], axis=-1)
+    assert np.median(error) < 0.05, f"median resultant error {np.median(error):.3f}"
+
+
+def test_a_target_opensim_did_not_supply_is_left_out_not_learned():
+    """A failed wrap solve is NaN in the samples. One NaN entry used to make the whole
+    loss NaN at the first step; it must be excluded and the rest still learned."""
+    data = _pair_dataset()
+    data["line_of_action_by_pair"][::7, 1] = np.nan
+    net, history, _split = _train_pairs(data, epochs=30)
+    assert all(np.isfinite(h["loa"]) for h in history)
+    assert history[-1]["loa"] < history[0]["loa"]
+    assert all(torch.isfinite(p).all() for p in net.parameters())
+
+
+def test_a_per_muscle_network_is_the_one_unit_pair_per_muscle_case():
+    """Same parameters, same outputs: an old checkpoint loads into the pair machinery
+    without a single weight changing meaning."""
+    from cornish_mtu.surrogate import GroupedLineOfActionNet
+
+    cfg = SurrogateConfig(hidden_layers=1, hidden_width=16, seed=5)
+    groups = derive_groups(SPANNED)
+    torch.manual_seed(0)
+    per_muscle = GroupedLineOfActionNet(groups, ["c0", "c1"], ["m0", "m1"], 1, cfg)
+    one_pair_each = GroupedLineOfActionNet(groups, ["c0", "c1"], ["m0", "m1"], 1, cfg,
+                                           pairs=[("m0", "b"), ("m1", "b")],
+                                           unit=[True, True])
+    one_pair_each.load_state_dict(per_muscle.state_dict())    # strict: same keys, shapes
+    q = torch.randn(10, 2)
+    s = torch.ones(10, 1)
+    with torch.no_grad():
+        assert torch.equal(per_muscle(q, s), one_pair_each(q, s))
+    assert per_muscle.pairs is None and per_muscle.n_pairs == 2
+
+
+def test_a_pair_network_round_trips_through_its_checkpoint(tmp_path):
+    from cornish_mtu.surrogate import load_loa, save_loa
+
+    net, _history, predicted, _target = _trained_pair_net()
+    data = _pair_dataset()
+    path = str(tmp_path / "loa.pt")
+    save_loa(net, path, data)
+    loaded = load_loa(path)
+    assert loaded.pairs == PAIRS and loaded.unit == UNIT
+    q = torch.tensor(data["coordinates"], dtype=torch.float32)
+    s = torch.tensor(data["scale_factors"], dtype=torch.float32)
+    with torch.no_grad():
+        assert np.allclose(loaded(q, s).numpy(), predicted, atol=1e-6)
+
+
+def test_the_last_body_pairs_train_exactly_as_the_per_muscle_network_did():
+    """The guarantee the split exists for: adding pairs cannot cost the per-muscle line of
+    action anything, because its sub-networks start from the same weights, see the same
+    batches and the same objective, and share no parameters with what was added."""
+    data = _pair_dataset(n=400)
+    last = [PAIRS.index(("m0", "b2")), PAIRS.index(("m1", "b3"))]
+    data["line_of_action"] = data["line_of_action_by_pair"][:, last]
+    cfg = SurrogateConfig(hidden_layers=2, hidden_width=32, activation="silu",
+                          batch_size=64, epochs=8, seed=11)
+    groups = derive_groups(SPANNED)
+    per_muscle, _h, _s = train_loa_grouped(data, groups, cfg, device="cpu",
+                                           progress=False, pairs=False)
+    per_pair, _h, _s = train_loa_grouped(data, groups, cfg, device="cpu", progress=False)
+
+    q = torch.tensor(data["coordinates"], dtype=torch.float32)
+    s = torch.tensor(data["scale_factors"], dtype=torch.float32)
+    with torch.no_grad():
+        before = per_muscle(q, s).numpy()
+        after = per_pair(q, s).numpy()[:, last]
+    assert np.abs(after - before).max() < 1e-6

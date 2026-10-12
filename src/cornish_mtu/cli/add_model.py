@@ -3,7 +3,8 @@
 Runs the whole pipeline and writes a self-contained bundle under `models/<name>/`:
 
     build_plan -> sample (OpenSim) -> derive_groups -> train_grouped -> evaluate
-              -> save surrogate.pt + samples.npz + card.json -> validation.md
+              -> train_loa_grouped (per (muscle, body) pair)
+              -> save surrogate.pt + loa.pt + samples.npz + card.json -> validation.md
 
 Needs OpenSim (for sampling) and is the intended way to add e.g. Gait2392 later.
 
@@ -45,6 +46,70 @@ def _line_of_action_frame(data: dict, muscle_names: list) -> list:
     frame_by_muscle = dict(zip((str(m) for m in data["muscle_names"]),
                                (str(b) for b in raw)))
     return [frame_by_muscle[str(m)] for m in muscle_names]
+
+
+def _line_of_action_pairs(loa_net) -> list:
+    """The network's (muscle, body) outputs for the card, positional with its pair axis.
+
+    Empty for a per-muscle network, which has one unit pair per muscle on
+    `line_of_action_frame` and needs nothing more said.
+    """
+    if getattr(loa_net, "pairs", None) is None:
+        return []
+    return [{"muscle": m, "body": b, "unit": bool(u)}
+            for (m, b), u in zip(loa_net.pairs, loa_net.unit)]
+
+
+def _topology(spec) -> dict:
+    """Bodies and joints of the parsed model, parent and child resolved to bodies."""
+    return {
+        "bodies": [b.name for b in spec.bodies],
+        "joints": [{"name": j.name, "type": j.type, "parent": j.parent_body,
+                    "child": j.child_body, "coordinates": [c.name for c in j.coordinates]}
+                   for j in spec.joints],
+    }
+
+
+def _line_of_action_metrics(loa_net, data: dict, rows, frame: list) -> dict:
+    """Held-out line-of-action accuracy for the card, computed rather than hand-entered.
+
+    `loa_*_deg` are each muscle's last-body pair, comparable with every earlier card;
+    the pair metrics say how the rest of the pair axis did.
+    """
+    import torch
+
+    from cornish_mtu.validation import (_angular_error_deg, _median_iqr,
+                                        line_of_action_pair_metrics)
+
+    net = loa_net.cpu().eval()
+    q = torch.tensor(data["coordinates"][rows], dtype=torch.float32)
+    s = torch.tensor(data["scale_factors"][rows], dtype=torch.float32)
+    with torch.no_grad():
+        pred = torch.cat([net(q[i:i + 8192], s[i:i + 8192])
+                          for i in range(0, len(rows), 8192)]).numpy()
+    pairs = net.line_of_action_pairs
+    if net.pairs is None:
+        true = data["line_of_action"][rows]
+        last = list(range(len(pairs)))
+    else:
+        true = data["line_of_action_by_pair"][rows]
+        index = {pair: k for k, pair in enumerate(pairs)}
+        last = [index[(m, b)] for m, b in zip(net.muscle_names, frame)]
+    deg = _angular_error_deg(pred[:, last], true[:, last])
+    metrics = {"loa_mfe_deg": _median_iqr(deg),
+               "loa_median_deg": float(np.nanmedian(deg)),
+               "loa_p95_deg": float(np.nanpercentile(deg, 95))}
+    pair_metrics = line_of_action_pair_metrics(pred, true, pairs, net.unit)
+    pair_metrics.pop("loa_per_body")
+    metrics.update(pair_metrics)
+    # A statistic with nothing to summarise is NaN; a card states only real figures.
+    return {k: v for k, v in metrics.items()
+            if not (isinstance(v, float) and not np.isfinite(v))}
+
+
+#: The network label the card records for the line of action.
+LOA_NETWORK = ("GroupedLineOfActionNet (per muscle group, per (muscle, body) pair; "
+               "last-body pairs, other path ends and resultants on separate trunks)")
 
 
 def main() -> None:
@@ -163,15 +228,29 @@ def main() -> None:
         card_path = os.path.join(bundle, "card.json")
         if not (os.path.exists(surrogate_path) and os.path.exists(card_path)):
             raise SystemExit("--loa-only needs an existing bundle (surrogate.pt + card.json)")
-        _ = load(surrogate_path)  # sanity: the primary loads
+        primary = load(surrogate_path)
+        # Group exactly as the shipped surrogate does, rather than re-deriving the spans:
+        # a retrofit must not quietly regroup the muscles it was built with.
+        if list(primary.coordinate_names) != list(data["coordinate_names"]):
+            raise SystemExit("the plan's coordinates differ from the bundle's surrogate: "
+                             f"{list(data['coordinate_names'])} vs "
+                             f"{list(primary.coordinate_names)}")
+        groups = [(list(c), list(m)) for c, m in primary.groups]
         print("training line-of-action network (retrofit; keeping length + moment arm)...")
-        loa_net, _lh, _ls = train_loa_grouped(data, groups, cfg, device=args.device)
+        loa_net, _lh, loa_split = train_loa_grouped(data, groups, cfg, device=args.device)
         save_loa(loa_net, os.path.join(bundle, "loa.pt"), data)
 
         card = ModelCard.from_json(card_path)
-        card.loa = {"trained": True, "network": "GroupedLineOfActionNet (per muscle group)",
-                    "training": {**cfg.__dict__}}
+        card.loa = {"trained": True, "network": LOA_NETWORK, "training": {**cfg.__dict__}}
         card.line_of_action_frame = _line_of_action_frame(data, card.muscle_names)
+        card.line_of_action_pairs = _line_of_action_pairs(loa_net)
+        card.topology = _topology(spec)
+        # The samples may have changed under the bundle (a line-of-action migration
+        # rewrites them), and the card's checksum is what says which ones it was built on.
+        card.samples["sha256"] = _sha256(samples_path)
+        card.metrics = {k: v for k, v in card.metrics.items() if not k.startswith("loa_")}
+        card.metrics.update(_line_of_action_metrics(
+            loa_net, data, loa_split["validation"].numpy(), card.line_of_action_frame))
         card.to_json(card_path)
         print("writing validation report...")
         generate_report(args.name)
@@ -186,8 +265,11 @@ def main() -> None:
     save(model, os.path.join(bundle, "surrogate.pt"), data, metrics)
 
     print("training line-of-action network (grouped, own trunk)...")
-    loa_net, _lh, _ls = train_loa_grouped(data, groups, cfg, device=args.device)
+    loa_net, _lh, loa_split = train_loa_grouped(data, groups, cfg, device=args.device)
     save_loa(loa_net, os.path.join(bundle, "loa.pt"), data)
+    frame = _line_of_action_frame(data, list(model.muscle_names))
+    metrics.update(_line_of_action_metrics(loa_net, data, loa_split["validation"].numpy(),
+                                           frame))
 
     card = ModelCard(
         name=args.name,
@@ -205,9 +287,10 @@ def main() -> None:
                  "seed": cfg.seed, "validation_fraction": cfg.validation_fraction},
         created=datetime.date.today().isoformat(),
         notes="Built by cornish-mtu-add-model.",
-        loa={"trained": True, "network": "GroupedLineOfActionNet (per muscle group)",
-             "training": {**cfg.__dict__}},
-        line_of_action_frame=_line_of_action_frame(data, list(model.muscle_names)),
+        loa={"trained": True, "network": LOA_NETWORK, "training": {**cfg.__dict__}},
+        line_of_action_frame=frame,
+        line_of_action_pairs=_line_of_action_pairs(loa_net),
+        topology=_topology(spec),
     )
     card.to_json(os.path.join(bundle, "card.json"))
 
