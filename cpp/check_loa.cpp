@@ -2,14 +2,14 @@
 // results.
 //
 // The sibling harness to check.cpp: tests/test_cpp_kernel_loa.py feeds it poses and
-// compares the output against MtuModel.line_of_action, the same conformance check
+// compares the output against MtuModel.line_of_action_by_pair, the same conformance check
 // check.cpp does for length and moment arm. Kept as its own binary rather than a mode of
 // check.cpp because it reads a different file against a different model class
 // (LineOfActionModel, not Model) -- see cornish_mtu.hpp's own comment on why the two
 // networks are not one class.
 //
 //   g++ -O3 -march=native -I <eigen> -I cpp cpp/check_loa.cpp -o check_loa
-//   ./check_loa model.loa.cmtu   < poses.txt      # one line per pose -> unit directions
+//   ./check_loa model.loa.cmtu   < poses.txt      # one line per pose -> pairs x 3
 
 #include <cstdio>
 #include <iostream>

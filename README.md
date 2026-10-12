@@ -183,7 +183,8 @@ models/<name>/       surrogate.pt, surrogate_<tier>.pt, loa.pt, card.json,
 Every model ships a report at `models/<name>/validation.md`:
 
 - Aggregate accuracy on held-out samples: predicted-vs-OpenSim scatter for length and
-  moment arm, per-muscle error, error distributions, and line-of-action angular error.
+  moment arm, per-muscle error, error distributions, and line-of-action error per
+  muscle and per (muscle, body) pair.
   Computed from cached data, no OpenSim required.
 - Per-muscle length vs. coordinate: the surrogate overlaid on a live OpenSim
   range-of-motion sweep, one panel per coordinate the muscle spans.

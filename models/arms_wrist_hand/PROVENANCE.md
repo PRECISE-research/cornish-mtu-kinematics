@@ -41,3 +41,27 @@ handled by OpenSim at sampling time.
 
 Ten grouped scale factors cover all 30 bodies. The grouping, why it is required, and the
 measured accuracy are in [NOTES.md](NOTES.md), which the validation report includes.
+
+## Line of action per (muscle, body) pair (1.3.0)
+
+The samples' line of action was refilled per (muscle, body) pair on 2026-10-12 by re-posing
+the stored rows, lengths and moment arms untouched, with OpenSim `4.5.2` (the version they
+were sampled with):
+
+```bash
+cornish-mtu-sample models/arms_wrist_hand/Hand_Wrist_Model_for_development.osim --line-of-action-only \
+    --samples models/arms_wrist_hand/samples.npz \
+    --scaled-segments "clavicle,scapula,humerus,forearm=ulna+radius,carpus=proximal_row+capitate+trapezium+trapezoid+hamate,thumb=firstmc1+firstmc+proximal_thumb+distal_thumb,digit2=secondmc+2proxph+2midph+2distph,digit3=thirdmc+3proxph+3midph+3distph,digit4=fourthmc+4proxph+4midph+4distph,digit5=fifthmc+5proxph+5midph+5distph"
+cornish-mtu-add-model --osim models/arms_wrist_hand/Hand_Wrist_Model_for_development.osim --name arms_wrist_hand \
+    --samples models/arms_wrist_hand/samples.npz --loa-only \
+    --scaled-segments "clavicle,scapula,humerus,forearm=ulna+radius,carpus=proximal_row+capitate+trapezium+trapezoid+hamate,thumb=firstmc1+firstmc+proximal_thumb+distal_thumb,digit2=secondmc+2proxph+2midph+2distph,digit3=thirdmc+3proxph+3midph+3distph,digit4=fourthmc+4proxph+4midph+4distph,digit5=fifthmc+5proxph+5midph+5distph"
+```
+
+200 pairs over 43 muscles, 86 of them unit vectors (path ends). Re-posed lengths agreed
+with the stored ones to 8.0e-3 mm; diverged: 3 entries (`FDSL`, `FDSM`, `FDPM`, 0.01–0.1
+mm), stored as NaN. The last-body pairs agreed with the old per-muscle line of action to
+2.6e-5.
+
+The scale grouping above was not recorded when the bundle was built; it is reconstructed
+from `NOTES.md` and this model's bodies, and confirmed by the re-posed lengths reproducing
+the stored ones.

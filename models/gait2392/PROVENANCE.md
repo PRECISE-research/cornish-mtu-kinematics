@@ -53,3 +53,20 @@ scaled, since it carries muscle attachments.
 
 120,000 samples: 400 poses × 300 scaled models, Latin hypercube over the 17 coordinates
 and the 14 scale factors.
+
+## Line of action per (muscle, body) pair (1.3.0)
+
+The samples' line of action was refilled per (muscle, body) pair on 2026-10-12 by re-posing
+the stored rows, lengths and moment arms untouched, with OpenSim `4.5.2` (the version they
+were sampled with):
+
+```bash
+cornish-mtu-sample models/gait2392/gait2392.osim --line-of-action-only \
+    --samples models/gait2392/samples.npz
+cornish-mtu-add-model --osim models/gait2392/gait2392.osim --name gait2392 \
+    --samples models/gait2392/samples.npz --loa-only
+```
+
+198 pairs over 92 muscles, 184 of them unit vectors (path ends). Re-posed lengths agreed
+with the stored ones to 6.2e-5 mm; diverged: none. The last-body pairs agreed with the old
+per-muscle line of action to 7.9e-6.

@@ -11,6 +11,9 @@ the validation report need that is *not* weights:
   expects;
 - anthropometry: the scale-segment names (the shipped Rajagopal checkpoint does
   not store these, so the card is where they live -- backfilled from the samples);
+- line of action: the body each muscle's path ends on (`line_of_action_frame`) and
+  the network's (muscle, body) pairs (`line_of_action_pairs`), plus the model's
+  `topology` -- names the weights never carry;
 - reproducibility: the training config and the samples reference (filename, sha,
   seed, validation fraction) so the held-out split can be recovered exactly for
   validation;
