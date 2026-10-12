@@ -98,6 +98,70 @@ def _angular_error_deg(pred_loa: np.ndarray, true_loa: np.ndarray) -> np.ndarray
     return np.degrees(np.arctan2(cross, dot))
 
 
+#: Below this magnitude (in units of tension) a resultant pair's direction is not scored:
+#: as a wrap disengages its resultant goes continuously to zero, and the angle of a
+#: vanishing vector is noise that would dominate the statistic without meaning anything.
+RESULTANT_DIRECTION_FLOOR = 0.1
+
+
+def _pair_errors(pred: np.ndarray, true: np.ndarray, unit) -> tuple:
+    """Per-entry errors on a (N, P, 3) pair axis: (angle in degrees, |v_hat - v|).
+
+    The angle is NaN where it is undefined -- a resultant below
+    `RESULTANT_DIRECTION_FLOOR` -- and both are NaN where OpenSim supplied no target.
+    """
+    unit = np.asarray(unit, dtype=bool)
+    angle = _angular_error_deg(pred, true)
+    vector = np.linalg.norm(pred - true, axis=-1)
+    magnitude = np.linalg.norm(true, axis=-1)
+    angle = np.where(unit | (magnitude > RESULTANT_DIRECTION_FLOOR), angle, np.nan)
+    return angle, vector
+
+
+def _nan_stats(x: np.ndarray) -> tuple:
+    """(median, p95) over the finite entries, or (nan, nan) when there are none."""
+    x = x[np.isfinite(x)]
+    if x.size == 0:
+        return float("nan"), float("nan")
+    return float(np.median(x)), float(np.percentile(x, 95))
+
+
+def line_of_action_pair_metrics(pred: np.ndarray, true: np.ndarray, pairs, unit) -> dict:
+    """Held-out accuracy per (muscle, body) pair, overall and per body.
+
+    Unit pairs (path ends) are scored by angle, as the per-muscle line of action always
+    was. Resultant pairs (bodies a path passes through) are scored by vector error in
+    units of tension, since their magnitude is part of the answer, and by angle where
+    they are large enough for a direction to mean something.
+    """
+    unit = np.asarray(unit, dtype=bool)
+    angle, vector = _pair_errors(pred, true, unit)
+    resultant = ~unit
+    out = {
+        "loa_pairs": int(len(unit)),
+        "loa_unit_pairs": int(unit.sum()),
+        "loa_n_nan": int(np.count_nonzero(~np.isfinite(true).all(-1))),
+    }
+    out["loa_unit_median_deg"], out["loa_unit_p95_deg"] = _nan_stats(angle[:, unit])
+    if resultant.any():
+        out["loa_resultant_median_error"], out["loa_resultant_p95_error"] = \
+            _nan_stats(vector[:, resultant])
+        out["loa_resultant_median_deg"], out["loa_resultant_p95_deg"] = \
+            _nan_stats(angle[:, resultant])
+
+    per_body = []
+    bodies = sorted({b for _m, b in pairs})
+    for body in bodies:
+        on = np.array([b == body for _m, b in pairs])
+        row = {"body": body, "pairs": int(on.sum()),
+               "unit_pairs": int((on & unit).sum())}
+        row["unit_median_deg"] = _nan_stats(angle[:, on & unit])[0]
+        row["resultant_median_error"] = _nan_stats(vector[:, on & resultant])[0]
+        per_body.append(row)
+    out["loa_per_body"] = per_body
+    return out
+
+
 def _mfe_row(label, absolute, percent, scale, unit, reference) -> str:
     """One `| quantity | MFE (IQR) | %MFE (IQR) | reference |` row."""
     med, lo, hi = absolute
@@ -201,13 +265,30 @@ def line_of_action_error(name: str, limit: int | None = None) -> dict:
         val = val[:limit]
     q, scales = data["coordinates"][val], data["scale_factors"][val]
     loa_deg = _angular_error_deg(model.line_of_action(q, scales), data["line_of_action"][val])
+    pairs = list(model.line_of_action_pairs)
     return {
-        "median_deg": float(np.median(loa_deg)),
-        "mean_deg": float(loa_deg.mean()),
-        "p95_deg": float(np.percentile(loa_deg, 95)),
-        "per_muscle_deg": loa_deg.mean(0),
+        "median_deg": float(np.nanmedian(loa_deg)),
+        "mean_deg": float(np.nanmean(loa_deg)),
+        "p95_deg": float(np.nanpercentile(loa_deg, 95)),
+        "per_muscle_deg": np.nanmean(loa_deg, axis=0),
         "muscle_names": list(model.muscle_names),
+        **line_of_action_pair_metrics(model.line_of_action_by_pair(q, scales),
+                                      _true_pairs(data, pairs, val), pairs,
+                                      model.line_of_action_pair_unit),
     }
+
+
+def _true_pairs(data: dict, pairs, rows) -> np.ndarray:
+    """The dataset's per-pair targets at `rows`, reordered to the model's pairs.
+
+    By name rather than position, so a per-muscle model scored against a per-pair dataset
+    picks out exactly its last-body pairs.
+    """
+    index = {tuple(p): k for k, p in enumerate(data["line_of_action_pairs"])}
+    missing = [p for p in pairs if tuple(p) not in index]
+    if missing:
+        raise ValueError(f"the dataset has no samples for pairs {missing[:5]}")
+    return data["line_of_action_by_pair"][rows][:, [index[tuple(p)] for p in pairs]]
 
 
 def generate_report(name: str, out_dir: str | None = None, max_scatter: int = 6000,
@@ -251,6 +332,10 @@ def generate_report(name: str, out_dir: str | None = None, max_scatter: int = 60
     pred_loa = model.line_of_action(q, scales)
     loa_deg = _angular_error_deg(pred_loa, true_loa)
     metrics = _metrics(pred_len, true_len, pred_arm, true_arm, mask, loa_deg)
+    pairs = list(model.line_of_action_pairs)
+    metrics.update(line_of_action_pair_metrics(
+        model.line_of_action_by_pair(q, scales), _true_pairs(data, pairs, val), pairs,
+        model.line_of_action_pair_unit))
 
     rng = np.random.default_rng(seed)
 
@@ -278,13 +363,13 @@ def generate_report(name: str, out_dir: str | None = None, max_scatter: int = 60
     _per_muscle_bar(plt, plot_dir, "per_muscle_rmse.png",
                     np.sqrt(((pred_len - true_len) ** 2).mean(0)) * 1e3,
                     model.muscle_names, "length RMSE (mm)", "Per-muscle length RMSE")
-    _per_muscle_bar(plt, plot_dir, "per_muscle_loa_error.png", loa_deg.mean(0),
+    _per_muscle_bar(plt, plot_dir, "per_muscle_loa_error.png", np.nanmean(loa_deg, axis=0),
                     model.muscle_names, "mLOA angular error (deg)",
                     "Per-muscle line-of-action error")
 
     _error_hists(plt, plot_dir, np.abs(pred_len - true_len).ravel() * 1e3,
                  np.abs(pred_arm - true_arm)[:, mask].ravel() * 1e3)
-    _loa_hist(plt, plot_dir, loa_deg.ravel())
+    _loa_hist(plt, plot_dir, loa_deg[np.isfinite(loa_deg)])
 
     # -- live per-muscle length vs DOF -------------------------------------
     live_done = False
@@ -737,6 +822,58 @@ def _model_notes(name: str) -> list:
     return ["## Notes on this model", "", notes, ""]
 
 
+def _pair_section(metrics: dict, n_muscles: int) -> list:
+    """The per-(muscle, body) part of the line-of-action section, or nothing for a
+    per-muscle network."""
+    n_pairs, n_unit = metrics.get("loa_pairs", 0), metrics.get("loa_unit_pairs", 0)
+    if n_pairs <= n_muscles and n_unit == n_pairs:
+        return []
+
+    def deg(value):
+        return "—" if not np.isfinite(value) else f"{value:.3f}°"
+
+    def vec(value):
+        return "—" if not np.isfinite(value) else f"{value:.4f}"
+
+    lines = [
+        f"**Per (muscle, body) pair.** The network gives the force per unit tension each "
+        f"muscle applies to every body it loads, in that body's frame: {n_pairs} pairs "
+        f"over {n_muscles} muscles. {n_unit} sit at one end of their muscle's path and are "
+        f"unit vectors; {n_pairs - n_unit} are on a body the path passes through (a "
+        f"patella, a wrap surface's bone), where the path's entry and exit sum to a "
+        f"resultant whose magnitude is generally not 1.",
+        "",
+        "| pairs | n | angle median (p95) | vector error median (p95) |",
+        "|---|---|---|---|",
+        f"| path ends (unit) | {n_unit} | {deg(metrics['loa_unit_median_deg'])} "
+        f"({deg(metrics['loa_unit_p95_deg'])}) | — |",
+    ]
+    if n_pairs > n_unit:
+        lines.append(
+            f"| passed through (resultant) | {n_pairs - n_unit} "
+            f"| {deg(metrics['loa_resultant_median_deg'])} "
+            f"({deg(metrics['loa_resultant_p95_deg'])}) "
+            f"| {vec(metrics['loa_resultant_median_error'])} "
+            f"({vec(metrics['loa_resultant_p95_error'])}) |")
+    lines += [
+        "",
+        f"Vector error is |v̂ − v| in units of muscle tension. A resultant's angle is "
+        f"scored only where |v| > {RESULTANT_DIRECTION_FLOOR}: it goes to zero as a wrap "
+        f"disengages, and the direction of a vanishing vector means nothing. "
+        f"{metrics['loa_n_nan']:,} held-out targets OpenSim did not supply (a failed wrap "
+        f"solve) are excluded.",
+        "",
+        "| body | pairs | of which unit | unit angle median | resultant error median |",
+        "|---|---|---|---|---|",
+    ]
+    for row in metrics["loa_per_body"]:
+        lines.append(f"| `{row['body']}` | {row['pairs']} | {row['unit_pairs']} "
+                     f"| {deg(row['unit_median_deg'])} "
+                     f"| {vec(row['resultant_median_error'])} |")
+    lines.append("")
+    return lines
+
+
 def _write_markdown(name, card, metrics, out_dir, model, live_done, live_note,
                     sampling) -> str:
     if sampling["scale_range"] is None:
@@ -864,8 +1001,10 @@ def _write_markdown(name, card, metrics, out_dir, model, live_done, live_note,
         "",
         f"Surrogate mLOA vs OpenSim on the held-out split: **median "
         f"{metrics['loa_median_deg']:.2f}°**, p95 {metrics['loa_p95_deg']:.2f}°. "
-        "(An untrained loa head reads ~90°, i.e. random; this is the check that catches it.)",
+        "(An untrained loa head reads ~90°, i.e. random; this is the check that catches it.) "
+        "This is each muscle's pull on the body its path ends on.",
         "",
+        *_pair_section(metrics, model.n_muscles),
         "![line of action](validation/loa_error_hist.png)",
         "![per-muscle mLOA error](validation/per_muscle_loa_error.png)",
         "",

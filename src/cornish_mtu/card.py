@@ -11,6 +11,9 @@ the validation report need that is *not* weights:
   expects;
 - anthropometry: the scale-segment names (the shipped Rajagopal checkpoint does
   not store these, so the card is where they live -- backfilled from the samples);
+- line of action: the body each muscle's path ends on (`line_of_action_frame`) and
+  the network's (muscle, body) pairs (`line_of_action_pairs`), plus the model's
+  `topology` -- names the weights never carry;
 - reproducibility: the training config and the samples reference (filename, sha,
   seed, validation fraction) so the held-out split can be recovered exactly for
   validation;
@@ -41,10 +44,22 @@ class ModelCard:
     scale_segment_names: list[str]
 
     # Muscle -> body name, the frame each muscle's line_of_action direction is expressed
-    # in (its most distal attachment). Positional with muscle_names. Empty for bundles
-    # built before the attachment body was recorded (`recompute_line_of_action`'s own
-    # migration note) or with no line-of-action network at all.
+    # in: the body its path ends on. Positional with muscle_names. Empty for bundles
+    # built before the attachment body was recorded or with no line-of-action network.
     line_of_action_frame: list[str] = field(default_factory=list)
+
+    # The line-of-action network's outputs, one per (muscle, body) pair:
+    # [{"muscle", "body", "unit"}, ...], positional with its pair axis -- the same index
+    # the `.loa.cmtu` export uses. `unit` marks a pair at one end of its muscle's path, a
+    # unit vector; the rest are resultants on bodies the path passes through. Empty for a
+    # per-muscle network (one unit pair per muscle, on `line_of_action_frame`).
+    line_of_action_pairs: list[dict] = field(default_factory=list)
+
+    # The source model's bodies and joints, so a consumer can place a body relative to a
+    # joint without the .osim: {"bodies": [name, ...], "joints": [{"name", "type",
+    # "parent", "child", "coordinates"}, ...]}, parent and child resolved to bodies
+    # ("ground" included). Empty for bundles built before it was recorded.
+    topology: dict = field(default_factory=dict)
 
     training: dict = field(default_factory=dict)
     metrics: dict = field(default_factory=dict)

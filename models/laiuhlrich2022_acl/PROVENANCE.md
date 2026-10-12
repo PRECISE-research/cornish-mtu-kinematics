@@ -102,3 +102,27 @@ Sampled as 15 independent shards of 400 poses × 40 scaled models, seeds `202607
 of two draws. Sharding is what buys the pose diversity: `sample()` reuses one pose set
 across every anthropometry, so a single draw of this size would have covered 400 distinct
 poses of a 22-dimensional space. The merged file covers **6,000**.
+
+## Line of action per (muscle, body) pair (1.3.0)
+
+The samples' line of action was refilled per (muscle, body) pair on 2026-10-12 by re-posing
+the stored rows, lengths and moment arms untouched, with OpenSim `4.5.2` (the version they
+were sampled with):
+
+```bash
+cornish-mtu-sample models/laiuhlrich2022_acl/LaiUhlrich2022.osim --line-of-action-only \
+    --samples models/laiuhlrich2022_acl/samples.npz \
+    --scaled-segments "pelvis:xyz,femur_r,tibia_r=tibia_r+dummyTibia_r,talus_r,calcn_r,toes_r,patella_r,femur_l,tibia_l=tibia_l+dummyTibia_l,talus_l,calcn_l,toes_l,patella_l"
+cornish-mtu-add-model --osim models/laiuhlrich2022_acl/LaiUhlrich2022.osim --name laiuhlrich2022_acl \
+    --samples models/laiuhlrich2022_acl/samples.npz --loa-only \
+    --scaled-segments "pelvis:xyz,femur_r,tibia_r=tibia_r+dummyTibia_r,talus_r,calcn_r,toes_r,patella_r,femur_l,tibia_l=tibia_l+dummyTibia_l,talus_l,calcn_l,toes_l,patella_l"
+```
+
+194 pairs over 80 muscles, 150 of them unit vectors (path ends). Re-posed lengths agreed
+with the stored ones to 1.3e-3 mm; diverged: none. The last-body pairs agreed with the old
+per-muscle line of action to 2.1e-5 (73 muscles).
+
+`semiten` and `grac` cross the `tibia` condyle wraps between two `dummyTibia` points (at
+up to 11% of poses), and `glmax1`/`glmax2` come back to the pelvis as in Rajagopal2016, so
+on 7 muscles an end body sometimes carries a resultant. Bodies are ordered by where the
+path reaches them last, so `dummyTibia` stays these muscles' last body.

@@ -18,6 +18,10 @@ Two things this deliberately does NOT do:
 CLI (also installed as the `cornish-mtu-sample` console script):
     python -m cornish_mtu.sampling models/rajagopal2016/Rajagopal2016.osim \\
         --poses 500 --scales 20 --out data/mtu_samples.npz
+
+    # refill an existing dataset's line of action per (muscle, body) pair
+    python -m cornish_mtu.sampling models/rajagopal2016/Rajagopal2016.osim \\
+        --line-of-action-only --samples models/rajagopal2016/samples.npz --jobs 16
 """
 
 from __future__ import annotations
@@ -412,12 +416,28 @@ def build_plan(model_path: str,
 # The line-of-action definition lives in cornish_mtu.opensim.reference (it is also
 # what the validation sweeps use); imported here so sampling and validation share one
 # definition rather than two copies that could drift.
-from cornish_mtu.opensim.reference import line_of_action  # noqa: E402
+from cornish_mtu.opensim.reference import line_of_action_by_body  # noqa: E402
 
-_line_of_action = line_of_action
+#: How far from 1 an end pair's magnitude may stray and still count as a unit vector. An
+#: end pair is a single segment end, unit by construction to float64 roundoff; this only
+#: has to absorb the float32 the samples are stored in.
+UNIT_TOLERANCE = 1e-4
 
 
-def _report_non_finite(lmt, arms, loa, muscle_names) -> None:
+def _report_non_finite_array(label: str, array: np.ndarray, axis: tuple, names) -> None:
+    """Report one array's non-finite entries, naming the worst item on its second axis."""
+    bad = ~np.isfinite(array)
+    if not bad.any():
+        return
+    per_item = bad.sum(axis=axis)
+    worst = int(np.argmax(per_item))
+    print(f"  WARNING: {int(bad.sum())} non-finite {label} values "
+          f"({100 * bad.mean():.2f}% of entries), worst "
+          f"{names[worst]} with {int(per_item[worst])}. OpenSim returned no "
+          f"value at those poses; training will exclude them.")
+
+
+def _report_non_finite(lmt, arms, loa, muscle_names, pair_names=None) -> None:
     """Say so when OpenSim returned no value, and for which muscle.
 
     A wrap solve can fail: measured on arm26, `BIClong` -- the only muscle there whose
@@ -426,18 +446,176 @@ def _report_non_finite(lmt, arms, loa, muscle_names) -> None:
     first step and never recovers, which is a long way from the cause. The samples are
     kept as they are, because the failure is real data about the model; training excludes
     the non-finite entries and this says how many there were.
+
+    `loa` is indexed by (muscle, body) pair when `pair_names` labels its second axis, and
+    by muscle otherwise.
     """
-    for label, array, axis in (("lmt", lmt, (0,)), ("moment arm", arms, (0, 2)),
-                               ("line of action", loa, (0, 2))):
-        bad = ~np.isfinite(array)
-        if not bad.any():
-            continue
-        per_muscle = bad.sum(axis=axis)
-        worst = int(np.argmax(per_muscle))
-        print(f"  WARNING: {int(bad.sum())} non-finite {label} values "
-              f"({100 * bad.mean():.2f}% of entries), worst muscle "
-              f"{muscle_names[worst]} with {int(per_muscle[worst])}. OpenSim returned no "
-              f"value at those poses; training will exclude them.")
+    for label, array, axis, names in (
+            ("lmt", lmt, (0,), muscle_names),
+            ("moment arm", arms, (0, 2), muscle_names),
+            ("line of action", loa, (0, 2), pair_names or muscle_names)):
+        _report_non_finite_array(label, array, axis, names)
+
+
+def line_of_action_candidates(model, muscle_names) -> tuple[list, list]:
+    """Every (muscle, body) pair a muscle's path can load, and which are its two ends.
+
+    A muscle loads the bodies its path points sit on, and also any body that only carries
+    one of its WRAP surfaces -- gastrocnemius on the tibia, the quadriceps on the femur --
+    which no path point names. Both are read from the live model: a wrap object is
+    resolved through the path's own `PathWrap` rather than by name, because names are not
+    unique (`catelli2018` has a `Flex_at_femhead_r` on each femur), and every frame is
+    resolved to the body it moves with (`findBaseFrame`).
+
+    The END flag marks the first and last path-point body: one segment end each, so a
+    unit vector -- unless a wrap sends the path back onto that body, which only the
+    samples can show (`_finalise_pairs` checks). Everything else is a body the path
+    passes through. A candidate is only a candidate -- one the path never actually
+    reaches inside the sampled range of motion is dropped once the samples have been
+    seen.
+    """
+    # Frames are only connected once the system is built; asking an unbuilt model's path
+    # point for its body crashes the process rather than raising.
+    model.initSystem()
+    muscles = model.getMuscles()
+    pairs, ends = [], []
+    for name in muscle_names:
+        path = muscles.get(name).getGeometryPath()
+        points = path.getPathPointSet()
+        on_path = [points.get(i).getParentFrame().findBaseFrame().getName()
+                   for i in range(points.getSize())]
+        wraps = path.getWrapSet()
+        on_wraps = [wraps.get(i).getWrapObject().getFrame().findBaseFrame().getName()
+                    for i in range(wraps.getSize())]
+        bodies = list(dict.fromkeys(on_path + on_wraps))
+        if len(set(on_path)) < 2:
+            print(f"  WARNING: every path point of {name} is on one body "
+                  f"({on_path[0] if on_path else 'none'}); its force is internal to that "
+                  f"body and it has no line of action to report.")
+        terminal = {on_path[0], on_path[-1]} if on_path else set()
+        for body in bodies:
+            # A body the path visits twice is not a single segment end, even if it is
+            # also where the path starts or ends.
+            runs = sum(1 for i, b in enumerate(on_path)
+                       if b == body and (i == 0 or on_path[i - 1] != body))
+            pairs.append((name, body))
+            ends.append(body in terminal and runs == 1)
+    return pairs, ends
+
+
+class _PairRecorder:
+    """Writes one pose's per-body vectors into the pair axis, and keeps the bookkeeping
+    that is only settled once every pose has been seen: where along the path each body
+    sits (wrap-only bodies come and go), and which body each muscle ends on."""
+
+    def __init__(self, pairs):
+        self.pairs = list(pairs)
+        self.index = {pair: k for k, pair in enumerate(self.pairs)}
+        self.position_sum = np.zeros(len(self.pairs))
+        self.position_count = np.zeros(len(self.pairs), dtype=np.int64)
+        self.last_body: dict[str, set] = {}
+
+    def record(self, muscle: str, by_body: dict, out_row: np.ndarray) -> None:
+        bodies = list(by_body)
+        for k, body in enumerate(bodies):
+            p = self.index.get((muscle, body))
+            if p is None:
+                raise RuntimeError(
+                    f"{muscle} loads {body}, which is not one of its candidate bodies "
+                    f"(path points and wrap surfaces). The candidate list is incomplete "
+                    f"for this model; see `line_of_action_candidates`.")
+            out_row[p] = by_body[body]
+            self.position_sum[p] += k / max(len(bodies) - 1, 1)
+            self.position_count[p] += 1
+        if bodies:
+            self.last_body.setdefault(muscle, set()).add(bodies[-1])
+
+    def merge(self, other: "_PairRecorder") -> None:
+        self.position_sum += other.position_sum
+        self.position_count += other.position_count
+        for muscle, bodies in other.last_body.items():
+            self.last_body.setdefault(muscle, set()).update(bodies)
+
+
+def _finalise_pairs(by_pair: np.ndarray, recorder: _PairRecorder, ends: list,
+                    muscle_names: list) -> dict:
+    """Settle the pair axis once every pose has been sampled.
+
+    * An END pair always carries at least one segment end, so an exactly-zero vector
+      there is not a small force but a failed wrap solve -- the case `catelli2018`'s
+      ellipsoid-wrapped `glmax2` produced, which the old per-muscle scan returned as a
+      zero vector and validation then scored as a perfect prediction. Those rows become
+      NaN, so training excludes them.
+    * A pair is UNIT when it is an end pair and every finite sample confirms it. An end
+      pair can fail that legitimately: Rajagopal's `glmax1`/`glmax2` run pelvis -> femur,
+      then back over a wrap cylinder on the PELVIS, then to the femur insertion, so when
+      that wrap engages both end bodies are pulled at two points and carry a resultant
+      (|v| ~ 1.5). Such a pair is learned as a resultant, which is what it is.
+    * A candidate the path never reached is dropped and reported.
+    * Pairs are ordered by muscle, then by where the body sits along the path on average
+      -- so gastrocnemius reads femur, tibia, calcaneus -- and each muscle's last body
+      becomes its `line_of_action_frame`, which must be the same body at every pose.
+    """
+    pairs = recorder.pairs
+    norms = np.linalg.norm(by_pair, axis=-1)                        # (N, P), NaN-aware
+    failed = np.zeros(len(pairs), dtype=np.int64)
+    for p, is_end in enumerate(ends):
+        if is_end:
+            bad = np.isfinite(norms[:, p]) & (norms[:, p] < 1e-6)
+            if bad.any():
+                by_pair[bad, p] = np.nan
+                norms[bad, p] = np.nan
+                failed[p] = int(bad.sum())
+    for p in np.flatnonzero(failed):
+        muscle, body = pairs[p]
+        print(f"  WARNING: {failed[p]} poses where {muscle} pulled on {body}, one of its "
+              f"ends, with no force at all -- a failed wrap solve; stored as NaN.")
+
+    unit = []
+    for p, is_end in enumerate(ends):
+        finite = norms[:, p][np.isfinite(norms[:, p])]
+        ok = is_end and finite.size > 0 and np.all(np.abs(finite - 1.0) <= UNIT_TOLERANCE)
+        if is_end and not ok:
+            muscle, body = pairs[p]
+            reentered = int(np.count_nonzero(np.abs(finite - 1.0) > UNIT_TOLERANCE))
+            print(f"  {muscle} on {body}: an end of its path, but the path comes back "
+                  f"to it at {reentered:,} poses (a wrap on this body between points on "
+                  f"another); learned as a resultant.")
+        unit.append(bool(ok))
+
+    frame = []
+    for muscle in muscle_names:
+        last = recorder.last_body.get(muscle, set())
+        if len(last) > 1:
+            raise RuntimeError(f"{muscle}'s path ends on different bodies at different "
+                               f"poses: {sorted(last)}")
+        frame.append(next(iter(last)) if last else "")
+
+    # A muscle's last-body pair is kept whatever its values: `line_of_action_frame` names
+    # it, so it must exist even for a path whose force never leaves one body.
+    named = set(zip(muscle_names, frame))
+    reached = np.nan_to_num(norms, nan=0.0).max(axis=0) > 0.0
+    reached |= np.array([pair in named for pair in pairs])
+    for p in np.flatnonzero(~reached):
+        muscle, body = pairs[p]
+        print(f"  {muscle} never loads {body} in the sampled range (a wrap that never "
+              f"engages); dropped.")
+
+    muscle_rank = {m: i for i, m in enumerate(muscle_names)}
+    mean_position = recorder.position_sum / np.maximum(recorder.position_count, 1)
+    keep = sorted(np.flatnonzero(reached),
+                  key=lambda p: (muscle_rank[pairs[p][0]], mean_position[p]))
+
+    labels = [f"{pairs[p][0]} on {pairs[p][1]}" for p in keep]
+    print(f"  line of action: {len(keep)} (muscle, body) pairs over {len(muscle_names)} "
+          f"muscles, {sum(unit[p] for p in keep)} of them unit (path ends)")
+    return {
+        "line_of_action_by_pair": by_pair[:, keep].astype(np.float32, copy=False),
+        "line_of_action_pairs": np.array([list(pairs[p]) for p in keep], dtype=str),
+        "line_of_action_pair_unit": np.array([unit[p] for p in keep], dtype=bool),
+        "line_of_action_frame": np.array(frame),
+        "_pair_labels": labels,
+    }
 
 
 def sample(model_path: str, n_poses: int = 500, n_scales: int = 20,
@@ -447,7 +625,9 @@ def sample(model_path: str, n_poses: int = 500, n_scales: int = 20,
 
     Returns arrays keyed for np.savez. `moment_arms` is dense (muscle x
     coordinate) with zeros where a muscle does not span a coordinate, which keeps
-    it a plain array; `spanned_mask` records where the real values are.
+    it a plain array; `spanned_mask` records where the real values are. The line of
+    action is per (muscle, body) pair -- see `line_of_action_candidates` and
+    `opensim.reference.line_of_action_by_body`.
     """
     plan = plan or build_plan(model_path)
     n_coords = plan.n_coordinates
@@ -473,16 +653,15 @@ def sample(model_path: str, n_poses: int = 500, n_scales: int = 20,
         for coord in plan.spanned[name]:
             mask[m, index_of[coord]] = True
 
+    pairs, ends = line_of_action_candidates(osim.Model(model_path), plan.muscle_names)
+    recorder = _PairRecorder(pairs)
+
     total = n_scales * n_poses
     out_scales = np.zeros((total, len(plan.scaled_segments)), dtype=np.float32)
     out_coords = np.zeros((total, n_coords), dtype=np.float32)
     out_lmt = np.zeros((total, n_muscles), dtype=np.float32)
     out_r = np.zeros((total, n_muscles, n_coords), dtype=np.float32)
-    out_loa = np.zeros((total, n_muscles, 3), dtype=np.float32)
-    # The body each muscle's line of action is expressed in (its most distal attachment).
-    # Recorded so a consumer can transform back to ground, and so the frame the surrogate
-    # was trained in is never in doubt.
-    attachment = [""] * n_muscles
+    out_loa = np.zeros((total, len(pairs), 3), dtype=np.float32)
 
     reporter = _Progress(n_scales, "sampling", enabled=progress)
     row = 0
@@ -512,23 +691,24 @@ def sample(model_path: str, n_poses: int = 500, n_scales: int = 20,
             out_coords[row] = [c.getValue(state) for c in coord_objects]
             for m_index, path in enumerate(paths):
                 out_lmt[row, m_index] = path.getLength(state)
-                out_loa[row, m_index], body = _line_of_action(path, state, ground)
-                attachment[m_index] = body
+                recorder.record(plan.muscle_names[m_index],
+                                line_of_action_by_body(path, state, ground), out_loa[row])
                 for c_index, coord in enumerate(coord_objects):
                     if mask[m_index, c_index]:
                         out_r[row, m_index, c_index] = path.computeMomentArm(state, coord)
             row += 1
         reporter.update(s_index + 1, f" · {row:,}/{total:,} samples")
 
-    _report_non_finite(out_lmt, out_r, out_loa, plan.muscle_names)
+    loa = _finalise_pairs(out_loa, recorder, ends, plan.muscle_names)
+    _report_non_finite(out_lmt, out_r, loa["line_of_action_by_pair"], plan.muscle_names,
+                       loa.pop("_pair_labels"))
 
     return {
         "scale_factors": out_scales,
         "coordinates": out_coords,
         "lmt": out_lmt,
         "moment_arms": out_r,
-        "line_of_action": out_loa,
-        "line_of_action_frame": np.array(attachment),
+        **loa,
         "spanned_mask": mask,
         "coordinate_names": np.array(plan.coordinate_names),
         "muscle_names": np.array(plan.muscle_names),
@@ -539,58 +719,235 @@ def sample(model_path: str, n_poses: int = 500, n_scales: int = 20,
     }
 
 
+def _line_of_action_draw(task) -> tuple:
+    """One anthropometry's poses, re-posed for the line of action. A worker task.
+
+    Returns the rows it filled, their per-pair vectors, the lengths OpenSim gives at the
+    same poses (checked against the stored ones by the caller), and the recorder's
+    bookkeeping. Top-level so a process pool can pickle it.
+    """
+    model_path, plan, factors, rows, coords, coord_names, muscle_names, pairs = task
+    model = osim.Model(model_path)
+    state = model.initSystem()
+    if plan.scaled_segments:
+        if not model.scale(state, _scale_set(plan, factors), True, -1.0):
+            raise RuntimeError(f"OpenSim refused to scale the draw {list(factors)}")
+        state = model.initSystem()
+
+    ground = model.getGround()
+    coord_objects = [model.getCoordinateSet().get(n) for n in coord_names]
+    paths = [model.getMuscles().get(n).getGeometryPath() for n in muscle_names]
+    recorder = _PairRecorder(pairs)
+    block = np.zeros((len(rows), len(pairs), 3), dtype=np.float32)
+    lengths = np.zeros((len(rows), len(muscle_names)), dtype=np.float64)
+    for k in range(len(rows)):
+        for c_index, coord in enumerate(coord_objects):
+            coord.setValue(state, float(coords[k, c_index]), False)
+        model.assemble(state)
+        model.realizePosition(state)
+        for m_index, path in enumerate(paths):
+            lengths[k, m_index] = path.getLength(state)
+            recorder.record(muscle_names[m_index],
+                            line_of_action_by_body(path, state, ground), block[k])
+    return rows, block, lengths, recorder
+
+
 def recompute_line_of_action(model_path: str, data: dict, plan: "SamplingPlan | None" = None,
-                             progress: bool = True) -> dict:
-    """Refill an existing dataset's `line_of_action` in the ATTACHMENT BODY frame.
+                             progress: bool = True, jobs: int = 1, chunk: int = 400) -> dict:
+    """Refill an existing dataset's line of action per (muscle, body) pair.
 
     Re-poses OpenSim over the samples already recorded, so lengths and moment arms are
     untouched (and no moment arm is recomputed, which is what makes this far cheaper than
-    re-sampling). Use it to migrate a dataset built when the line of action was stored in
-    the ground frame -- see `opensim.reference.line_of_action` for why the frame matters.
+    re-sampling). It migrates a dataset built with one direction per muscle -- or, older
+    still, in the ground frame -- to the per-pair form `sample` now writes.
+
+    `plan` must scale the bodies the dataset was sampled with: its `scaled_segments` are
+    checked against the dataset's, and the lengths OpenSim gives at the re-posed rows are
+    checked against the stored ones, so a wrong body grouping fails here rather than
+    quietly producing directions for a different anthropometry. Where the dataset carries
+    the old per-muscle `line_of_action`, every muscle's last-body pair is checked against
+    it too: the same quantity, so it must agree to storage precision.
+
+    `jobs` > 1 spreads the anthropometries over worker processes. Each is recycled after
+    a few draws, which also bounds the memory the OpenSim Python bindings leak (a few
+    hundred bytes per call, a few GB over a full dataset in one process).
     """
     plan = plan or build_plan(model_path)
     coords_out = data["coordinates"]
     scale_rows = data["scale_factors"]
-    total = coords_out.shape[0]
     muscle_names = [str(m) for m in data["muscle_names"]]
     coord_names = [str(c) for c in data["coordinate_names"]]
     segments = [str(s) for s in data.get("scaled_segments", [])]
+    if segments != list(plan.scaled_segments):
+        raise ValueError(f"the dataset was scaled over {segments} but the plan scales "
+                         f"{list(plan.scaled_segments)}; pass the --scaled-segments the "
+                         f"dataset was sampled with")
 
-    out_loa = np.zeros((total, len(muscle_names), 3), dtype=np.float32)
-    attachment = [""] * len(muscle_names)
+    pairs, ends = line_of_action_candidates(osim.Model(model_path), muscle_names)
+    recorder = _PairRecorder(pairs)
+    by_pair = np.zeros((coords_out.shape[0], len(pairs), 3), dtype=np.float32)
+    lengths = np.zeros((coords_out.shape[0], len(muscle_names)), dtype=np.float64)
 
     # Group rows by their anthropometry: building a scaled model is the expensive step, so
-    # each distinct scale draw is built once and all of its poses are swept under it.
-    draws, inverse = np.unique(scale_rows, axis=0, return_inverse=True)
-    reporter = _Progress(int(draws.shape[0]), "line of action", enabled=progress)
+    # each distinct scale draw is built once and its poses are swept under it -- in chunks,
+    # so a dataset with few anthropometries (one, for a single-subject bundle) still
+    # spreads over the workers.
+    if scale_rows.shape[1]:
+        draws, inverse = np.unique(scale_rows, axis=0, return_inverse=True)
+        inverse = np.asarray(inverse).ravel()
+    else:
+        draws, inverse = np.zeros((1, 0)), np.zeros(scale_rows.shape[0], dtype=int)
+    tasks = []
     for d_index in range(draws.shape[0]):
         rows = np.flatnonzero(inverse == d_index)
-        model = osim.Model(model_path)
-        state = model.initSystem()
-        if segments:
-            scales = _scale_set(plan, draws[d_index])
-            if not model.scale(state, scales, True, -1.0):
-                raise RuntimeError(f"OpenSim refused to scale draw {d_index}")
-            state = model.initSystem()
+        for start in range(0, len(rows), chunk):
+            part = rows[start:start + chunk]
+            tasks.append((model_path, plan, draws[d_index], part, coords_out[part],
+                          coord_names, muscle_names, pairs))
 
-        ground = model.getGround()
-        coord_objects = [model.getCoordinateSet().get(n) for n in coord_names]
-        paths = [model.getMuscles().get(n).getGeometryPath() for n in muscle_names]
+    reporter = _Progress(len(tasks), "line of action", enabled=progress)
+    if jobs > 1:
+        import multiprocessing
 
-        for row in rows:
-            for c_index, coord in enumerate(coord_objects):
-                coord.setValue(state, float(coords_out[row, c_index]), False)
-            model.assemble(state)
-            model.realizePosition(state)
-            for m_index, path in enumerate(paths):
-                out_loa[row, m_index], body = line_of_action(path, state, ground)
-                attachment[m_index] = body
-        reporter.update(d_index + 1)
+        context = multiprocessing.get_context("spawn")
+        with context.Pool(jobs, maxtasksperchild=4) as pool:
+            results = pool.imap_unordered(_line_of_action_draw, tasks)
+            for done, (rows, block, lmt, part) in enumerate(results, 1):
+                by_pair[rows], lengths[rows] = block, lmt
+                recorder.merge(part)
+                reporter.update(done)
+    else:
+        for done, task in enumerate(tasks, 1):
+            rows, block, lmt, part = _line_of_action_draw(task)
+            by_pair[rows], lengths[rows] = block, lmt
+            recorder.merge(part)
+            reporter.update(done)
 
-    updated = dict(data)
-    updated["line_of_action"] = out_loa
-    updated["line_of_action_frame"] = np.array(attachment)
+    _drop_diverged(by_pair, lengths, data["lmt"], pairs, muscle_names)
+    loa = _finalise_pairs(by_pair, recorder, ends, muscle_names)
+    labels = loa.pop("_pair_labels")
+    del by_pair, lengths
+    # Lengths and moment arms are untouched here, and were reported when sampled.
+    _report_non_finite_array("line of action", loa["line_of_action_by_pair"], (0, 2), labels)
+
+    if "line_of_action" in data:
+        _check_against_per_muscle(loa, data["line_of_action"], muscle_names)
+
+    updated = {k: v for k, v in data.items() if k != "line_of_action"}
+    updated.update(loa)
+    updated["line_of_action_opensim_version"] = np.array(opensim_version_and_date())
     return updated
+
+
+#: A re-posed path whose length is further than this from the stored one is not the path
+#: the stored length and moment arm came from.
+REPOSE_LENGTH_TOLERANCE = 1e-5          # m
+#: More diverged entries than this is not wrap-solver noise but the wrong model or scaling.
+REPOSE_DIVERGED_LIMIT = 1e-3
+
+
+def _drop_diverged(by_pair: np.ndarray, lengths: np.ndarray, stored: np.ndarray,
+                   pairs: list, muscle_names: list) -> None:
+    """Keep a re-posed line of action only where the path is the one originally sampled.
+
+    Re-posing reproduces a stored length to ~1e-3 mm almost everywhere. The exceptions
+    are isolated poses where a wrap solve lands on a different solution than it did the
+    first time -- one arm26 pose of `TRIlong`, on its ELLIPSOID (the surface whose
+    moment-arm solves fail outright elsewhere), 14 mm off; three hand-model finger
+    flexors, 0.01-0.1 mm. The line of action there would belong to a different path than the stored length
+    and moment arm, so it is stored as NaN instead, and counted. A widespread mismatch is
+    not that: it means the plan's anthropometry or the model is not the one the dataset
+    was sampled with, and is refused.
+    """
+    error = np.abs(lengths - stored)
+    finite = np.isfinite(error)
+    diverged = finite & (error > REPOSE_LENGTH_TOLERANCE)
+    agreeing = error[finite & ~diverged]
+    print(f"  re-posed lengths vs stored: max |error| "
+          f"{(agreeing.max() if agreeing.size else 0.0) * 1e3:.2e} mm where they agree; "
+          f"{int(diverged.sum())} of {int(finite.sum()):,} entries diverged")
+    if diverged.sum() > REPOSE_DIVERGED_LIMIT * max(int(finite.sum()), 1):
+        raise RuntimeError(
+            f"re-posing does not reproduce the stored lengths ({int(diverged.sum())} "
+            f"entries off by more than {REPOSE_LENGTH_TOLERANCE * 1e3:.2f} mm, worst "
+            f"{np.nanmax(error) * 1e3:.3f} mm): the plan's scaling or the model is not "
+            f"the one this dataset was sampled with")
+    if not diverged.any():
+        return
+    pair_muscle = np.array([muscle_names.index(m) for m, _b in pairs])
+    for m in np.flatnonzero(diverged.any(0)):
+        rows = np.flatnonzero(diverged[:, m])
+        by_pair[np.ix_(rows, np.flatnonzero(pair_muscle == m))] = np.nan
+        print(f"    {muscle_names[m]}: {len(rows)} poses where the wrap solve took another "
+              f"branch (up to {error[rows, m].max() * 1e3:.3f} mm); line of action stored "
+              f"as NaN there")
+
+
+def _check_against_per_muscle(loa: dict, legacy: np.ndarray, muscle_names: list) -> None:
+    """Where a muscle's last body is pulled at one point, its pair IS the old per-muscle
+    line of action.
+
+    The same OpenSim call at the same poses, so there they must agree to storage and
+    re-solve precision. Compared muscle by muscle, over the muscles whose last-body pair is
+    a unit vector at every pose. A muscle whose path comes back to its last body at some
+    poses (a wrap on another body between two of its points: Rajagopal's `glmax1`/`glmax2`,
+    LaiUhlrich2022's `semiten`/`grac`) is left out: its pair is the resultant of every
+    segment end on that body, where the old scan kept only the final one -- different by
+    design, and a resultant can even come out unit-length by coincidence, so a magnitude
+    test cannot separate the two pose by pose. Entries the old scan returned as a zero
+    vector (a failed wrap solve it did not recognise; NaN now) are counted, not compared.
+    """
+    pairs = [tuple(p) for p in loa["line_of_action_pairs"]]
+    index = {p: k for k, p in enumerate(pairs)}
+    last = [index[(m, str(b))] for m, b in zip(muscle_names, loa["line_of_action_frame"])]
+    single = np.asarray(loa["line_of_action_pair_unit"], dtype=bool)[last]
+    compared = np.flatnonzero(single)
+    new = loa["line_of_action_by_pair"][:, [last[m] for m in compared]]
+    old = legacy[:, compared]
+    old_zero = np.linalg.norm(old, axis=-1) == 0.0
+    usable = ~old_zero & np.isfinite(new).all(-1) & np.isfinite(old).all(-1)
+    error = np.abs(new - old).max(-1)[usable]
+    worst = float(error.max()) if error.size else 0.0
+    typical = float(np.percentile(error, 99.99)) if error.size else 0.0
+    skipped = [muscle_names[m] for m in np.flatnonzero(~single)]
+    print(f"  last-body pair vs the old per-muscle line of action: |difference| p99.99 "
+          f"{typical:.2e}, max {worst:.2e} over {int(usable.sum()):,} entries of "
+          f"{len(compared)} muscles; not compared: {int(old_zero.sum())} old zero vectors "
+          f"(failed solves)"
+          + (f", and {len(skipped)} muscles whose path comes back to its last body "
+             f"({', '.join(skipped)})" if skipped else ""))
+    # Not float32 roundoff: wrap solves iterate, so re-posing reproduces a path only to
+    # ~1e-3 mm (the length check above; 6e-3 mm on catelli2018, the densest wrapping in
+    # the package), and a tangent point that moves by microns turns a short segment's
+    # direction by ~1e-4 (catelli2018: 2.7e-4 at worst). 1e-3 (0.06 deg) allows that and is
+    # still an order of magnitude below what a wrong anthropometry or model produces.
+    if worst > 1e-3:
+        raise RuntimeError("the last-body pairs do not reproduce the stored per-muscle "
+                           "line of action; the re-posing is not the original sampling")
+
+
+def _write_npz_from(out: str, source, replace: dict, drop=()) -> None:
+    """Write `source`'s arrays (an open `np.load`) with `replace` added or substituted and
+    `drop` left out, as `np.savez_compressed` would -- but one array at a time, read from
+    the source just before it is written, so a dataset never has to sit in memory whole
+    (catelli2018's is several GB). Written beside `out` and renamed into place, so an
+    interrupted write never leaves a truncated dataset where the good one was.
+    """
+    import zipfile
+
+    partial = out + ".partial.npz"
+    with zipfile.ZipFile(partial, "w", compression=zipfile.ZIP_DEFLATED,
+                         allowZip64=True) as archive:
+        for key in source.files:
+            if key in replace or key in drop:
+                continue
+            with archive.open(f"{key}.npy", "w", force_zip64=True) as fh:
+                np.lib.format.write_array(fh, np.asanyarray(source[key]),
+                                          allow_pickle=False)
+        for key, value in replace.items():
+            with archive.open(f"{key}.npy", "w", force_zip64=True) as fh:
+                np.lib.format.write_array(fh, np.asanyarray(value), allow_pickle=False)
+    os.replace(partial, out)
 
 
 def main() -> None:
@@ -602,30 +959,71 @@ def main() -> None:
     ap.add_argument("--poses", type=int, default=500)
     ap.add_argument("--scales", type=int, default=20)
     ap.add_argument("--seed", type=int, default=20260721)
-    ap.add_argument("--out", default="data/mtu_samples.npz")
+    ap.add_argument("--out", default=None,
+                    help="output .npz (default data/mtu_samples.npz; with "
+                         "--line-of-action-only, the --samples file itself)")
     ap.add_argument("--plan-only", action="store_true")
     ap.add_argument("--edge-fraction", type=float, default=0.0,
                     help="fraction of poses drawn toward the range extremes "
                          "rather than uniformly; the audit found the surrogate's "
                          "worst error in thinly-covered corners, not at wrap "
                          "transitions")
+    ap.add_argument("--scaled-segments", default=None,
+                    help="body segments to scale, as for cornish-mtu-add-model "
+                         "(default: the built-in lower-limb set)")
+    ap.add_argument("--line-of-action-only", action="store_true",
+                    help="re-pose an EXISTING dataset (--samples) and refill only its line "
+                         "of action, per (muscle, body) pair. Lengths and moment arms are "
+                         "kept; the re-posed lengths are checked against them.")
+    ap.add_argument("--samples", default=None,
+                    help="the dataset to migrate, with --line-of-action-only")
+    ap.add_argument("--jobs", type=int, default=1,
+                    help="worker processes for --line-of-action-only (default 1)")
     args = ap.parse_args()
 
-    plan = build_plan(args.model)
+    if args.scaled_segments is None:
+        plan = build_plan(args.model)
+    else:
+        plan = build_plan(args.model, scaled_segments=parse_scale_groups(args.scaled_segments))
     print(plan.summary())
     if args.plan_only:
         raise SystemExit(0)
 
     start = time.perf_counter()
-    data = sample(args.model, args.poses, args.scales, args.seed, plan,
-                  edge_fraction=args.edge_fraction)
+    if args.line_of_action_only:
+        if not args.samples:
+            raise SystemExit("--line-of-action-only needs --samples")
+        out = args.out or args.samples
+        with np.load(args.samples, allow_pickle=False) as raw:
+            # Only what re-posing needs: the moment arms are the bulk of a dataset and are
+            # copied across untouched by `_write_npz_from` instead.
+            needed = [key for key in ("coordinates", "scale_factors", "lmt", "muscle_names",
+                                      "coordinate_names", "scaled_segments", "line_of_action")
+                      if key in raw.files]
+            data = recompute_line_of_action(args.model, {key: raw[key] for key in needed},
+                                            plan, jobs=args.jobs)
+            new = {key: value for key, value in data.items()
+                   if key not in needed or key == "line_of_action"}
+            new.pop("line_of_action", None)
+            _write_npz_from(out, raw, new, drop={"line_of_action"})
+        print(f"{data['lmt'].shape[0]} samples in {time.perf_counter() - start:.1f}s")
+        print(f"wrote {out}")
+        return
+    else:
+        data = sample(args.model, args.poses, args.scales, args.seed, plan,
+                      edge_fraction=args.edge_fraction)
+        out = args.out or "data/mtu_samples.npz"
     elapsed = time.perf_counter() - start
 
-    os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
-    np.savez_compressed(args.out, **data)
+    os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
+    # Write beside the target and rename, so an interrupted write never leaves a
+    # truncated dataset where the good one was (the migration writes over its input).
+    partial = out + ".partial.npz"
+    np.savez_compressed(partial, **data)
+    os.replace(partial, out)
     rows = data["lmt"].shape[0]
     print(f"{rows} samples in {elapsed:.1f}s ({1000 * elapsed / rows:.2f} ms/sample)")
-    print(f"wrote {args.out}")
+    print(f"wrote {out}")
 
 
 if __name__ == "__main__":

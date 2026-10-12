@@ -36,6 +36,10 @@ def test_aggregate_report_is_engine_free(tmp_path):
     assert "## Aggregate accuracy" in text
     assert "## Line of action" in text
     assert "validation/agreement.png" in text
+    # The per-pair breakdown, with the body gastrocnemius's per-muscle line of action
+    # never reached.
+    assert "**Per (muscle, body) pair.**" in text
+    assert "| `femur_r` |" in text and "| `patella_r` |" in text
 
 
 def test_line_of_action_is_trustworthy():
@@ -50,6 +54,10 @@ def test_line_of_action_is_trustworthy():
     assert err["median_deg"] < 10.0, (
         f"mLOA median angular error {err['median_deg']:.1f} deg -- the line-of-action "
         f"head looks untrained (train_grouped must include the loa term)")
+    # Per pair: path ends by angle, pass-through bodies by vector error (in units of
+    # tension). An untrained network would sit near 90 deg and an error of order 1.
+    assert err["loa_unit_median_deg"] < 1.0
+    assert err["loa_resultant_median_error"] < 0.05
 
 
 def test_live_per_muscle_panels(tmp_path):

@@ -64,3 +64,25 @@ No `WrapSphere`, `WrapEllipsoid` or `WrapTorus`, and no `ConditionalPathPoint` o
 `MovingPathPoint` anywhere in the model. The only path-topology change is cylinder wrap
 engage and disengage, which is where the surrogate's largest residual errors sit; see the
 validation report.
+
+## Line of action per (muscle, body) pair (1.3.0)
+
+The samples' line of action was refilled per (muscle, body) pair on 2026-10-12 by re-posing
+the stored rows, lengths and moment arms untouched, with OpenSim `4.5.2` (the version they
+were sampled with):
+
+```bash
+cornish-mtu-sample models/rajagopal2016/Rajagopal2016.osim --line-of-action-only \
+    --samples models/rajagopal2016/samples.npz
+cornish-mtu-add-model --osim models/rajagopal2016/Rajagopal2016.osim --name rajagopal2016 \
+    --samples models/rajagopal2016/samples.npz --loa-only
+```
+
+186 pairs over 80 muscles, 154 of them unit vectors (path ends). Re-posed lengths agreed
+with the stored ones to 9.2e-4 mm; diverged: none. The last-body pairs agreed with the old
+per-muscle line of action to 1.8e-5.
+
+`glmax1_r`, `glmax2_r` and `glmax1_l` run pelvis → femur, back over the `Gmax*_at_pelvis`
+wrap cylinders on the pelvis, then to the femur insertion; at the poses where that wrap
+engages (145, 2 and 106 of 240,000), both end bodies carry a resultant, so those two pairs
+per muscle are learned as resultants.

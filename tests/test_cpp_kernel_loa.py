@@ -2,7 +2,8 @@
 
 The sibling of test_cpp_kernel.py, for LineOfActionModel rather than Model: compiles
 cpp/check_loa.cpp against a bundle's exported .loa.cmtu, evaluates it on random poses,
-and compares every muscle's direction against MtuModel.line_of_action on the same poses.
+and compares every (muscle, body) pair against MtuModel.line_of_action_by_pair on the
+same poses.
 
 Verified by hand against real MSVC (C++20) before this file existed, since this
 machine's g++ cannot compile C++20 at all (see test_cpp_kernel.py's own module-level
@@ -24,11 +25,9 @@ torch = pytest.importorskip("torch")
 from _paths import BUNDLE, CARD, SURROGATE, have  # noqa: E402
 
 LOA = os.path.join(BUNDLE, "loa.pt")
-pytestmark = [
-    pytest.mark.skipif(not have(SURROGATE, CARD, LOA),
-                       reason="bundle not present (git-lfs pull)"),
-    pytest.mark.skipif(shutil.which("g++") is None, reason="no C++ compiler"),
-]
+pytestmark = pytest.mark.skipif(shutil.which("g++") is None, reason="no C++ compiler")
+needs_bundle = pytest.mark.skipif(not have(SURROGATE, CARD, LOA),
+                                  reason="bundle not present (git-lfs pull)")
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CPP = os.path.join(REPO, "cpp")
@@ -86,7 +85,9 @@ def _models_with_loa():
 @pytest.mark.parametrize("use_eigen", MODES)
 @pytest.mark.parametrize("name", _models_with_loa())
 def test_the_cpp_loa_kernel_reproduces_the_python_model(tmp_path, name, use_eigen):
-    """Every muscle's direction, over random poses AND random anthropometry."""
+    """Every (muscle, body) pair, over random poses AND random anthropometry.
+
+    One pair per muscle for a bundle whose network is still per-muscle (format 1)."""
     import cornish_mtu
     from cornish_mtu.cpp_export import write_loa_weights
 
@@ -101,13 +102,14 @@ def test_the_cpp_loa_kernel_reproduces_the_python_model(tmp_path, name, use_eige
     rows = _run(exe, weights, np.hstack([q, scales]))
     assert len(rows) == len(q), "the kernel did not emit one row per pose"
 
+    unit = np.array(model.line_of_action_pair_unit)
     worst = 0.0
     worst_norm_err = 0.0
     for row, qi, si in zip(rows, q, scales):
-        direction = row.reshape(model.n_muscles, 3)
-        reference = model.line_of_action(qi, si)
+        direction = row.reshape(model.n_line_of_action_pairs, 3)
+        reference = model.line_of_action_by_pair(qi, si)
         worst = max(worst, float(np.abs(direction - reference).max()))
-        norms = np.linalg.norm(direction, axis=-1)
+        norms = np.linalg.norm(direction[unit], axis=-1)
         worst_norm_err = max(worst_norm_err, float(np.abs(norms - 1.0).max()))
 
     # float32 weights on both sides, different summation order: ~1e-6 is roundoff.
@@ -115,6 +117,7 @@ def test_the_cpp_loa_kernel_reproduces_the_python_model(tmp_path, name, use_eige
     assert worst_norm_err < 1e-4, f"kernel output is not unit-normalised: {worst_norm_err:.3e}"
 
 
+@needs_bundle
 def test_the_exported_loa_kernel_header_is_self_describing(tmp_path):
     """Mirrors test_cpp_kernel.py's header test: validate shapes rather than trust them."""
     import cornish_mtu
@@ -128,6 +131,7 @@ def test_the_exported_loa_kernel_header_is_self_describing(tmp_path):
     assert (tmp_path / "m.loa.cmtu").read_bytes()[:8] == b"CMLOAW\0\0"
 
 
+@needs_bundle
 @pytest.mark.parametrize("use_eigen", MODES)
 def test_a_truncated_loa_weight_file_is_rejected(tmp_path, use_eigen):
     """A short read must raise, not evaluate whatever happened to be in memory."""
@@ -144,3 +148,26 @@ def test_a_truncated_loa_weight_file_is_rejected(tmp_path, use_eigen):
     result = subprocess.run([exe, str(weights)], input="", capture_output=True, text=True)
     assert result.returncode != 0 or "cornish_mtu" in result.stderr, (
         "a truncated model file was accepted")
+
+
+@pytest.mark.parametrize("use_eigen", MODES)
+def test_the_cpp_kernel_reads_a_per_pair_file(tmp_path, pair_loa_net, use_eigen):
+    """Format 2, synthetic so it runs without a bundle: every pair against `forward()`,
+    unit pairs normalised and the resultant left at the magnitude the head gives it."""
+    from cornish_mtu.cpp_export import write_loa_weights
+
+    weights = str(tmp_path / "pairs.loa.cmtu")
+    write_loa_weights(pair_loa_net, weights)
+    exe = _build(tmp_path, use_eigen)
+
+    rng = np.random.default_rng(2)
+    q = rng.uniform(-0.5, 0.5, (10, 3))
+    scales = rng.uniform(0.9, 1.1, (10, 2))
+    rows = _run(exe, weights, np.hstack([q, scales]))
+    with torch.no_grad():
+        reference = pair_loa_net(torch.as_tensor(q, dtype=torch.float32),
+                                 torch.as_tensor(scales, dtype=torch.float32)).numpy()
+    kernel = np.stack([row.reshape(pair_loa_net.n_pairs, 3) for row in rows])
+    assert np.abs(kernel - reference).max() < 1e-5
+    resultant = np.linalg.norm(kernel[:, 1], axis=-1)
+    assert np.abs(resultant - 1.0).max() > 1e-2, "the resultant pair was normalised"

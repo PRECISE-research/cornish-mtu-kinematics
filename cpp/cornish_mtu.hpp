@@ -30,6 +30,14 @@
 //
 // `evaluate` performs no allocation: buffers are sized when the file loads.
 //
+// The line of action is a separate network in a separate file (`.loa.cmtu`), evaluated
+// by `LineOfActionModel`: one 3-vector per (muscle, body) pair, the force per unit
+// tension each muscle applies to each body it loads, in that body's frame.
+//
+//     cornish_mtu::LineOfActionModel loa{"rajagopal2016.loa.cmtu"};
+//     loa.evaluate(q);
+//     std::span<const float> pull = loa.line_of_action();  // row-major, pairs x 3
+//
 // Requires C++20 for std::span. Eigen is used when available and is worth ~2.5x plus a
 // tighter p99; define CORNISH_MTU_NO_EIGEN to build with no dependencies:
 //
@@ -117,13 +125,14 @@ struct Group {
 /// for this evaluator to backpropagate through.
 struct LoaGroup {
     std::vector<std::int32_t> coordinates;
-    std::vector<std::int32_t> muscles;
+    std::vector<std::int32_t> outputs;  ///< pair indices (one per muscle in format 1)
+    std::vector<std::uint8_t> unit;     ///< per output: L2-normalise it
     std::vector<float> input_mean, input_std;
     std::vector<std::vector<float>> weights, biases;
-    std::vector<float> head_weight, head_bias;  ///< head is (muscle_count * 3, width)
-    std::size_t inputs = 0, muscle_count = 0;
+    std::vector<float> head_weight, head_bias;  ///< head is (output_count * 3, width)
+    std::size_t inputs = 0, output_count = 0;
 
-    std::vector<float> x, z, h, direction;  ///< direction: muscle_count * 3, pre-normalise
+    std::vector<float> x, z, h, direction;  ///< direction: output_count * 3, pre-normalise
 };
 
 /// Shared by `Model` and `LineOfActionModel`: both files are read the same way, just
@@ -424,17 +433,23 @@ class Model {
 };
 
 /// A loaded line-of-action network (see the Python package's `GroupedLineOfActionNet`).
-/// Evaluates one pose into a unit direction per muscle. Kept as its own class rather
-/// than folded into `Model`: it reads a separate file (`.loa.cmtu`, written by
+/// Evaluates one pose into one 3-vector per (muscle, body) pair. Kept as its own class
+/// rather than folded into `Model`: it reads a separate file (`.loa.cmtu`, written by
 /// `write_loa_weights`) trained by a separate network with no length output at all, the
 /// same split the Python package keeps between `GroupedMtuSurrogate` and
 /// `GroupedLineOfActionNet` and for the same reason -- training a direction head off the
 /// length trunk measurably hurt both outputs, so nothing here shares weights with `Model`.
 ///
-/// This header carries no naming: which body frame a muscle's direction is expressed in
-/// is not a per-pose quantity, so it does not live in the weights file at all. Read it
-/// from the bundle's `card.json` `line_of_action_frame` instead, positional with the
-/// same `muscle_names` order this class's output uses.
+/// Each pair's vector is the force per unit tension its muscle applies to that body, in
+/// the body's frame. A pair at one end of its muscle's path is a unit vector
+/// (`pair_is_unit`); a pair on a body the path passes through is the resultant of the
+/// path entering and leaving it, whose magnitude is generally not 1. A format-1 file is
+/// the per-muscle network: one unit pair per muscle, pair i being muscle i.
+///
+/// This header carries no naming: which body each pair is on is not a per-pose quantity,
+/// so it does not live in the weights file at all. Read it from the bundle's `card.json`
+/// -- `line_of_action_pairs`, positional with this class's pair order, or for a format-1
+/// file `line_of_action_frame`, positional with `muscle_names`.
 class LineOfActionModel {
   public:
     explicit LineOfActionModel(std::string_view path) { load(std::string{path}); }
@@ -442,13 +457,29 @@ class LineOfActionModel {
     [[nodiscard]] std::size_t coordinate_count() const noexcept { return n_coordinates_; }
     [[nodiscard]] std::size_t muscle_count() const noexcept { return n_muscles_; }
     [[nodiscard]] std::size_t scale_count() const noexcept { return n_scales_; }
+    [[nodiscard]] std::size_t pair_count() const noexcept { return pair_muscle_.size(); }
     [[nodiscard]] std::size_t width() const noexcept { return width_; }
     [[nodiscard]] std::size_t depth() const noexcept { return depth_; }
+    [[nodiscard]] int format_version() const noexcept { return version_; }
 
-    /// Unit direction per muscle, row-major (muscle, xyz): 3 floats per muscle, in the
-    /// Python `muscle_names` order. A muscle no kept group serves is exactly zero, not a
-    /// unit vector -- there is no direction to report for it, the same "no lookalike
-    /// value" rule `Model::moment_arm` follows for a pair a muscle does not span.
+    /// The muscle (index into `muscle_names`) pair `pair` belongs to, bounds-checked.
+    [[nodiscard]] std::size_t pair_muscle(std::size_t pair) const {
+        if (pair >= pair_count())
+            throw std::out_of_range("cornish_mtu: pair index out of range");
+        return static_cast<std::size_t>(pair_muscle_[pair]);
+    }
+
+    /// Whether pair `pair` is a unit vector (one end of its muscle's path), bounds-checked.
+    [[nodiscard]] bool pair_is_unit(std::size_t pair) const {
+        if (pair >= pair_count())
+            throw std::out_of_range("cornish_mtu: pair index out of range");
+        return pair_unit_[pair] != 0;
+    }
+
+    /// One 3-vector per pair, row-major (pair, xyz), in the card's `line_of_action_pairs`
+    /// order. A pair no kept group serves is exactly zero -- there is no value to report
+    /// for it, the same "no lookalike value" rule `Model::moment_arm` follows for a pair
+    /// a muscle does not span.
     [[nodiscard]] std::span<const float> line_of_action() const noexcept {
         return directions_;
     }
@@ -472,8 +503,11 @@ class LineOfActionModel {
 
   private:
     std::size_t n_coordinates_ = 0, n_muscles_ = 0, n_scales_ = 0, width_ = 0, depth_ = 0;
+    int version_ = 0;
     Activation activation_ = Activation::silu;
     std::vector<detail::LoaGroup> groups_;
+    std::vector<std::int32_t> pair_muscle_;
+    std::vector<std::uint8_t> pair_unit_;
     std::vector<float> directions_;
 
     void load(const std::string& path) {
@@ -482,26 +516,54 @@ class LineOfActionModel {
         reader.read_into(magic);
         if (std::memcmp(magic.data(), "CMLOAW\0\0", magic.size()) != 0)
             throw std::runtime_error("cornish_mtu: " + path + " is not a .loa.cmtu file");
-        if (const std::int32_t version = reader.i32(); version != 1)
+        version_ = reader.i32();
+        if (version_ != 1 && version_ != 2)
             throw std::runtime_error("cornish_mtu: unsupported line-of-action format "
-                                     "version " + std::to_string(version));
+                                     "version " + std::to_string(version_));
 
         n_coordinates_ = static_cast<std::size_t>(reader.i32());
         n_muscles_ = static_cast<std::size_t>(reader.i32());
         n_scales_ = static_cast<std::size_t>(reader.i32());
+        const auto n_pairs =
+            version_ == 2 ? static_cast<std::size_t>(reader.i32()) : n_muscles_;
         const auto n_groups = static_cast<std::size_t>(reader.i32());
         activation_ = static_cast<Activation>(reader.i32());
         width_ = static_cast<std::size_t>(reader.i32());
         depth_ = static_cast<std::size_t>(reader.i32());
 
+        if (version_ == 2) {
+            pair_muscle_ = reader.i32s(n_pairs);
+            const std::vector<std::int32_t> unit = reader.i32s(n_pairs);
+            pair_unit_.assign(unit.begin(), unit.end());
+        } else {
+            // Format 1 is the per-muscle network: pair i is muscle i, every one a unit
+            // vector.
+            pair_muscle_.resize(n_pairs);
+            for (std::size_t i = 0; i < n_pairs; ++i)
+                pair_muscle_[i] = static_cast<std::int32_t>(i);
+            pair_unit_.assign(n_pairs, 1);
+        }
+        for (const std::int32_t muscle : pair_muscle_)
+            if (muscle < 0 || static_cast<std::size_t>(muscle) >= n_muscles_)
+                throw std::runtime_error("cornish_mtu: " + path +
+                                         " names a muscle outside its own muscle count");
+
         groups_.resize(n_groups);
         for (detail::LoaGroup& group : groups_) {
             const auto k = static_cast<std::size_t>(reader.i32());
-            group.muscle_count = static_cast<std::size_t>(reader.i32());
+            group.output_count = static_cast<std::size_t>(reader.i32());
             group.inputs = k + n_scales_;
 
             group.coordinates = reader.i32s(k);
-            group.muscles = reader.i32s(group.muscle_count);
+            group.outputs = reader.i32s(group.output_count);
+            group.unit.resize(group.output_count);
+            for (std::size_t r = 0; r < group.output_count; ++r) {
+                const std::int32_t pair = group.outputs[r];
+                if (pair < 0 || static_cast<std::size_t>(pair) >= n_pairs)
+                    throw std::runtime_error("cornish_mtu: " + path +
+                                             " names an output outside its own pair count");
+                group.unit[r] = pair_unit_[static_cast<std::size_t>(pair)];
+            }
             group.input_mean = reader.f32s(group.inputs);
             group.input_std = reader.f32s(group.inputs);
 
@@ -510,13 +572,13 @@ class LineOfActionModel {
                 group.weights.push_back(reader.f32s(width_ * cols));
                 group.biases.push_back(reader.f32s(width_));
             }
-            group.head_weight = reader.f32s(group.muscle_count * 3 * width_);
-            group.head_bias = reader.f32s(group.muscle_count * 3);
+            group.head_weight = reader.f32s(group.output_count * 3 * width_);
+            group.head_bias = reader.f32s(group.output_count * 3);
 
             group.x.resize(group.inputs);
             group.z.resize(width_);
             group.h.resize(width_);
-            group.direction.resize(group.muscle_count * 3);
+            group.direction.resize(group.output_count * 3);
         }
 
         if (!reader.at_end())
@@ -524,7 +586,7 @@ class LineOfActionModel {
                                      " has trailing data; writer and reader disagree "
                                      "on the layout");
 
-        directions_.assign(n_muscles_ * 3, 0.0f);
+        directions_.assign(n_pairs * 3, 0.0f);
     }
 
     void gather_inputs(detail::LoaGroup& g, std::span<const float> q,
@@ -539,10 +601,10 @@ class LineOfActionModel {
     }
 
     void scatter(const detail::LoaGroup& g) {
-        for (std::size_t r = 0; r < g.muscle_count; ++r) {
-            const auto muscle = static_cast<std::size_t>(g.muscles[r]);
+        for (std::size_t r = 0; r < g.output_count; ++r) {
+            const auto pair = static_cast<std::size_t>(g.outputs[r]);
             for (std::size_t a = 0; a < 3; ++a)
-                directions_[muscle * 3 + a] = g.direction[r * 3 + a];
+                directions_[pair * 3 + a] = g.direction[r * 3 + a];
         }
     }
 
@@ -555,7 +617,7 @@ class LineOfActionModel {
             Eigen::Matrix<float, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>;
         using Vector = Eigen::VectorXf;
         const auto rows = static_cast<Eigen::Index>(width_);
-        const auto heads = static_cast<Eigen::Index>(g.muscle_count * 3);
+        const auto heads = static_cast<Eigen::Index>(g.output_count * 3);
 
         Eigen::Map<const Vector> x{g.x.data(), static_cast<Eigen::Index>(g.inputs)};
         Eigen::Map<Vector> z{g.z.data(), rows};
@@ -593,18 +655,20 @@ class LineOfActionModel {
             source = std::span<const float>{g.h};
         }
 
-        for (std::size_t r = 0; r < g.muscle_count * 3; ++r) {
+        for (std::size_t r = 0; r < g.output_count * 3; ++r) {
             float acc = g.head_bias[r];
             for (std::size_t i = 0; i < width_; ++i)
                 acc += g.head_weight[r * width_ + i] * g.h[i];
             g.direction[r] = acc;
         }
 #endif
-        // The head's raw output is not usable as-is: `LineOfActionNet.forward` L2-
-        // normalises it per muscle after the matmul, and that step is not a trained
-        // parameter, so it is not in the file and has to happen here. `clamp_min` matches
-        // the Python side's own guard against a zero-norm row.
-        for (std::size_t r = 0; r < g.muscle_count; ++r) {
+        // A unit output's raw value is not usable as-is: `LineOfActionNet.forward` L2-
+        // normalises it after the matmul, and that step is not a trained parameter, so it
+        // is not in the file and has to happen here. `clamp_min` matches the Python side's
+        // own guard against a zero-norm row. A resultant is left as the head produced it:
+        // its magnitude is part of the answer.
+        for (std::size_t r = 0; r < g.output_count; ++r) {
+            if (!g.unit[r]) continue;
             float norm_sq = 0.0f;
             for (std::size_t a = 0; a < 3; ++a) {
                 const float v = g.direction[r * 3 + a];

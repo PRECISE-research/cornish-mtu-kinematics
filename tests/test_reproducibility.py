@@ -89,11 +89,12 @@ def test_grouped_training_pipeline_round_trips(smoke_dataset, tmp_path):
 def test_train_loa_learns_a_learnable_direction():
     """The standalone line-of-action network reduces its 1-cos loss on a learnable target.
 
-    Line of action is a separate full-coordinate network (`train_loa`), not a head of the
-    grouped length/moment-arm surrogate -- because it is a ground-frame direction that
-    depends on all coordinates, not just a muscle's spanning set. This uses a synthetic
-    dataset whose line of action IS a deterministic function of every coordinate (so it is
-    learnable) and guards that the net actually trains. Engine-free, no data files.
+    `train_loa` is the full-coordinate network, the right structure for a target that
+    depends on every coordinate -- which a ground-frame direction does. (The shipped line
+    of action is body-frame and per-group: `GroupedLineOfActionNet`, tested in
+    test_line_of_action.py.) This uses a synthetic dataset whose line of action IS a
+    deterministic function of every coordinate (so it is learnable) and guards that the
+    net actually trains. Engine-free, no data files.
     """
     import numpy as np
 

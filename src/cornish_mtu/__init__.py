@@ -27,6 +27,7 @@ from cornish_mtu.registry import (
     register_model,
 )
 from cornish_mtu.surrogate import (
+    GroupedLineOfActionNet,
     GroupedMtuSurrogate,
     LineOfActionNet,
     MtuSurrogate,
@@ -44,11 +45,12 @@ from cornish_mtu.surrogate import (
     train,
     train_grouped,
     train_loa,
+    train_loa_grouped,
 )
 
 #: Single source of truth for the version. `pyproject.toml` reads it through setuptools'
 #: dynamic-version hook, so the packaged version cannot drift from the importable one.
-__version__ = "1.2.1"
+__version__ = "1.3.0"
 
 __all__ = [
     "__version__",
@@ -64,6 +66,7 @@ __all__ = [
     "MtuBatchResult",
     "ModelCard",
     # low-level surrogate
+    "GroupedLineOfActionNet",
     "GroupedMtuSurrogate",
     "LineOfActionNet",
     "MtuSurrogate",
@@ -81,6 +84,7 @@ __all__ = [
     "train",
     "train_grouped",
     "train_loa",
+    "train_loa_grouped",
     # lazily provided (import OpenSim on first access) -- see __getattr__
     "build_plan",
     "sample",

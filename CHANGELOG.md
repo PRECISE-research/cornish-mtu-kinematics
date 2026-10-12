@@ -1,5 +1,116 @@
 # Changelog
 
+## 1.3.0
+
+### Line of action per (muscle, body) pair
+
+The line of action was one direction per muscle, on the body its path ends on. A muscle
+loads every body its path touches, so a muscle crossing two joints was seen on only one
+of them: gastrocnemius pulled on the calcaneus and on nothing else, which is exactly what
+a knee contact force cannot use (biospine/ceinms-nn#67). Every bundle now gives **one
+vector per (muscle, body) pair**: the force the path applies to that body per unit of
+tension, in that body's frame — OpenSim's `getPointForceDirections` summed per body.
+
+- At the body where a path **starts or ends**, that is one segment end: a unit vector,
+  and on the last body exactly the old per-muscle line of action.
+- On a body the path **passes through** — the patella under the quadriceps, the tibia
+  under the gastrocnemius shank wrap, the calcaneus under the toe extensors — the entry
+  and exit sum to a **resultant** whose magnitude is generally not 1, and goes to zero as
+  a wrap lets go. It is kept unnormalised: `C_b = -Σ F_m u_(b,m)` needs it.
+
+Checked against OpenSim rather than against itself: rotated to ground, every muscle's
+pairs sum to zero (its tension is internal), to ~1e-15 — the check that catches a missing
+body, a wrong frame or a flipped sign on a pass-through body.
+
+| model | muscles | pairs | of which unit | per-muscle median, before → after | per-muscle p95, before → after | resultant error, median (p95) |
+|---|---|---|---|---|---|---|
+| `rajagopal2016` | 80 | 186 | 154 | 0.024° → 0.023° | 0.39° → 0.33° | 0.0005 (0.0114) |
+| `arms_wrist_hand` | 43 | 200 | 86 | 0.012° → 0.012° | 0.11° → 0.11° | 0.0017 (0.0072) |
+| `arm26` | 6 | 15 | 11 | 0.062° → 0.062° | 0.49° → 0.49° | 0.0068 (0.0529) |
+| `gait2392` | 92 | 198 | 184 | 0.076° → 0.076° | 0.54° → 0.54° | 0.0045 (0.0181) |
+| `laiuhlrich2022_acl` | 80 | 194 | 150 | 0.076° → 0.057° | 0.66° → 0.42° | 0.0025 (0.0194) |
+| `catelli2018` | 80 | 186 | 152 | 0.034° → 0.033° | 0.86° → 0.79° | 0.0014 (0.0147) |
+| `gait10dof18musc` | 18 | 38 | 36 | 0.034° → 0.035° | 0.54° → 0.54° | 0.0005 (0.0107) |
+
+Per-muscle is each muscle's line of action on the body its path ends on, scored as
+before; "before" is the shipped report. It holds on every bundle. Where it improves, the
+target did: on the muscles whose path comes back to its last body (`glmax1`/`glmax2`,
+and LaiUhlrich2022's `semiten` and `grac`) the old target was the final segment, which
+jumps when the wrap engages, and the resultant on that body does not; and catelli2018's
+failed solves are no longer zero vectors. Resultant error is |v̂ − v| in units of muscle
+tension, on the pairs a path passes through.
+
+Each bundle's samples were migrated rather than re-sampled: OpenSim re-posed at the
+stored rows (`cornish-mtu-sample --line-of-action-only`), lengths and moment arms
+untouched. The re-posed lengths were checked against the stored ones (agreeing to
+≤ 8e-3 mm) and the last-body pairs against the old per-muscle line of action (≤ 3e-4;
+wrap solves iterate, so a path re-solves only to microns).
+
+### The line-of-action network: three trunks per group
+
+Given one output per pair, a group's trunk gave up accuracy on the direction it always
+had: gait2392's per-muscle median went from 0.076° to 0.099° with every pair on one
+trunk, and on arm26 separating unit pairs from resultants was not enough — the muscle's
+other end competes too. So each group now has one sub-network for its muscles'
+last-body pairs, one for their other path ends and one for the resultants, all 2×256.
+The first is the per-muscle network it replaces — same inputs, targets, shape and
+initial weights, trained on its own mean — so it trains exactly as before (a test pins
+this to 1e-6), and the per-muscle line of action stays where it was; see the table. A
+wider trunk helped some bundles and hurt others, so the width is unchanged.
+
+The cost is up to three sub-networks where there was one: rajagopal2016's `.loa.cmtu`
+grows from 3.1 to 9.1 MB, and one pose through `LineOfActionModel` costs about 3× what
+it did (0.43 → 1.27 ms without Eigen, measured on a loaded machine; the ratio is the
+figure to read). The length and moment-arm networks, and their latencies, are untouched.
+
+### Found along the way
+
+- **An end body can be pulled twice.** Where a wrap on another body sits between two
+  points on a path's end body, that body carries two segment ends. Rajagopal-family
+  `glmax1`/`glmax2` run pelvis → femur, back over a wrap cylinder on the pelvis, then to
+  the femur insertion; LaiUhlrich2022's `semiten` and `grac` cross a tibia wrap between
+  two `dummyTibia` points (at up to 11% of poses). The old scan kept the final segment
+  only. These pairs are learned as resultants, and `line_of_action(q)` returns the
+  direction of the resultant there.
+- **A failed wrap solve was scored as a perfect prediction.** The old scan skipped NaN
+  entries and returned a zero vector — `catelli2018`'s ellipsoid-wrapped `glmax2` — which
+  training fitted and validation scored at 0°. NaN now propagates and training masks it.
+- **A re-posed wrap does not always land on the same solution.** On arm26 one pose of
+  `TRIlong` (ellipsoid wrap) re-solved 14 mm away from its stored length; on the hand
+  model three finger-flexor poses, by 0.01–0.1 mm. Their line of action is stored as NaN
+  rather than paired with a length from a different path; widespread divergence is
+  refused as the wrong anthropometry.
+- **Card line-of-action metrics were hand-entered.** arm26 and gait2392 reported 0.0°
+  for median and p95, and four cards had none. They are computed by
+  `cornish-mtu-add-model` now, per muscle as before and per pair.
+
+### Interfaces
+
+- `MtuModel.line_of_action_by_pair(q, scales)` → `(n_pairs, 3)`, with
+  `line_of_action_pairs`, `line_of_action_pair_unit` and
+  `MtuResult.line_of_action_by_body[muscle][body]`. `line_of_action(q)` is unchanged in
+  meaning.
+- `MtuModel.topology` and `card.json` `topology`: the source model's bodies, and its
+  joints with parent and child bodies and coordinates. `card.json` also lists
+  `line_of_action_pairs`, positional with the network's pair axis.
+- Samples carry `line_of_action_by_pair`, `line_of_action_pairs` and
+  `line_of_action_pair_unit` in place of the per-muscle `line_of_action`, which
+  `load_dataset` rebuilds.
+- **`.loa.cmtu` format 2** adds the pair table: each pair's muscle and whether it is a
+  unit vector. Per-muscle networks still write format 1, and the C++
+  `LineOfActionModel` reads both: `line_of_action()` is `pair_count() × 3`, with
+  `pair_muscle(i)` and `pair_is_unit(i)`; only unit pairs are normalised.
+- `GroupedLineOfActionNet` and `train_loa_grouped` are exported from the package.
+
+This release also carries the line-of-action export that followed 1.2.1: `.loa.cmtu`,
+`LineOfActionModel`, and `card.json` `line_of_action_frame`.
+
+**For ceinms-nn**, whose loader accepts only format 1: re-vendoring needs the pair list
+written into `bundle.xml` from `card.json` `line_of_action_pairs`, a format-2 reader,
+per-pair outputs normalising only unit pairs, and `Body` membership built from pairs. A
+pass-through pair is **not** a unit vector, unlike the original lines-of-action file
+spec in biospine/ceinms-nn#67.
+
 ## 1.2.1
 
 ### `catelli2018` retrained over a wider anthropometric range

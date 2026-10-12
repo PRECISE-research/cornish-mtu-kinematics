@@ -3,8 +3,9 @@
 Two tiers over one loaded `GroupedMtuSurrogate`:
 
 * **array-first** -- `length(q)`, `moment_arms(q)`, `line_of_action(q)`,
-  `lengthening_speed(q, qdot)`: pass ordered vectors/matrices (coordinates in
-  `coordinate_names` order, scales in `scale_segment_names` order), get numpy back.
+  `line_of_action_by_pair(q)`, `lengthening_speed(q, qdot)`: pass ordered
+  vectors/matrices (coordinates in `coordinate_names` order, scales in
+  `scale_segment_names` order), get numpy back.
   Explicit getters expose those orders so the user can build and read arrays.
 * **named convenience** -- `compute(...)` (single pose, dicts) and
   `compute_batch(...)` (a trajectory), returning results with both named lookups
@@ -36,6 +37,11 @@ def _pandas():
         return None
 
 
+def _unit(vectors: np.ndarray) -> np.ndarray:
+    """Normalise along the last axis, leaving a zero vector zero."""
+    return vectors / np.clip(np.linalg.norm(vectors, axis=-1, keepdims=True), 1e-8, None)
+
+
 # ---------------------------------------------------------------------------
 # Results
 # ---------------------------------------------------------------------------
@@ -51,6 +57,8 @@ class MtuResult:
     lengthening_speed_array: np.ndarray | None
     muscle_names: tuple
     coordinate_names: tuple
+    line_of_action_pair_array: np.ndarray | None = None   # (n_pairs, 3)
+    line_of_action_pairs: tuple = ()                       # ((muscle, body), ...)
 
     @property
     def length(self) -> dict:
@@ -67,6 +75,16 @@ class MtuResult:
     @property
     def line_of_action(self) -> dict:
         return {m: self.line_of_action_array[i] for i, m in enumerate(self.muscle_names)}
+
+    @property
+    def line_of_action_by_body(self) -> dict:
+        """muscle -> {body: force per unit tension on that body, in its frame}."""
+        out: dict = {}
+        if self.line_of_action_pair_array is None:
+            return out
+        for k, (muscle, body) in enumerate(self.line_of_action_pairs):
+            out.setdefault(muscle, {})[body] = self.line_of_action_pair_array[k]
+        return out
 
     @property
     def lengthening_speed(self) -> dict | None:
@@ -86,6 +104,8 @@ class MtuBatchResult:
     muscle_names: tuple
     coordinate_names: tuple
     time: np.ndarray | None = None
+    line_of_action_pair_array: np.ndarray | None = None   # (N, n_pairs, 3)
+    line_of_action_pairs: tuple = ()                       # ((muscle, body), ...)
 
     @property
     def length(self):
@@ -139,9 +159,9 @@ class MtuModel:
         # the network that produced it -- a faster variant is a DIFFERENT, smaller model,
         # and "which one did this come from" must not be guesswork.
         self.variant = variant
-        # Line of action is a separate full-coordinate network (see surrogate.LineOfActionNet):
-        # the grouped length/moment-arm surrogate cannot represent a ground-frame direction that
-        # turns with proximal coordinates it never sees. Optional so older/loa-free bundles load.
+        # Line of action is its own network (`loa.pt`, a GroupedLineOfActionNet): trained on
+        # its own trunk because sharing the length trunk measurably hurt both outputs.
+        # Optional so older/loa-free bundles load.
         self.loa_net = loa_net
 
         # The surrogate is the source of truth for muscle/coordinate order; the card
@@ -159,6 +179,40 @@ class MtuModel:
         self._motion_types = dict(card.coordinate_motion_types)
 
         self._dtype = next(surrogate.parameters()).dtype
+        self._configure_line_of_action()
+
+    def _configure_line_of_action(self) -> None:
+        """Name the line-of-action outputs, and find each muscle's last-body pair.
+
+        A pair-keyed network gives one vector per (muscle, body); `line_of_action` is the
+        pair on the body each muscle's path ends on, which the card names
+        (`line_of_action_frame`). A per-muscle network -- or none, the untrained head --
+        is the special case of one unit pair per muscle.
+        """
+        muscles = self._muscle_names
+        frame = list(self.card.line_of_action_frame or [])
+        pairs = getattr(self.loa_net, "pairs", None)
+        if pairs is None:
+            self._pairs = tuple((m, frame[i] if frame else "") for i, m in enumerate(muscles))
+            self._pair_unit = (True,) * len(muscles)
+            self._last_pair = list(range(len(muscles)))
+            return
+
+        if list(self.loa_net.muscle_names) != list(muscles):
+            raise ValueError("card and line-of-action network disagree on muscle order")
+        if list(self.loa_net.coordinate_names) != list(self._coordinate_names):
+            raise ValueError("card and line-of-action network disagree on coordinate order")
+        self._pairs = tuple(tuple(p) for p in pairs)
+        self._pair_unit = tuple(bool(u) for u in self.loa_net.unit)
+        listed = [(p["muscle"], p["body"]) for p in (self.card.line_of_action_pairs or [])]
+        if listed and listed != list(self._pairs):
+            raise ValueError("card and line-of-action network disagree on the "
+                             "(muscle, body) pairs or their order")
+        if len(frame) != len(muscles):
+            raise ValueError("a pair-keyed line-of-action network needs the card's "
+                             "line_of_action_frame to know which body each muscle ends on")
+        index = {pair: k for k, pair in enumerate(self._pairs)}
+        self._last_pair = [index[(m, b)] for m, b in zip(muscles, frame)]
 
     # -- introspection / getters --------------------------------------------
 
@@ -203,6 +257,33 @@ class MtuModel:
     @property
     def n_scales(self) -> int:
         return len(self._scale_segment_names)
+
+    @property
+    def line_of_action_pairs(self) -> tuple:
+        """((muscle, body), ...): the order of `line_of_action_by_pair`'s second axis.
+
+        Ordered by muscle, then by where the body sits along the muscle's path. Look a
+        pair up by name rather than by position -- a different bundle orders differently.
+        """
+        return self._pairs
+
+    @property
+    def line_of_action_pair_unit(self) -> tuple:
+        """True where a pair is a unit vector: a body where the muscle's path starts or
+        ends, reached once. False for a resultant -- a body the path passes through, or an
+        end a wrap sends the path back to."""
+        return self._pair_unit
+
+    @property
+    def n_line_of_action_pairs(self) -> int:
+        return len(self._pairs)
+
+    @property
+    def topology(self) -> dict:
+        """Bodies and joints of the source model: `{"bodies": [...], "joints": [{name, type,
+        parent, child, coordinates}]}`, joints in the model's order. Empty for a bundle
+        built before it was recorded."""
+        return self.card.topology
 
     # -- tier 1: array-first -------------------------------------------------
 
@@ -263,21 +344,47 @@ class MtuModel:
         out = arms.cpu().numpy().astype(float)
         return out[0] if was_1d else out
 
-    def line_of_action(self, q, scales=None) -> np.ndarray:
-        """Unit line of action per muscle; -> (N, n_muscles, 3) or (n_muscles, 3).
+    def _line_of_action_pairs(self, qt: torch.Tensor, st: torch.Tensor) -> np.ndarray:
+        """(B, n_pairs, 3) from the line-of-action network.
 
-        Uses the dedicated full-coordinate `loa_net` when present (the accurate path).
         Falls back to the primary surrogate's loa head only for legacy bundles that ship
         no loa network -- that head is not trained and should not be relied on.
         """
-        qt, was_1d = self._as_batch(q, self.n_coordinates, "q")
-        st = self._scales_tensor(scales, qt.shape[0])
         with torch.no_grad():
             if self.loa_net is not None:
                 loa = self.loa_net(qt, st)
             else:
                 _length, loa = self.surrogate(qt, st)
-        out = loa.detach().cpu().numpy().astype(float)
+        return loa.detach().cpu().numpy().astype(float)
+
+    def line_of_action(self, q, scales=None) -> np.ndarray:
+        """Unit line of action per muscle; -> (N, n_muscles, 3) or (n_muscles, 3).
+
+        The direction each muscle pulls the body its path ends on (`card.line_of_action_frame`),
+        in that body's frame: the last-body entry of `line_of_action_by_pair`, normalised.
+        That entry is already unit wherever the path reaches its last body once; where a
+        wrap sends it back there (Rajagopal's `glmax1`/`glmax2` over the pelvis), this is
+        the direction of the resultant -- `line_of_action_by_pair` keeps its magnitude.
+        """
+        qt, was_1d = self._as_batch(q, self.n_coordinates, "q")
+        st = self._scales_tensor(scales, qt.shape[0])
+        out = _unit(self._line_of_action_pairs(qt, st)[:, self._last_pair])
+        return out[0] if was_1d else out
+
+    def line_of_action_by_pair(self, q, scales=None) -> np.ndarray:
+        """Force per unit tension on each (muscle, body) pair, in that body's frame.
+
+        -> (N, n_pairs, 3) or (n_pairs, 3), pairs in `line_of_action_pairs` order. A pair
+        at one end of its muscle's path is a unit vector (`line_of_action_pair_unit`);
+        one on a body the path passes through is the resultant of the path entering and
+        leaving it, whose magnitude is generally not 1 and is zero when nothing of the
+        path is active on that body. A muscle of force F loads body b with F times its
+        pair's vector, so summing that over muscles gives the muscle-borne contribution to
+        the force on b.
+        """
+        qt, was_1d = self._as_batch(q, self.n_coordinates, "q")
+        st = self._scales_tensor(scales, qt.shape[0])
+        out = self._line_of_action_pairs(qt, st)
         return out[0] if was_1d else out
 
     def kinematics(self, q, scales=None):
@@ -344,13 +451,16 @@ class MtuModel:
         # matvec on the SAME Jacobian rather than a third evaluation: L_dot = -(r . qdot).
         # This used to be four separate forward passes for a single pose.
         length, arms = self.kinematics(q, s)
-        loa = self.line_of_action(q, s)
+        by_pair = self.line_of_action_by_pair(q, s)
         speed = None
         if velocities is not None:
             qdot = self._vector_from(velocities, self._coordinate_names, self._coord_index,
                                      0.0, "velocity")
             speed = -(arms * np.asarray(qdot, dtype=float)).sum(-1)
-        return MtuResult(length, arms, loa, speed, self._muscle_names, self._coordinate_names)
+        return MtuResult(length, arms, _unit(by_pair[self._last_pair]), speed,
+                         self._muscle_names,
+                         self._coordinate_names, line_of_action_pair_array=by_pair,
+                         line_of_action_pairs=self._pairs)
 
     def _matrix_from(self, motion) -> np.ndarray:
         """Build an (N, n_coord) matrix from a DataFrame / dict-of-arrays / ndarray."""
@@ -383,14 +493,17 @@ class MtuModel:
         n = q.shape[0]
         s = self._batch_scales(scale_factors, n)
         length, arms = self.kinematics(q, s)          # one forward, not two
-        loa = self.line_of_action(q, s)
+        by_pair = self.line_of_action_by_pair(q, s)
         speed = None
         if velocities is not None:
             qdot = self._matrix_from(velocities)
             speed = -(arms * qdot[:, None, :]).sum(-1)      # same Jacobian, no re-evaluation
-        return MtuBatchResult(length, arms, loa, speed, self._muscle_names,
-                              self._coordinate_names, time=None if time is None
-                              else np.asarray(time, dtype=float).ravel())
+        return MtuBatchResult(length, arms, _unit(by_pair[:, self._last_pair]), speed,
+                              self._muscle_names, self._coordinate_names,
+                              time=None if time is None
+                              else np.asarray(time, dtype=float).ravel(),
+                              line_of_action_pair_array=by_pair,
+                              line_of_action_pairs=self._pairs)
 
     def _batch_scales(self, scale_factors, n: int):
         if scale_factors is None or isinstance(scale_factors, dict):

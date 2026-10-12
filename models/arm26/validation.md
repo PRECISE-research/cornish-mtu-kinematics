@@ -67,7 +67,22 @@ A fraction of a percent of sampled poses are anatomically impossible, and OpenSi
 
 ## Line of action
 
-Surrogate mLOA vs OpenSim on the held-out split: **median 0.06°**, p95 0.49°. (An untrained loa head reads ~90°, i.e. random; this is the check that catches it.)
+Surrogate mLOA vs OpenSim on the held-out split: **median 0.06°**, p95 0.49°. (An untrained loa head reads ~90°, i.e. random; this is the check that catches it.) This is each muscle's pull on the body its path ends on.
+
+**Per (muscle, body) pair.** The network gives the force per unit tension each muscle applies to every body it loads, in that body's frame: 15 pairs over 6 muscles. 11 sit at one end of their muscle's path and are unit vectors; 4 are on a body the path passes through (a patella, a wrap surface's bone), where the path's entry and exit sum to a resultant whose magnitude is generally not 1.
+
+| pairs | n | angle median (p95) | vector error median (p95) |
+|---|---|---|---|
+| path ends (unit) | 11 | 0.089° (0.849°) | — |
+| passed through (resultant) | 4 | 0.407° (3.409°) | 0.0068 (0.0529) |
+
+Vector error is |v̂ − v| in units of muscle tension. A resultant's angle is scored only where |v| > 0.1: it goes to zero as a wrap disengages, and the direction of a vanishing vector means nothing. 2 held-out targets OpenSim did not supply (a failed wrap solve) are excluded.
+
+| body | pairs | of which unit | unit angle median | resultant error median |
+|---|---|---|---|---|
+| `base` | 3 | 2 | 0.202° | 0.0078 |
+| `r_humerus` | 6 | 3 | 0.107° | 0.0063 |
+| `r_ulna_radius_hand` | 6 | 6 | 0.062° | — |
 
 ![line of action](validation/loa_error_hist.png)
 ![per-muscle mLOA error](validation/per_muscle_loa_error.png)

@@ -96,3 +96,25 @@ of the range than at its edges. `NOTES.md` measures what that was worth.
 Seeds are spaced so the two draws share neither a pose nor an anthropometry: `sample()`
 consumes `seed`, `seed+1` and `seed+2`, and the merge asserts that the unique-pose counts
 of the parts add up to the unique-pose count of the whole.
+
+## Line of action per (muscle, body) pair (1.3.0)
+
+The samples' line of action was refilled per (muscle, body) pair on 2026-10-12 by re-posing
+the stored rows, lengths and moment arms untouched, with OpenSim `4.5.2` (the version they
+were sampled with):
+
+```bash
+cornish-mtu-sample models/catelli2018/Catelli-V3.0.osim_tda_qas_biospine.osim --line-of-action-only \
+    --samples models/catelli2018/samples.npz
+cornish-mtu-add-model --osim models/catelli2018/Catelli-V3.0.osim_tda_qas_biospine.osim --name catelli2018 \
+    --samples models/catelli2018/samples.npz --loa-only
+```
+
+186 pairs over 80 muscles, 152 of them unit vectors (path ends). Re-posed lengths agreed
+with the stored ones to 5.8e-3 mm; diverged: none. The last-body pairs agreed with the old
+per-muscle line of action to 2.7e-4 at worst, 1.3e-6 at the 99.99th percentile (76
+muscles).
+
+`glmax1` and `glmax2` come back to the pelvis as in Rajagopal2016. The 66 line-of-action
+entries OpenSim did not supply are `glmax2`'s ellipsoid-wrap failures, which the
+per-muscle scan had stored as zero vectors.

@@ -50,3 +50,22 @@ That repo fetches the identical `.osim` sha-verified from the distribution above
 `MtuKinematics` layer refuses at load when this card's `source_sha256` does not match the
 sha of the `.osim` it is about to run — the two records are cross-checked on every use, so
 this bundle and that model cannot drift apart silently.
+
+## Line of action per (muscle, body) pair (1.3.0)
+
+The samples' line of action was refilled per (muscle, body) pair on 2026-10-12 by re-posing
+the stored rows, lengths and moment arms untouched, with OpenSim `4.5.2` (the version they
+were sampled with):
+
+```bash
+cornish-mtu-sample models/gait10dof18musc/gait10dof18musc_subject01.osim --line-of-action-only \
+    --samples models/gait10dof18musc/samples.npz \
+    --scaled-segments ""
+cornish-mtu-add-model --osim models/gait10dof18musc/gait10dof18musc_subject01.osim --name gait10dof18musc \
+    --samples models/gait10dof18musc/samples.npz --loa-only \
+    --scaled-segments ""
+```
+
+38 pairs over 18 muscles, 36 of them unit vectors (path ends). Re-posed lengths agreed
+with the stored ones to 3.5e-5 mm; diverged: none. The last-body pairs agreed with the old
+per-muscle line of action to 1.9e-7.

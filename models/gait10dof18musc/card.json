@@ -40,6 +40,338 @@
     "ankle_angle_l": "rotational"
   },
   "scale_segment_names": [],
+  "line_of_action_frame": [
+    "tibia_r",
+    "tibia_r",
+    "femur_r",
+    "femur_r",
+    "tibia_r",
+    "tibia_r",
+    "calcn_r",
+    "calcn_r",
+    "calcn_r",
+    "tibia_l",
+    "tibia_l",
+    "femur_l",
+    "femur_l",
+    "tibia_l",
+    "tibia_l",
+    "calcn_l",
+    "calcn_l",
+    "calcn_l"
+  ],
+  "line_of_action_pairs": [
+    {
+      "muscle": "hamstrings_r",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "hamstrings_r",
+      "body": "tibia_r",
+      "unit": true
+    },
+    {
+      "muscle": "bifemsh_r",
+      "body": "femur_r",
+      "unit": true
+    },
+    {
+      "muscle": "bifemsh_r",
+      "body": "tibia_r",
+      "unit": true
+    },
+    {
+      "muscle": "glut_max_r",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "glut_max_r",
+      "body": "femur_r",
+      "unit": true
+    },
+    {
+      "muscle": "iliopsoas_r",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "iliopsoas_r",
+      "body": "femur_r",
+      "unit": true
+    },
+    {
+      "muscle": "rect_fem_r",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "rect_fem_r",
+      "body": "femur_r",
+      "unit": false
+    },
+    {
+      "muscle": "rect_fem_r",
+      "body": "tibia_r",
+      "unit": true
+    },
+    {
+      "muscle": "vasti_r",
+      "body": "femur_r",
+      "unit": true
+    },
+    {
+      "muscle": "vasti_r",
+      "body": "tibia_r",
+      "unit": true
+    },
+    {
+      "muscle": "gastroc_r",
+      "body": "femur_r",
+      "unit": true
+    },
+    {
+      "muscle": "gastroc_r",
+      "body": "calcn_r",
+      "unit": true
+    },
+    {
+      "muscle": "soleus_r",
+      "body": "tibia_r",
+      "unit": true
+    },
+    {
+      "muscle": "soleus_r",
+      "body": "calcn_r",
+      "unit": true
+    },
+    {
+      "muscle": "tib_ant_r",
+      "body": "tibia_r",
+      "unit": true
+    },
+    {
+      "muscle": "tib_ant_r",
+      "body": "calcn_r",
+      "unit": true
+    },
+    {
+      "muscle": "hamstrings_l",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "hamstrings_l",
+      "body": "tibia_l",
+      "unit": true
+    },
+    {
+      "muscle": "bifemsh_l",
+      "body": "femur_l",
+      "unit": true
+    },
+    {
+      "muscle": "bifemsh_l",
+      "body": "tibia_l",
+      "unit": true
+    },
+    {
+      "muscle": "glut_max_l",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "glut_max_l",
+      "body": "femur_l",
+      "unit": true
+    },
+    {
+      "muscle": "iliopsoas_l",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "iliopsoas_l",
+      "body": "femur_l",
+      "unit": true
+    },
+    {
+      "muscle": "rect_fem_l",
+      "body": "pelvis",
+      "unit": true
+    },
+    {
+      "muscle": "rect_fem_l",
+      "body": "femur_l",
+      "unit": false
+    },
+    {
+      "muscle": "rect_fem_l",
+      "body": "tibia_l",
+      "unit": true
+    },
+    {
+      "muscle": "vasti_l",
+      "body": "femur_l",
+      "unit": true
+    },
+    {
+      "muscle": "vasti_l",
+      "body": "tibia_l",
+      "unit": true
+    },
+    {
+      "muscle": "gastroc_l",
+      "body": "femur_l",
+      "unit": true
+    },
+    {
+      "muscle": "gastroc_l",
+      "body": "calcn_l",
+      "unit": true
+    },
+    {
+      "muscle": "soleus_l",
+      "body": "tibia_l",
+      "unit": true
+    },
+    {
+      "muscle": "soleus_l",
+      "body": "calcn_l",
+      "unit": true
+    },
+    {
+      "muscle": "tib_ant_l",
+      "body": "tibia_l",
+      "unit": true
+    },
+    {
+      "muscle": "tib_ant_l",
+      "body": "calcn_l",
+      "unit": true
+    }
+  ],
+  "topology": {
+    "bodies": [
+      "pelvis",
+      "femur_r",
+      "tibia_r",
+      "talus_r",
+      "calcn_r",
+      "toes_r",
+      "femur_l",
+      "tibia_l",
+      "talus_l",
+      "calcn_l",
+      "toes_l",
+      "torso"
+    ],
+    "joints": [
+      {
+        "name": "ground_pelvis",
+        "type": "CustomJoint",
+        "parent": "ground",
+        "child": "pelvis",
+        "coordinates": [
+          "pelvis_tilt",
+          "pelvis_tx",
+          "pelvis_ty"
+        ]
+      },
+      {
+        "name": "hip_r",
+        "type": "PinJoint",
+        "parent": "pelvis",
+        "child": "femur_r",
+        "coordinates": [
+          "hip_flexion_r"
+        ]
+      },
+      {
+        "name": "knee_r",
+        "type": "CustomJoint",
+        "parent": "femur_r",
+        "child": "tibia_r",
+        "coordinates": [
+          "knee_angle_r"
+        ]
+      },
+      {
+        "name": "ankle_r",
+        "type": "PinJoint",
+        "parent": "tibia_r",
+        "child": "talus_r",
+        "coordinates": [
+          "ankle_angle_r"
+        ]
+      },
+      {
+        "name": "subtalar_r",
+        "type": "WeldJoint",
+        "parent": "talus_r",
+        "child": "calcn_r",
+        "coordinates": []
+      },
+      {
+        "name": "mtp_r",
+        "type": "WeldJoint",
+        "parent": "calcn_r",
+        "child": "toes_r",
+        "coordinates": []
+      },
+      {
+        "name": "hip_l",
+        "type": "PinJoint",
+        "parent": "pelvis",
+        "child": "femur_l",
+        "coordinates": [
+          "hip_flexion_l"
+        ]
+      },
+      {
+        "name": "knee_l",
+        "type": "CustomJoint",
+        "parent": "femur_l",
+        "child": "tibia_l",
+        "coordinates": [
+          "knee_angle_l"
+        ]
+      },
+      {
+        "name": "ankle_l",
+        "type": "PinJoint",
+        "parent": "tibia_l",
+        "child": "talus_l",
+        "coordinates": [
+          "ankle_angle_l"
+        ]
+      },
+      {
+        "name": "subtalar_l",
+        "type": "WeldJoint",
+        "parent": "talus_l",
+        "child": "calcn_l",
+        "coordinates": []
+      },
+      {
+        "name": "mtp_l",
+        "type": "WeldJoint",
+        "parent": "calcn_l",
+        "child": "toes_l",
+        "coordinates": []
+      },
+      {
+        "name": "back",
+        "type": "PinJoint",
+        "parent": "pelvis",
+        "child": "torso",
+        "coordinates": [
+          "lumbar_extension"
+        ]
+      }
+    ]
+  },
   "training": {
     "hidden_layers": 2,
     "hidden_width": 256,
@@ -87,17 +419,33 @@
       0.07208019495010376,
       0.01964627206325531,
       0.29290279746055603
-    ]
+    ],
+    "loa_mfe_deg": [
+      0.034621767699718475,
+      0.009959021583199501,
+      0.08776328712701797
+    ],
+    "loa_median_deg": 0.034621767699718475,
+    "loa_p95_deg": 0.538857102394104,
+    "loa_pairs": 38,
+    "loa_unit_pairs": 36,
+    "loa_n_nan": 0,
+    "loa_unit_median_deg": 0.03224460035562515,
+    "loa_unit_p95_deg": 0.4982694685459137,
+    "loa_resultant_median_error": 0.0004959065117873251,
+    "loa_resultant_p95_error": 0.010671118274331093,
+    "loa_resultant_median_deg": 0.08699391037225723,
+    "loa_resultant_p95_deg": 0.6503210663795471
   },
   "samples": {
     "filename": "samples.npz",
-    "sha256": "eb73a98b35ea6a71e52cf7a9491c607487e78ed4ce1c3685b95d54d37bbfdb0a",
+    "sha256": "39dee6d20de62c592e3c19904d48f6884e749ebe8361ac76359c658399d7236f",
     "seed": 20260721,
     "validation_fraction": 0.15
   },
   "loa": {
     "trained": true,
-    "network": "GroupedLineOfActionNet (per muscle group)",
+    "network": "GroupedLineOfActionNet (per muscle group, per (muscle, body) pair; last-body pairs, other path ends and resultants on separate trunks)",
     "training": {
       "hidden_layers": 2,
       "hidden_width": 256,
@@ -205,25 +553,5 @@
   },
   "created": "2026-08-31",
   "notes": "Built by cornish-mtu-add-model.",
-  "card_version": 1,
-  "line_of_action_frame": [
-    "tibia_r",
-    "tibia_r",
-    "femur_r",
-    "femur_r",
-    "tibia_r",
-    "tibia_r",
-    "calcn_r",
-    "calcn_r",
-    "calcn_r",
-    "tibia_l",
-    "tibia_l",
-    "femur_l",
-    "femur_l",
-    "tibia_l",
-    "tibia_l",
-    "calcn_l",
-    "calcn_l",
-    "calcn_l"
-  ]
+  "card_version": 1
 }
