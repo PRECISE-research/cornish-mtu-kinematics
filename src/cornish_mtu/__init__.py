@@ -50,7 +50,7 @@ from cornish_mtu.surrogate import (
 
 #: Single source of truth for the version. `pyproject.toml` reads it through setuptools'
 #: dynamic-version hook, so the packaged version cannot drift from the importable one.
-__version__ = "1.2.1"
+__version__ = "1.3.0"
 
 __all__ = [
     "__version__",
