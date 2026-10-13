@@ -337,7 +337,9 @@ def restrict_to_coordinates(dataset: dict, keep: list) -> dict:
 
     out = dict(dataset)
     out["coordinates"] = dataset["coordinates"][:, index]
-    out["moment_arms"] = dataset["moment_arms"][:, :, index]
+    # A caller that needs no moment arms (the line of action alone) may have dropped them.
+    if "moment_arms" in dataset:
+        out["moment_arms"] = dataset["moment_arms"][:, :, index]
     out["spanned_mask"] = dataset["spanned_mask"][:, index]
     out["coordinate_names"] = [names[i] for i in index]
     return out

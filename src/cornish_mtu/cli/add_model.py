@@ -270,6 +270,10 @@ def main() -> None:
                       edge_fraction=args.edge_fraction)
         np.savez_compressed(samples_path, **data)
 
+    if args.loa_joints_only:
+        # Nothing below reads a moment arm, and they are the largest array a dataset holds
+        # (1.8 GB of catelli2018's): restricting them would copy them once more.
+        data.pop("moment_arms")
     data = restrict_to_coordinates(data, plan.coordinate_names)
     groups = derive_groups(plan.spanned)
 
@@ -280,6 +284,11 @@ def main() -> None:
     # -- retrofit an existing bundle with its (muscle, joint) crossings -------
     if args.loa_joints_only:
         _train_joints_only(args, bundle, data, spec, samples_path)
+        # The report loads the samples again, moment arms and all: release these first.
+        del data
+        print("writing validation report...")
+        generate_report(args.name)
+        print(f"done (loa-joints-only): {bundle}")
         return
 
     # -- retrofit an existing bundle with just the line-of-action network ----
@@ -399,7 +408,8 @@ def _train_joints_only(args, bundle: str, data: dict, spec, samples_path: str) -
     Groups come from the shipped surrogate and every pair sub-network from the shipped
     `loa.pt`, so nothing a 1.3.0 consumer reads can move: the pair outputs are checked
     `torch.equal` to the base's on the held-out rows, and the per-pair card metrics,
-    recomputed, must equal the ones the card already states -- which it keeps.
+    recomputed, must equal the ones the card already states -- which it keeps. The
+    validation report is the caller's to write, once the samples are released.
 
     "Equal" up to `PAIR_METRIC_RTOL`, not bit for bit, and only because of the CPU: the
     same weights on the same rows give float32 predictions whose last bits depend on how
@@ -417,7 +427,6 @@ def _train_joints_only(args, bundle: str, data: dict, spec, samples_path: str) -
     from cornish_mtu.surrogate import (dataset_crossings, load, load_loa, save_loa,
                                        train_loa_grouped)
     from cornish_mtu.topology import topology_from_spec
-    from cornish_mtu.validation import generate_report
 
     paths = {name: os.path.join(bundle, name)
              for name in ("surrogate.pt", "card.json", "loa.pt")}
@@ -478,9 +487,6 @@ def _train_joints_only(args, bundle: str, data: dict, spec, samples_path: str) -
     card.topology = topology
     card.samples["sha256"] = _sha256(samples_path)
     card.to_json(paths["card.json"])
-    print("writing validation report...")
-    generate_report(args.name)
-    print(f"done (loa-joints-only): {bundle}")
 
 
 if __name__ == "__main__":
