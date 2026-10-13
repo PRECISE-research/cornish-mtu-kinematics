@@ -1,5 +1,183 @@
 # Changelog
 
+## 1.4.0
+
+### Line of action per (muscle, joint)
+
+A joint's contact force is carried by every muscle that crosses the joint. Downstream
+(biospine/ceinms-nn#67) it is `J_j = -Σ_m F_m w_(m,j)`, where `w_(m,j)` is the net force
+muscle m's path applies to everything distal to joint j — the joint's child body and all
+of that body's descendants — per unit of tension, in the child's frame:
+
+    w_(m,j) = Σ over the bodies b below j of R(child ← b) u_(b,m)
+
+The consumer has no kinematics, so the sum and the rotation happen here. Every bundle now
+gives **one vector per (muscle, joint) crossing** beside its (muscle, body) pairs.
+
+- A muscle crosses a joint when its pairs lie both below and above it. A muscle whose
+  path stays on one side contributes nothing there: soleus crosses the ankle and the
+  subtalar joint, not the knee.
+- Segments between two bodies below the joint cancel in the sum, so what remains are the
+  segments that cross the subtree's boundary. A path that crosses once gives that
+  segment's direction, a **unit vector**. A path that crosses more than once — into and
+  out of the patella, or back over a pelvis wrap (Rajagopal-family `glmax1`/`glmax2`) —
+  gives a **resultant**.
+- Where the only body a muscle touches below the joint is the joint's child, the
+  crossing *is* that pair, already in that frame, and is copied from it rather than
+  learned: 88 of rajagopal2016's 136.
+- The subtree follows the model's joints, not the chain a reader expects. The patella is
+  the femur's child beside the tibia, so it is below the hip and the patellofemoral
+  joint, not below the knee.
+
+Checked against OpenSim rather than against itself:
+
+- rotated to ground, what a path pulls below a joint is minus what it pulls above it,
+  the outside taken independently from the per-body vectors: ≤ 1e-9 on rajagopal2016;
+- every crossing whose current path, wrap points included, crosses the boundary once is
+  unit to 1e-12;
+- gasmed_r across the knee is −R(tibia ← femur) u_femur; rectus femoris below the knee
+  and below the patella is exactly its tibia and patella pairs; the ankle's vector is in
+  the talus frame, a body no muscle touches (shown with the subtalar joint unlocked and
+  turned: at Rajagopal's locked angle the talus and calcaneus frames coincide);
+- each bundle's migrated crossings against a full path solve on the scaled model, 200
+  rows over up to eight anthropometries: ≤ 2.4e-7;
+- independently, on a walking trial — 130 poses of a subject whose scale factors fall
+  partly outside the training range — rajagopal2016 gives the same 68 right-leg
+  crossings as a fresh OpenSim subtree sum, unit angles median 0.019° (p95 0.202°,
+  max 0.60°), and the per-joint muscle term −Σ F w, with that trial's muscle forces,
+  is within 2.3 N of OpenSim at every joint (0.15% of peak at worst).
+
+| model | muscles | crossings | unit | served by a pair | learned | unit median (p95) | learned unit median (p95) | resultant error median (p95) | `.loa.cmtu` 2 → 3 |
+|---|---|---|---|---|---|---|---|---|---|
+| `rajagopal2016` | 80 | 136 | 125 | 88 | 48 | 0.009° (0.183°) | 0.005° (0.024°) | 0.0011 (0.0174) | 9.1 → 10.9 MB |
+| `arms_wrist_hand` | 43 | 199 | 188 | 51 | 148 | 0.022° (0.184°) | 0.029° (0.202°) | 0.0023 (0.0114) | 16.8 → 22.0 MB |
+| `arm26` | 6 | 9 | 8 | 6 | 3 | 0.075° (1.221°) | 0.171° (3.053°) | 0.0116 (0.0539) | 1.4 → 1.7 MB |
+| `gait2392` | 92 | 142 | 142 | 92 | 50 | 0.052° (0.416°) | 0.035° (0.120°) | — | 9.1 → 11.5 MB |
+| `laiuhlrich2022_acl` | 80 | 214 | 191 | 88 | 126 | 0.038° (0.240°) | 0.033° (0.191°) | 0.0039 (0.0248) | 10.3 → 13.5 MB |
+| `catelli2018` | 80 | 136 | 124 | 88 | 48 | 0.016° (0.496°) | 0.007° (0.173°) | 0.0024 (0.0199) | 9.1 → 10.9 MB |
+| `gait10dof18musc` | 18 | 30 | 30 | 18 | 12 | 0.029° (0.353°) | 0.023° (0.181°) | — | 6.0 → 7.6 MB |
+
+Unit and resultant are scored as the pairs are: unit crossings by angle, resultants by
+|v̂ − v| in units of muscle tension. A crossing served by a pair repeats that pair's error;
+"learned unit" is the crossings the new sub-networks fit, to be read against the unit
+pairs' median: 0.022° (rajagopal2016), 0.010° (arms_wrist_hand), 0.089° (arm26), 0.079°
+(gait2392), 0.047° (laiuhlrich2022_acl), 0.050° (catelli2018) and 0.032°
+(gait10dof18musc). The last column is each bundle's line-of-action file, format 2 (the
+pairs) against format 3 (pairs and crossings).
+
+**The pairs did not move.** On every bundle the pair sub-networks are 1.3.0's, copied and
+frozen: the pair outputs are `torch.equal` to 1.3.0's on every sample, the format-2
+export is byte for byte 1.3.0's, and the per-pair card metrics recompute bit for bit.
+Nothing a 1.3.0 consumer reads has changed.
+
+### The `--joints-only` migration
+
+Each bundle's samples were migrated rather than re-sampled, and no path was re-solved:
+`cornish-mtu-sample --joints-only` poses the UNSCALED model at the stored rows (assembly
+and position only) and rotates the stored pairs into each crossed joint's child frame.
+That is exact because the rotation between two bodies does not depend on the
+anthropometry: scaling moves frames without turning them, and every bundle's constraints
+are coordinate couplers, which drive the dependent coordinates the same way at any scale.
+The live check above holds it to that. Lengths, moment arms and pairs are untouched, and a
+crossing a pair serves is not stored again (`load_dataset` rebuilds it from the pair).
+
+A crossing whose joint moves with a coordinate its muscle does not span could not be
+learned by the muscle's group, and is refused; none was.
+
+### The line-of-action network: a fourth sub-network
+
+The learned crossings get one more sub-network in each group that has any (`PART_JOINT`),
+over the group's own coordinates, all 2×256 as before. A crossed joint's vector moves only
+with joints the muscle crosses, all inside its span, so the grouping carries over. It is
+built after the three pair parts and shares nothing with them, so adding it changes no
+pair output; `cornish-mtu-add-model --loa-joints-only` trained only it, beside a frozen
+copy of each bundle's 1.3.0 network, with that network's own training configuration.
+
+The learned unit crossings are as accurate as the unit pairs, or more, on five bundles.
+On two they are not: arm26, 0.171° against the unit pairs' 0.089° (1.9×, over three
+shoulder crossings), and arms_wrist_hand, 0.029° against 0.010° (3.0×, where 148 of 199
+crossings are learned — finger tendons touching several bones below a joint). Both are
+past the 1.5× at which giving the learned crossings more than one sub-network per group,
+as the pairs have, would be the next thing to measure. It has not been.
+
+The cost is the extra sub-networks: rajagopal2016's `.loa.cmtu` grows from 9.1 to 10.9 MB
+(the table gives every bundle), and one pose through `LineOfActionModel` without Eigen
+from 1.28 to 1.55 ms (+21%; one pinned core, p99 1.44 → 1.77 ms). In Python `forward()`,
+the pairs, costs what it did; `forward_all`, pairs and crossings from one pass, is 4.33 ms
+against 3.44 ms for the pairs alone, one pose on one thread.
+
+### Joint transforms in the topology
+
+`card.json` `topology` names each joint's parent and child; it now also carries what
+places one relative to the other, so the skeleton can be posed from the card alone. Each
+joint gains its `parent_offset` and `child_offset` frames and, for a CustomJoint, its
+`spatial_transform` with the functions that drive it; the topology gains every coordinate
+(locked and constraint-driven included), every constraint, and `conventions`: body-fixed
+XYZ offset orientations, PinJoint about z, UniversalJoint about X then the new Y,
+WeldJoint the identity, all of it the generic unscaled model's. NaN becomes `null`, so
+the card stays strict JSON. `cornish_mtu.topology.topology_specs` rebuilds the
+`opensim.spec` dataclasses; a test holds every card's topology to the parsed `.osim`.
+ceinms-nn does not use these.
+
+### Found along the way
+
+- **Float32 on the CPU changes its last bits with the thread count.** The same weights
+  on the same rows give per-pair metrics bit-identical to the card at 4 threads and up to
+  2.8e-6 relative off at 1 or 32, matrix products being split differently.
+  `--loa-joints-only` therefore checks the recomputed pair metrics to 1e-5 and keeps the
+  card's own values; every bundle here was retrained at `OMP_NUM_THREADS=4` and matched
+  bit for bit.
+- **Assembly dominates a migration, and BLAS threads do not help it.** 12.7 ms per pose
+  on rajagopal2016, no faster on four BLAS threads than on one. With a BLAS thread per
+  core in each worker, `--jobs 8` on a 32-core machine ran each worker at ~390% CPU and
+  finished no task in 4.5 minutes; the workers now run one BLAS thread each.
+
+### Interfaces
+
+- `MtuModel.line_of_action_by_joint(q, scales)` → `(n_crossings, 3)`, each crossing in
+  its joint's child frame, with `joint_crossings`, `joint_crossing_unit`,
+  `joint_crossing_body`, `n_joint_crossings` and `has_line_of_action_by_joint`;
+  `ValueError` for a network without crossings. `MtuResult.line_of_action_by_joint[muscle]
+  [joint]` and `line_of_action_joint_array`, on `MtuBatchResult` too.
+- `GroupedLineOfActionNet` takes `crossings` and `joints`; `forward()` is unchanged (the
+  pairs), `forward_all()` gives pairs and crossings from one pass, `forward_joints()` the
+  crossings. `train_loa_grouped(..., joints=True, base=...)`.
+- `opensim.reference.line_of_action_by_joint`, `express_by_joint` and
+  `line_of_action_by_body_and_joint` (both from one path solve); `cornish_mtu.topology`
+  (`joint_subtrees`, `joint_crossings`, `topology_from_spec`, `topology_specs`).
+- Samples carry `joint_crossings`, `joint_crossing_unit`, `joint_crossing_pair` (−1 when
+  learned), `line_of_action_by_joint_learned` and `topology`; `load_dataset` rebuilds the
+  full `line_of_action_by_joint`.
+- `card.json` gains `joint_crossings` — `{muscle, joint, body, unit, pair}`, `pair` −1 when
+  learned, in the C++ crossing order — the `loa_joint_*` metrics, and the transforms in
+  `topology`.
+- **`.loa.cmtu` format 3** adds `n_joints` and `n_crossings` to the header and, after the
+  pair table, each crossing's muscle, joint index into `card.json` `topology.joints`,
+  unit flag and serving pair (−1 when learned). Group outputs below `n_pairs` are pairs;
+  the rest are learned crossings, at `n_pairs + c`. `LineOfActionModel` reads formats 1–3:
+  `line_of_action()` is the pairs as before, `line_of_action_by_joint()` the crossings,
+  with `joint_count()`, `joint_crossing_count()` and the bounds-checked
+  `joint_crossing_muscle`, `_joint`, `_is_unit` and `_pair(i)`; only unit outputs are
+  normalised, and a crossing a pair serves is copied from it.
+- CLI: `cornish-mtu-sample --joints-only`, `cornish-mtu-add-model --loa-joints-only`,
+  `cornish-mtu-export-cpp --loa-format 2` (the pairs-only file, byte for byte 1.3.0's).
+
+### Testing
+
+The OpenSim-gated tests need every native submodule of the `pyopensim` wheel, `analyses`
+and `tools` included, which link against `libopenblas.so.0` and `libgfortran.so.5`. On a
+system with neither, every OpenSim-backed module skips as "OpenSim not available"; a
+directory holding the two libraries (an OpenBLAS install's `lib/`, or symlinks to one) on
+`LD_LIBRARY_PATH` before Python starts makes them run.
+
+**For ceinms-nn**: re-vendoring the crossings needs a format-3 reader (a format-2 reader
+stops at the version), the crossing list written from `card.json` `joint_crossings` (the joint
+named through `topology.joints`), and, per joint, `J_j = -Σ_m F_m w_(m,j)` over that
+joint's crossings — the muscle-borne force on the joint's CHILD, in the child's frame. A
+crossing a pair serves comes copied in the file; nothing needs to know which. A
+resultant crossing is not a unit vector, and must not be normalised.
+`cornish-mtu-export-cpp --loa-format 2` still writes the pairs-only file.
+
 ## 1.3.0
 
 ### Line of action per (muscle, body) pair
