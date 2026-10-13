@@ -5,7 +5,8 @@ models.
 
 Given generalized joint coordinates, and optionally anthropometric scale factors,
 `cornish-mtu` returns the musculotendon length, moment arm and line of action of every
-muscle in a model, the line of action on every body a muscle loads. It replaces OpenSim's `GeometryPath` evaluation with a compact neural
+muscle in a model: the line of action on every body a muscle loads, and below every joint
+it crosses. It replaces OpenSim's `GeometryPath` evaluation with a compact neural
 network: differentiable (PyTorch), no OpenSim at inference time, and ~70x faster than
 OpenSim over a trial. A header-only C++ kernel evaluates one pose in 0.09 ms on the
 real-time tier, for closed-loop use.
@@ -52,6 +53,7 @@ lmt  = model.length(q)                  # (n_muscles,)
 arms = model.moment_arms(q)             # (n_muscles, n_coordinates)
 loa  = model.line_of_action(q)          # (n_muscles, 3), on the body each path ends on
 pull = model.line_of_action_by_pair(q)  # (n_pairs, 3), every (muscle, body) pair
+across = model.line_of_action_by_joint(q)  # (n_crossings, 3), every (muscle, joint) crossing
 lmt, arms = model.kinematics(q)         # both from one forward pass
 
 # Anthropometry is the second argument, in scale_segment_names order.
@@ -74,6 +76,7 @@ result.length["recfem_r"]                        # metres
 result.moment_arm["recfem_r"]["knee_angle_r"]    # metres
 result.lengthening_speed["recfem_r"]             # m/s
 result.line_of_action_by_body["gasmed_r"]["femur_r"]   # pull on the femur, femur frame
+result.line_of_action_by_joint["gasmed_r"]["walker_knee_r"]  # below the knee, tibia frame
 result.length_array                              # same as model.length(q)
 
 model.surrogate    # the differentiable torch module
@@ -125,8 +128,41 @@ path. Look them up by name: another bundle orders them differently.
 `line_of_action(q)` is each muscle's pair on the body its path ends on (named in
 `card.line_of_action_frame`), as a unit direction.
 
-`model.topology` lists the source model's bodies and its joints, with parent and child
-bodies and coordinates, so a body can be placed relative to a joint without the `.osim`.
+### Per joint
+
+A joint's contact force needs, for each muscle crossing the joint, the force its path
+applies to everything below it: the joint's child body and all of that body's
+descendants. `line_of_action_by_joint` gives one vector per (muscle, joint) crossing, per
+unit of tension, in the frame of the joint's child body:
+
+    w_(m,j) = sum over the bodies b below j of R(child <- b) u_(b,m)
+
+so the muscle-borne part of joint j's contact force, on the child and in its frame, is
+`J_j = -sum_m F_m w_(m,j)` over the crossings on j.
+
+```python
+model.joint_crossings         # (('addbrev_r', 'hip_r'), ..., ('gasmed_r', 'walker_knee_r'), ...)
+model.joint_crossing_body     # ('femur_r', ..., 'tibia_r', ...): the frame of each
+model.joint_crossing_unit     # (True, ...)
+```
+
+A muscle crosses a joint when its (muscle, body) pairs lie both below it and above it; a
+muscle whose path stays on one side contributes nothing there, its tension being internal
+to that side. Below the joint only the segments that cross into or out of the subtree
+survive the sum, so a path crossing once gives a **unit vector** (that segment's
+direction) and one crossing more than once -- into and out of the patella, or back over
+a wrap -- a **resultant**. Where the only body a muscle touches below the joint is the
+child itself the crossing *is* that pair, and is copied from it rather than learned
+(`card.joint_crossings` gives the pair). The subtree follows the model's joints, not
+anatomy: the patella is the femur's child beside the tibia, so it is below the hip but not
+below the knee.
+
+`model.topology` lists the source model's bodies, its joints with parent and child bodies,
+coordinates and transforms (offset frames, and a CustomJoint's spatial transform with its
+functions), and its coordinates and constraints, so a body can be placed relative to a
+joint without the `.osim`. `cornish_mtu.topology.topology_specs` rebuilds them as
+dataclasses; they are the generic model's, and `topology["conventions"]` says how to read
+them.
 
 ## OpenSim interoperability
 
@@ -184,7 +220,7 @@ Every model ships a report at `models/<name>/validation.md`:
 
 - Aggregate accuracy on held-out samples: predicted-vs-OpenSim scatter for length and
   moment arm, per-muscle error, error distributions, and line-of-action error per
-  muscle and per (muscle, body) pair.
+  muscle, per (muscle, body) pair and per (muscle, joint) crossing.
   Computed from cached data, no OpenSim required.
 - Per-muscle length vs. coordinate: the surrogate overlaid on a live OpenSim
   range-of-motion sweep, one panel per coordinate the muscle spans.
@@ -258,8 +294,10 @@ cornish-mtu-export-cpp rajagopal2016 --variant fast --out rajagopal2016_fast.cmt
 
 A bundle that ships a line-of-action network (`loa.pt`) also gets a `.loa.cmtu` alongside
 the `.cmtu` above, written by `write_loa_weights` in the same self-describing layout
-(`cornish_mtu/cpp_export.py`). A per-pair network writes format 2, which adds the pair
-table; a per-muscle network still writes format 1.
+(`cornish_mtu/cpp_export.py`). A network with (muscle, joint) crossings writes format 3,
+which adds the crossing table; `--loa-format 2` leaves the crossings out, byte for byte
+the pairs-only file. A per-pair network without crossings writes format 2, and a
+per-muscle network format 1.
 
 ```cpp
 #include "cornish_mtu.hpp"
@@ -290,11 +328,19 @@ std::span<const float> pull = loa_model.line_of_action();  // pairs x 3, row-maj
 std::size_t pair = 0;
 std::size_t muscle = loa_model.pair_muscle(pair);         // index into muscle_names
 bool unit = loa_model.pair_is_unit(pair);                 // a path end
+
+// format 3: one 3-vector per (muscle, joint) crossing, in the joint's child frame
+std::span<const float> across = loa_model.line_of_action_by_joint();  // crossings x 3
+std::size_t crossing = 0;
+std::size_t joint = loa_model.joint_crossing_joint(crossing);  // index into topology.joints
+std::int32_t source = loa_model.joint_crossing_pair(crossing); // the pair it is, or -1
 ```
 
 Which body each pair is on is not a per-pose quantity, so it is not in this file. Read it
 from the bundle's `card.json` `line_of_action_pairs`, positional with `pair_count()`. A
 format-1 file has one unit pair per muscle, on the body named in `line_of_action_frame`.
+Crossings are named likewise by `card.json` `joint_crossings`, positional with
+`joint_crossing_count()`, and the joint index is positional in `topology.joints`.
 
 Requires C++20 for `std::span`. Eigen is header-only and worth about 2.5x with a tighter
 p99; the fallback needs no dependencies:
@@ -379,7 +425,8 @@ spanning the same coordinates, with a length head from which the moment arm is
 differentiated. The line of action is a separate network with the same grouping and one
 output per (muscle, body) pair. Within each group, the muscles' last-body pairs, their
 other path ends and the resultants each get their own sub-network: sharing one cost the
-per-muscle direction accuracy it always had. Training uses a median/MAD scale
+per-muscle direction accuracy it always had. The (muscle, joint) crossings a pair does not
+serve get a fourth, which shares nothing with the pairs. Training uses a median/MAD scale
 and a Huber loss (`SurrogateConfig.robust_scaling`, `huber_delta`), because sampling a
 full range of motion produces anatomically impossible poses whose extreme lengths would
 otherwise dominate a least-squares objective. Those samples are down-weighted, not
@@ -394,9 +441,9 @@ with the count reported rather than absorbed.
 | `cornish-mtu-analyze` | Compute lengths and moment arms from a `.mot`, write MuscleAnalysis `.sto` |
 | `cornish-mtu-validate` | Regenerate a model's validation report |
 | `cornish-mtu-add-model` | Build a new bundle from an `.osim` |
-| `cornish-mtu-sample` | Sample musculotendon kinematics from OpenSim, or refill a dataset's line of action (`--line-of-action-only`) |
+| `cornish-mtu-sample` | Sample musculotendon kinematics from OpenSim, refill a dataset's line of action (`--line-of-action-only`), or add its (muscle, joint) crossings (`--joints-only`) |
 | `cornish-mtu-train` | Train the grouped surrogate from sampled data |
-| `cornish-mtu-export-cpp` | Write a model's weights for the C++ kernel (`.cmtu`) |
+| `cornish-mtu-export-cpp` | Write a model's weights for the C++ kernel (`.cmtu`, and `.loa.cmtu` for the line of action) |
 | `cornish-mtu-fetch-model` | Fetch a reference `.osim` into its bundle (they are not committed) |
 | `cornish-mtu-audit` | Classify a muscle path's wrapping transitions over a coordinate |
 | `cornish-mtu-train-single` | Train one network over all muscles, instead of per group |
@@ -409,7 +456,13 @@ pytest tests/test_surrogate.py -q   # core checks: torch only, no OpenSim, no da
 pytest -q                           # full suite
 ```
 
-Tests needing OpenSim or the LFS-backed data skip when those are absent. The C++
+Tests needing OpenSim or the LFS-backed data skip when those are absent. With the
+`pyopensim` wheel, OpenSim counts as present only when all of its native submodules load,
+`analyses` and `tools` included, and those link against `libopenblas.so.0` and
+`libgfortran.so.5`. Where the system has neither, every OpenSim-backed module skips
+(`-rs` lists them as "OpenSim not available"); putting a directory that holds the two
+libraries on `LD_LIBRARY_PATH` before Python starts -- an OpenBLAS install's `lib/`, or one
+of symlinks to them -- makes those tests run. The C++
 conformance tests compile `cpp/cornish_mtu.hpp` and check it against the Python model;
 they need a C++ compiler and cover the Eigen build only when Eigen is found (set
 `EIGEN_ROOT`). Two tests are marked `xfail`. They assert on the worst case of a swept
