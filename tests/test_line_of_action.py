@@ -23,6 +23,7 @@ Engine-free and synthetic: no OpenSim, no data files.
 """
 
 import functools
+import json
 
 import numpy as np
 import pytest
@@ -275,3 +276,50 @@ def test_the_last_body_pairs_train_exactly_as_the_per_muscle_network_did():
         before = per_muscle(q, s).numpy()
         after = per_pair(q, s).numpy()[:, last]
     assert np.abs(after - before).max() < 1e-6
+
+
+# -- the dataset's crossing axis -----------------------------------------------------------
+
+
+def _write_dataset(path, data, joints=True):
+    arrays = {key: np.asarray(value) for key, value in data.items()}
+    arrays["line_of_action_pairs"] = np.array(PAIRS)
+    arrays["line_of_action_frame"] = np.array(["b2", "b3"])
+    arrays.pop("line_of_action")
+    if joints:
+        rng = np.random.default_rng(1)
+        arrays["joint_crossings"] = np.array([["m0", "j0"], ["m0", "j1"], ["m1", "j2"]])
+        arrays["joint_crossing_unit"] = np.array([True, False, True])
+        arrays["joint_crossing_pair"] = np.array([-1, 1, -1], dtype=np.int32)
+        arrays["line_of_action_by_joint_learned"] = rng.standard_normal(
+            (len(data["lmt"]), 2, 3)).astype("float32")
+        arrays["topology"] = np.array(json.dumps({"bodies": [], "joints": []}))
+    np.savez(path, **arrays)
+    return arrays
+
+
+def test_load_dataset_rebuilds_the_crossings_a_pair_serves(tmp_path):
+    """Only learned crossings are stored; one a pair serves comes back as that pair."""
+    from cornish_mtu.surrogate import load_dataset
+
+    path = str(tmp_path / "samples.npz")
+    arrays = _write_dataset(path, _pair_dataset(n=20))
+    loaded = load_dataset(path)
+    by_joint = loaded["line_of_action_by_joint"]
+    assert loaded["joint_crossings"] == [("m0", "j0"), ("m0", "j1"), ("m1", "j2")]
+    assert by_joint.shape == (20, 3, 3)
+    learned = arrays["line_of_action_by_joint_learned"]
+    assert np.array_equal(by_joint[:, 0], learned[:, 0])
+    assert np.array_equal(by_joint[:, 1], arrays["line_of_action_by_pair"][:, 1])
+    assert np.array_equal(by_joint[:, 2], learned[:, 1])
+    assert loaded["topology"] == {"bodies": [], "joints": []}
+
+
+def test_a_dataset_without_crossings_loads_with_none(tmp_path):
+    from cornish_mtu.surrogate import load_dataset
+
+    path = str(tmp_path / "samples.npz")
+    _write_dataset(path, _pair_dataset(n=20), joints=False)
+    loaded = load_dataset(path)
+    assert loaded["joint_crossings"] == []
+    assert loaded["line_of_action_by_joint"].shape == (20, 0, 3)

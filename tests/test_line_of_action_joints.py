@@ -22,7 +22,7 @@ import json
 import numpy as np
 import pytest
 
-from _paths import CARD, MODEL, have, opensim_or_skip  # noqa: E402
+from _paths import CARD, MODEL, SAMPLES, have, opensim_or_skip  # noqa: E402
 
 osim = opensim_or_skip()
 
@@ -286,3 +286,132 @@ def test_rotations_into_a_childs_frame_do_not_depend_on_the_anthropometry(card):
         for key, matrix in rotations[0].items():
             worst = max(worst, float(np.abs(matrix - rotations[1][key]).max()))
     assert worst < 1e-10, f"scaling changed a rotation by {worst:.2e}"
+
+
+# -- settling the crossing axis ----------------------------------------------------------
+#
+# Synthetic: one muscle m on a chain ground -> a -> b -> c -> d, its path a -> b -> c, with
+# d a candidate body (say a wrap) the path never reaches. With d, the crossings are j1
+# (below it b, c, d), j2 (c, d) and j3 (d alone, its child: a pair); once d is dropped, j3
+# has nothing inside and j2 has only its child c, so it becomes c's pair.
+
+CHAIN = {"bodies": ["a", "b", "c", "d"],
+         "joints": [{"name": "j0", "parent": "ground", "child": "a", "coordinates": []},
+                    {"name": "j1", "parent": "a", "child": "b", "coordinates": []},
+                    {"name": "j2", "parent": "b", "child": "c", "coordinates": []},
+                    {"name": "j3", "parent": "c", "child": "d", "coordinates": []}]}
+CANDIDATES = [("m", "a"), ("m", "b"), ("m", "c"), ("m", "d")]
+
+
+def _settled(rows, crossing_rows):
+    """`rows`: per row {body: vector}; `crossing_rows`: per row the candidate crossings'
+    vectors, in `joint_crossings(CANDIDATES)` order (j1, j2, j3)."""
+    from cornish_mtu.sampling import _finalise_joints, _finalise_pairs, _PairRecorder
+
+    recorder = _PairRecorder(CANDIDATES)
+    by_pair = np.zeros((len(rows), len(CANDIDATES), 3), dtype=np.float32)
+    for k, row in enumerate(rows):
+        recorder.record("m", row, by_pair[k])
+    loa = _finalise_pairs(by_pair, recorder, ends=[True, False, True, False],
+                          muscle_names=["m"])
+    candidates = joint_crossings(CANDIDATES, CHAIN, ["m"])
+    assert [c["joint"] for c in candidates] == ["j1", "j2", "j3"]
+    by_joint = np.asarray(crossing_rows, dtype=np.float32)
+    return loa, _finalise_joints(by_joint, candidates, loa, CHAIN, ["m"])
+
+
+def _chain_rows(n=4):
+    """Per row, the pairs of a path a -> b -> c and, consistently, the candidate crossings:
+    j1 = b + c, j2 = c, j3 = nothing (d is never reached)."""
+    x, half = np.array([1.0, 0, 0]), np.array([0.3, 0.4, 0])
+    rows = [{"a": x, "b": half, "c": -x - half} for _ in range(n)]
+    crossings = [[row["b"] + row["c"], row["c"], np.zeros(3)] for row in rows]
+    return rows, crossings
+
+
+def test_a_crossing_only_a_dropped_candidate_made_goes_and_its_neighbour_becomes_a_pair():
+    rows, crossings = _chain_rows()
+    loa, joints = _settled(rows, crossings)
+    pairs = [tuple(p) for p in loa["line_of_action_pairs"]]
+    assert ("m", "d") not in pairs
+    assert [tuple(c) for c in joints["joint_crossings"]] == [("m", "j1"), ("m", "j2")]
+    assert list(joints["joint_crossing_pair"]) == [-1, pairs.index(("m", "c"))]
+    assert joints["line_of_action_by_joint_learned"].shape == (len(rows), 1, 3)
+    assert json.loads(str(joints["topology"])) == CHAIN
+
+
+def test_a_learned_crossing_is_nan_where_any_of_its_muscles_pairs_is():
+    """A failed solve at one end of the path (a zero vector there, NaN once settled) makes
+    the whole path unknown, so the learned crossing is unknown on that row too; the
+    crossing served by a pair stays exactly its pair."""
+    rows, crossings = _chain_rows()
+    rows[1] = dict(rows[1], a=np.zeros(3))
+    loa, joints = _settled(rows, crossings)
+    learned = joints["line_of_action_by_joint_learned"][:, 0]
+    assert np.isnan(learned[1]).all()
+    assert np.isfinite(np.delete(learned, 1, axis=0)).all()
+
+
+def test_a_crossing_served_by_a_pair_must_be_that_pair():
+    rows, crossings = _chain_rows()
+    crossings[2][1] = crossings[2][1] + 1e-3
+    with pytest.raises(RuntimeError, match="not that pair's"):
+        _settled(rows, crossings)
+
+
+def test_a_learned_crossing_is_unit_only_if_every_sample_is():
+    rows, crossings = _chain_rows()
+    for crossing in crossings:
+        crossing[0] = np.array([0.0, 0.0, 1.0])
+    _loa, joints = _settled(rows, crossings)
+    assert list(joints["joint_crossing_unit"]) == [True, False]   # j2 is c's resultant pair
+    crossings[3][0] = np.array([0.0, 0.0, 1.5])                    # leaves and comes back
+    _loa, joints = _settled(rows, crossings)
+    assert not joints["joint_crossing_unit"][0]
+
+
+# -- the migration ------------------------------------------------------------------------
+
+
+@pytest.mark.skipif(not have(SAMPLES), reason="no samples (git-lfs pull)")
+def test_the_migration_reproduces_a_full_path_solve_on_the_scaled_model(card):
+    """`--joints-only` rotates STORED pairs on the posed UNSCALED model; here that is held
+    to `line_of_action_by_joint` re-solved on each row's own scaled model."""
+    from cornish_mtu.sampling import _scale_set, build_plan, recompute_joints
+
+    plan = build_plan(MODEL)
+    with np.load(SAMPLES) as raw:
+        scales = raw["scale_factors"]
+        draws, inverse = np.unique(scales, axis=0, return_inverse=True)
+        inverse = np.asarray(inverse).ravel()
+        rows = np.concatenate([np.flatnonzero(inverse == d)[:6] for d in (0, 1)])
+        keys = ("coordinates", "scale_factors", "lmt", "line_of_action_by_pair")
+        data = {key: raw[key][rows] for key in keys}
+        for key in ("muscle_names", "coordinate_names", "scaled_segments",
+                    "line_of_action_pairs", "line_of_action_pair_unit"):
+            data[key] = raw[key]
+    migrated = recompute_joints(MODEL, data, plan, progress=False, live_rows=12)
+
+    crossings = [tuple(c) for c in migrated["joint_crossings"]]
+    pairs = [tuple(p) for p in data["line_of_action_pairs"]]
+    assert crossings == [(c["muscle"], c["joint"]) for c in joint_crossings(
+        pairs, card["topology"], card["muscle_names"])]
+    learned = [c for c, p in zip(crossings, migrated["joint_crossing_pair"]) if p < 0]
+    values = migrated["line_of_action_by_joint_learned"]
+
+    worst = 0.0
+    for d_index in (0, 1):
+        model = osim.Model(MODEL)
+        state = model.initSystem()
+        assert model.scale(state, _scale_set(plan, draws[d_index]), True, -1.0)
+        state = model.initSystem()
+        frames = joint_frames(model, card["topology"])
+        for k in np.flatnonzero(inverse[rows] == d_index)[:3]:
+            for name, value in zip(data["coordinate_names"], data["coordinates"][k]):
+                model.getCoordinateSet().get(str(name)).setValue(state, float(value), False)
+            model.assemble(state)
+            model.realizePosition(state)
+            for c, (muscle, joint) in enumerate(learned):
+                live = _by_joint(model, state, frames, muscle, [joint])[joint]
+                worst = max(worst, float(np.abs(live - values[k, c]).max()))
+    assert worst < 1e-3, f"migrated crossings differ from a live solve by {worst:.2e}"

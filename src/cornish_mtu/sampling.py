@@ -22,10 +22,15 @@ CLI (also installed as the `cornish-mtu-sample` console script):
     # refill an existing dataset's line of action per (muscle, body) pair
     python -m cornish_mtu.sampling models/rajagopal2016/Rajagopal2016.osim \\
         --line-of-action-only --samples models/rajagopal2016/samples.npz --jobs 16
+
+    # add the line of action per (muscle, joint) to a dataset that has its pairs
+    python -m cornish_mtu.sampling models/rajagopal2016/Rajagopal2016.osim \\
+        --joints-only --samples models/rajagopal2016/samples.npz --jobs 8
 """
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 import time as _time
@@ -416,12 +421,25 @@ def build_plan(model_path: str,
 # The line-of-action definition lives in cornish_mtu.opensim.reference (it is also
 # what the validation sweeps use); imported here so sampling and validation share one
 # definition rather than two copies that could drift.
-from cornish_mtu.opensim.reference import line_of_action_by_body  # noqa: E402
+from cornish_mtu.opensim.reference import (  # noqa: E402
+    express_by_joint,
+    joint_frames,
+    line_of_action_by_body,
+    line_of_action_by_body_and_joint,
+    line_of_action_by_joint,
+)
+from cornish_mtu.topology import joint_crossings, topology_from_spec  # noqa: E402
 
 #: How far from 1 an end pair's magnitude may stray and still count as a unit vector. An
 #: end pair is a single segment end, unit by construction to float64 roundoff; this only
 #: has to absorb the float32 the samples are stored in.
 UNIT_TOLERANCE = 1e-4
+
+
+def _always_unit(norms: np.ndarray) -> bool:
+    """True when every finite sample of one vector's magnitude is 1 to `UNIT_TOLERANCE`."""
+    finite = norms[np.isfinite(norms)]
+    return bool(finite.size > 0 and np.all(np.abs(finite - 1.0) <= UNIT_TOLERANCE))
 
 
 def _report_non_finite_array(label: str, array: np.ndarray, axis: tuple, names) -> None:
@@ -574,7 +592,7 @@ def _finalise_pairs(by_pair: np.ndarray, recorder: _PairRecorder, ends: list,
     unit = []
     for p, is_end in enumerate(ends):
         finite = norms[:, p][np.isfinite(norms[:, p])]
-        ok = is_end and finite.size > 0 and np.all(np.abs(finite - 1.0) <= UNIT_TOLERANCE)
+        ok = is_end and _always_unit(norms[:, p])
         if is_end and not ok:
             muscle, body = pairs[p]
             reentered = int(np.count_nonzero(np.abs(finite - 1.0) > UNIT_TOLERANCE))
@@ -618,6 +636,141 @@ def _finalise_pairs(by_pair: np.ndarray, recorder: _PairRecorder, ends: list,
     }
 
 
+def _coupled_coordinates(spec) -> dict:
+    """``{dependent: [independent, ...]}`` from the model's coordinate couplers -- the
+    patella's `knee_angle_r_beta` is a function of `knee_angle_r`."""
+    return {c.dependent_coordinate: list(c.independent_coordinates)
+            for c in spec.constraints if c.dependent_coordinate}
+
+
+def _muscle_joint_columns(crossings, muscle_names) -> dict:
+    """``{muscle: [(column, joint), ...]}``: where each muscle's crossings go on the axis."""
+    columns: dict[str, list] = {str(m): [] for m in muscle_names}
+    for k, crossing in enumerate(crossings):
+        columns[crossing["muscle"]].append((k, crossing["joint"]))
+    return columns
+
+
+def _joint_tables(model, topology, crossings, muscle_names) -> dict:
+    """Per muscle, the ``{joint: (child frame, bodies)}`` `line_of_action_by_joint` takes
+    and the columns its answer goes in, built once per (scaled) model."""
+    frames = joint_frames(model, topology, {c["joint"] for c in crossings})
+    return {muscle: ({joint: frames[joint] for _k, joint in columns}, columns)
+            for muscle, columns in _muscle_joint_columns(crossings, muscle_names).items()}
+
+
+def _record_path(recorder, muscle, path, state, ground, table, pair_row, joint_row) -> None:
+    """One path solve, written into both axes: its pairs, and its joint crossings."""
+    joints, columns = table
+    if joints:
+        by_body, by_joint = line_of_action_by_body_and_joint(path, state, ground, joints)
+        for column, joint in columns:
+            joint_row[column] = by_joint[joint]
+    else:
+        by_body = line_of_action_by_body(path, state, ground)
+    recorder.record(muscle, by_body, pair_row)
+
+
+def _finalise_joints(by_joint: np.ndarray, candidates: list, loa: dict, topology: dict,
+                     muscle_names: list) -> dict:
+    """Settle the (muscle, joint) axis once the pair axis is settled (`_finalise_pairs`).
+
+    `by_joint` was filled for the crossings the CANDIDATE pairs imply. Then:
+
+    * A crossing is kept only if it still crosses with the pairs that were kept: a
+      candidate body the path never reached may have been all it had on one side.
+    * A crossing whose only body inside is the joint's child IS that body's pair
+      (`topology.joint_crossings`). It is asserted equal to the pair, bit for bit, wherever
+      the pair has a value, and takes the pair's unit flag; it is not stored again, so it
+      is NaN exactly where its pair is.
+    * Every other crossing is learned. On a row where any of its muscle's pairs is NaN --
+      a failed wrap solve, or a re-posed path that took another branch
+      (`_drop_diverged`) -- it is NaN too: a sum over the same path, and one unknown term
+      makes it unknown. It is UNIT by the same rule as a path end: every finite sample
+      within `UNIT_TOLERANCE` of 1. One segment crossing the subtree's boundary always
+      is; a path that leaves and comes back (`glmax1`/`glmax2` over a pelvis wrap, at
+      the hip) is a resultant.
+    """
+    pairs = [(str(m), str(b)) for m, b in loa["line_of_action_pairs"]]
+    by_pair = loa["line_of_action_by_pair"]
+    pair_unit = np.asarray(loa["line_of_action_pair_unit"], dtype=bool)
+    column = {(c["muscle"], c["joint"]): k for k, c in enumerate(candidates)}
+    final = joint_crossings(pairs, topology, muscle_names)
+    values = by_joint[:, [column[(c["muscle"], c["joint"])] for c in final]]
+    values = values.astype(np.float32, copy=True)
+
+    pair_muscle = np.array([m for m, _b in pairs])
+    unknown: dict[str, np.ndarray] = {}
+    unit = []
+    for k, crossing in enumerate(final):
+        if crossing["pair"] is not None:
+            pair = by_pair[:, crossing["pair"]]
+            known = np.isfinite(pair).all(-1)
+            if not np.array_equal(values[known, k], pair[known]):
+                raise RuntimeError(f"{crossing['muscle']} across {crossing['joint']} "
+                                   f"touches only {crossing['body']} below it, but its "
+                                   f"vector is not that pair's: the subtree sum is not the "
+                                   f"per-body sum")
+            unit.append(bool(pair_unit[crossing["pair"]]))
+            continue
+        muscle = crossing["muscle"]
+        if muscle not in unknown:
+            unknown[muscle] = ~np.isfinite(
+                by_pair[:, np.flatnonzero(pair_muscle == muscle)]).all(axis=(1, 2))
+        values[unknown[muscle], k] = np.nan
+        unit.append(_always_unit(np.linalg.norm(values[:, k], axis=-1)))
+
+    learned = [k for k, c in enumerate(final) if c["pair"] is None]
+    joints = {c["joint"] for c in final}
+    print(f"  line of action by joint: {len(final)} (muscle, joint) crossings over "
+          f"{len(joints)} joints, {len(final) - len(learned)} of them served by a pair, "
+          f"{len(learned)} learned ({sum(unit[k] for k in learned)} unit)")
+    resultant = [f"{final[k]['muscle']} across {final[k]['joint']}" for k in learned
+                 if not unit[k]]
+    if resultant:
+        print(f"  learned as resultants (the path crosses the boundary more than once): "
+              f"{', '.join(resultant)}")
+    return {
+        "joint_crossings": np.array([[c["muscle"], c["joint"]] for c in final],
+                                    dtype=str).reshape(-1, 2),
+        "joint_crossing_unit": np.array(unit, dtype=bool),
+        "joint_crossing_pair": np.array([-1 if c["pair"] is None else c["pair"]
+                                         for c in final], dtype=np.int32),
+        "line_of_action_by_joint_learned": values[:, learned],
+        "topology": np.array(json.dumps(topology)),
+    }
+
+
+def _check_crossing_coordinates(crossings, topology: dict, spanned: dict, sampled,
+                                coupled: dict) -> None:
+    """Refuse a crossing whose joint moves with a coordinate its muscle's group cannot see.
+
+    A muscle's line-of-action sub-network takes only its group's coordinates. A crossed
+    joint's vector turns with that joint's coordinates (in the child's frame, the bodies
+    above it move), so each of them -- a constraint-driven one through the coordinates
+    that drive it, as the patella's through the knee -- must be among those the muscle
+    spans, or the target is unlearnable per group in exactly the way a ground-frame line
+    of action was. Coordinates that are not sampled at all (locked, or moving no muscle)
+    are constant in the data and are skipped.
+    """
+    joint_coordinates = {j["name"]: j["coordinates"] for j in topology.get("joints", [])}
+    sampled = set(sampled)
+    problems = []
+    for crossing in crossings:
+        needed = set()
+        for coordinate in joint_coordinates[crossing["joint"]]:
+            needed |= set(coupled.get(coordinate, [coordinate]))
+        missing = sorted((needed & sampled) - set(spanned.get(crossing["muscle"], [])))
+        if missing:
+            problems.append(f"{crossing['muscle']} across {crossing['joint']} "
+                            f"(needs {', '.join(missing)})")
+    if problems:
+        raise RuntimeError(
+            f"{len(problems)} joint crossings move with a coordinate their muscle does not "
+            f"span, so its group's network could not learn them: "
+            + "; ".join(problems[:10]) + ("; ..." if len(problems) > 10 else ""))
+
+
 def sample(model_path: str, n_poses: int = 500, n_scales: int = 20,
            seed: int = 20260721, plan: SamplingPlan | None = None,
            edge_fraction: float = 0.0, progress: bool = True) -> dict:
@@ -627,7 +780,8 @@ def sample(model_path: str, n_poses: int = 500, n_scales: int = 20,
     coordinate) with zeros where a muscle does not span a coordinate, which keeps
     it a plain array; `spanned_mask` records where the real values are. The line of
     action is per (muscle, body) pair -- see `line_of_action_candidates` and
-    `opensim.reference.line_of_action_by_body`.
+    `opensim.reference.line_of_action_by_body` -- and per (muscle, joint) crossing, from
+    the same path solve (`opensim.reference.line_of_action_by_joint`, `_finalise_joints`).
     """
     plan = plan or build_plan(model_path)
     n_coords = plan.n_coordinates
@@ -655,6 +809,9 @@ def sample(model_path: str, n_poses: int = 500, n_scales: int = 20,
 
     pairs, ends = line_of_action_candidates(osim.Model(model_path), plan.muscle_names)
     recorder = _PairRecorder(pairs)
+    spec = parse_model(model_path)
+    topology = topology_from_spec(spec)
+    crossings = joint_crossings(pairs, topology, plan.muscle_names)
 
     total = n_scales * n_poses
     out_scales = np.zeros((total, len(plan.scaled_segments)), dtype=np.float32)
@@ -662,6 +819,7 @@ def sample(model_path: str, n_poses: int = 500, n_scales: int = 20,
     out_lmt = np.zeros((total, n_muscles), dtype=np.float32)
     out_r = np.zeros((total, n_muscles, n_coords), dtype=np.float32)
     out_loa = np.zeros((total, len(pairs), 3), dtype=np.float32)
+    out_joint = np.zeros((total, len(crossings), 3), dtype=np.float32)
 
     reporter = _Progress(n_scales, "sampling", enabled=progress)
     row = 0
@@ -679,6 +837,7 @@ def sample(model_path: str, n_poses: int = 500, n_scales: int = 20,
         ground = model.getGround()
         coord_objects = [coordinates.get(n) for n in plan.coordinate_names]
         paths = [muscles.get(n).getGeometryPath() for n in plan.muscle_names]
+        tables = _joint_tables(model, topology, crossings, plan.muscle_names)
 
         for p_index in range(n_poses):
             pose = pose_draws[p_index]
@@ -691,8 +850,9 @@ def sample(model_path: str, n_poses: int = 500, n_scales: int = 20,
             out_coords[row] = [c.getValue(state) for c in coord_objects]
             for m_index, path in enumerate(paths):
                 out_lmt[row, m_index] = path.getLength(state)
-                recorder.record(plan.muscle_names[m_index],
-                                line_of_action_by_body(path, state, ground), out_loa[row])
+                muscle = plan.muscle_names[m_index]
+                _record_path(recorder, muscle, path, state, ground, tables[muscle],
+                             out_loa[row], out_joint[row])
                 for c_index, coord in enumerate(coord_objects):
                     if mask[m_index, c_index]:
                         out_r[row, m_index, c_index] = path.computeMomentArm(state, coord)
@@ -702,6 +862,11 @@ def sample(model_path: str, n_poses: int = 500, n_scales: int = 20,
     loa = _finalise_pairs(out_loa, recorder, ends, plan.muscle_names)
     _report_non_finite(out_lmt, out_r, loa["line_of_action_by_pair"], plan.muscle_names,
                        loa.pop("_pair_labels"))
+    joints = _finalise_joints(out_joint, crossings, loa, topology, plan.muscle_names)
+    del out_joint
+    _check_crossing_coordinates(
+        joint_crossings(loa["line_of_action_pairs"], topology, plan.muscle_names),
+        topology, plan.spanned, plan.coordinate_names, _coupled_coordinates(spec))
 
     return {
         "scale_factors": out_scales,
@@ -709,6 +874,7 @@ def sample(model_path: str, n_poses: int = 500, n_scales: int = 20,
         "lmt": out_lmt,
         "moment_arms": out_r,
         **loa,
+        **joints,
         "spanned_mask": mask,
         "coordinate_names": np.array(plan.coordinate_names),
         "muscle_names": np.array(plan.muscle_names),
@@ -722,11 +888,13 @@ def sample(model_path: str, n_poses: int = 500, n_scales: int = 20,
 def _line_of_action_draw(task) -> tuple:
     """One anthropometry's poses, re-posed for the line of action. A worker task.
 
-    Returns the rows it filled, their per-pair vectors, the lengths OpenSim gives at the
-    same poses (checked against the stored ones by the caller), and the recorder's
-    bookkeeping. Top-level so a process pool can pickle it.
+    Returns the rows it filled, their per-pair and per-crossing vectors (one path solve
+    for both), the lengths OpenSim gives at the same poses (checked against the stored
+    ones by the caller), and the recorder's bookkeeping. Top-level so a process pool can
+    pickle it.
     """
-    model_path, plan, factors, rows, coords, coord_names, muscle_names, pairs = task
+    (model_path, plan, factors, rows, coords, coord_names, muscle_names, pairs,
+     topology, crossings) = task
     model = osim.Model(model_path)
     state = model.initSystem()
     if plan.scaled_segments:
@@ -737,8 +905,10 @@ def _line_of_action_draw(task) -> tuple:
     ground = model.getGround()
     coord_objects = [model.getCoordinateSet().get(n) for n in coord_names]
     paths = [model.getMuscles().get(n).getGeometryPath() for n in muscle_names]
+    tables = _joint_tables(model, topology, crossings, muscle_names)
     recorder = _PairRecorder(pairs)
     block = np.zeros((len(rows), len(pairs), 3), dtype=np.float32)
+    joint_block = np.zeros((len(rows), len(crossings), 3), dtype=np.float32)
     lengths = np.zeros((len(rows), len(muscle_names)), dtype=np.float64)
     for k in range(len(rows)):
         for c_index, coord in enumerate(coord_objects):
@@ -747,9 +917,10 @@ def _line_of_action_draw(task) -> tuple:
         model.realizePosition(state)
         for m_index, path in enumerate(paths):
             lengths[k, m_index] = path.getLength(state)
-            recorder.record(muscle_names[m_index],
-                            line_of_action_by_body(path, state, ground), block[k])
-    return rows, block, lengths, recorder
+            muscle = muscle_names[m_index]
+            _record_path(recorder, muscle, path, state, ground, tables[muscle], block[k],
+                         joint_block[k])
+    return rows, block, joint_block, lengths, recorder
 
 
 def recompute_line_of_action(model_path: str, data: dict, plan: "SamplingPlan | None" = None,
@@ -759,7 +930,8 @@ def recompute_line_of_action(model_path: str, data: dict, plan: "SamplingPlan | 
     Re-poses OpenSim over the samples already recorded, so lengths and moment arms are
     untouched (and no moment arm is recomputed, which is what makes this far cheaper than
     re-sampling). It migrates a dataset built with one direction per muscle -- or, older
-    still, in the ground frame -- to the per-pair form `sample` now writes.
+    still, in the ground frame -- to the per-pair form `sample` now writes, with the
+    per-joint crossings from the same path solves.
 
     `plan` must scale the bodies the dataset was sampled with: its `scaled_segments` are
     checked against the dataset's, and the lengths OpenSim gives at the re-posed rows are
@@ -785,7 +957,11 @@ def recompute_line_of_action(model_path: str, data: dict, plan: "SamplingPlan | 
 
     pairs, ends = line_of_action_candidates(osim.Model(model_path), muscle_names)
     recorder = _PairRecorder(pairs)
+    spec = parse_model(model_path)
+    topology = topology_from_spec(spec)
+    crossings = joint_crossings(pairs, topology, muscle_names)
     by_pair = np.zeros((coords_out.shape[0], len(pairs), 3), dtype=np.float32)
+    by_joint = np.zeros((coords_out.shape[0], len(crossings), 3), dtype=np.float32)
     lengths = np.zeros((coords_out.shape[0], len(muscle_names)), dtype=np.float64)
 
     # Group rows by their anthropometry: building a scaled model is the expensive step, so
@@ -803,7 +979,7 @@ def recompute_line_of_action(model_path: str, data: dict, plan: "SamplingPlan | 
         for start in range(0, len(rows), chunk):
             part = rows[start:start + chunk]
             tasks.append((model_path, plan, draws[d_index], part, coords_out[part],
-                          coord_names, muscle_names, pairs))
+                          coord_names, muscle_names, pairs, topology, crossings))
 
     reporter = _Progress(len(tasks), "line of action", enabled=progress)
     if jobs > 1:
@@ -812,14 +988,14 @@ def recompute_line_of_action(model_path: str, data: dict, plan: "SamplingPlan | 
         context = multiprocessing.get_context("spawn")
         with context.Pool(jobs, maxtasksperchild=4) as pool:
             results = pool.imap_unordered(_line_of_action_draw, tasks)
-            for done, (rows, block, lmt, part) in enumerate(results, 1):
-                by_pair[rows], lengths[rows] = block, lmt
+            for done, (rows, block, joint_block, lmt, part) in enumerate(results, 1):
+                by_pair[rows], by_joint[rows], lengths[rows] = block, joint_block, lmt
                 recorder.merge(part)
                 reporter.update(done)
     else:
         for done, task in enumerate(tasks, 1):
-            rows, block, lmt, part = _line_of_action_draw(task)
-            by_pair[rows], lengths[rows] = block, lmt
+            rows, block, joint_block, lmt, part = _line_of_action_draw(task)
+            by_pair[rows], by_joint[rows], lengths[rows] = block, joint_block, lmt
             recorder.merge(part)
             reporter.update(done)
 
@@ -829,12 +1005,18 @@ def recompute_line_of_action(model_path: str, data: dict, plan: "SamplingPlan | 
     del by_pair, lengths
     # Lengths and moment arms are untouched here, and were reported when sampled.
     _report_non_finite_array("line of action", loa["line_of_action_by_pair"], (0, 2), labels)
+    joints = _finalise_joints(by_joint, crossings, loa, topology, muscle_names)
+    del by_joint
+    _check_crossing_coordinates(
+        joint_crossings(loa["line_of_action_pairs"], topology, muscle_names), topology,
+        plan.spanned, coord_names, _coupled_coordinates(spec))
 
     if "line_of_action" in data:
         _check_against_per_muscle(loa, data["line_of_action"], muscle_names)
 
     updated = {k: v for k, v in data.items() if k != "line_of_action"}
     updated.update(loa)
+    updated.update(joints)
     updated["line_of_action_opensim_version"] = np.array(opensim_version_and_date())
     return updated
 
@@ -926,6 +1108,227 @@ def _check_against_per_muscle(loa: dict, legacy: np.ndarray, muscle_names: list)
                            "line of action; the re-posing is not the original sampling")
 
 
+def _joints_draw(task) -> tuple:
+    """A block of rows' learned crossings, from their stored pairs. A worker task.
+
+    Poses the UNSCALED model at each row -- assembly and position only, so no path and no
+    wrap is solved -- and rotates each muscle's stored body-frame pairs into the child
+    frame of every joint it crosses (`opensim.reference.express_by_joint`). The rotation
+    between two bodies does not depend on the anthropometry: scaling moves frames but
+    never turns them, and every bundle's constraints are coordinate couplers, which make
+    the driven coordinates the same functions of the sampled ones at any scale.
+    `_check_joints_against_live` holds the result to a full path solve on the scaled
+    model. Top-level so a process pool can pickle it.
+    """
+    model_path, rows, coords, coord_names, vectors, pairs, topology, learned = task
+    model = osim.Model(model_path)
+    state = model.initSystem()
+    coord_objects = [model.getCoordinateSet().get(n) for n in coord_names]
+    bodies = model.getBodySet()
+    frames = {body: model.getGround() if body == "ground" else bodies.get(body)
+              for _muscle, body in pairs}
+    joints = joint_frames(model, topology, {c["joint"] for c in learned})
+
+    # Per muscle: its pair columns in `vectors`, and the learned crossings it owns.
+    work: dict[str, tuple] = {}
+    for k, crossing in enumerate(learned):
+        muscle = crossing["muscle"]
+        if muscle not in work:
+            work[muscle] = ([p for p, (m, _b) in enumerate(pairs) if m == muscle], [], {})
+        work[muscle][1].append((k, crossing["joint"]))
+        work[muscle][2][crossing["joint"]] = joints[crossing["joint"]]
+
+    block = np.zeros((len(rows), len(learned), 3), dtype=np.float32)
+    for r in range(len(rows)):
+        for c_index, coord in enumerate(coord_objects):
+            coord.setValue(state, float(coords[r, c_index]), False)
+        model.assemble(state)
+        model.realizePosition(state)
+        for columns, outputs, table in work.values():
+            by_body = {pairs[p][1]: vectors[r, p] for p in columns}
+            by_joint = express_by_joint(by_body, state, frames, table)
+            for k, joint in outputs:
+                block[r, k] = by_joint[joint]
+    return rows, block
+
+
+def recompute_joints(model_path: str, data: dict, plan: "SamplingPlan | None" = None,
+                     progress: bool = True, jobs: int = 1, chunk: int = 2000,
+                     live_rows: int = 200) -> dict:
+    """Add the line of action per (muscle, joint) to a dataset that has its pairs.
+
+    Nothing about a path is re-solved: the crossings are rotations and sums of the STORED
+    pairs (`_joints_draw`), so this is a pass over the skeleton alone, and lengths, moment
+    arms and pairs are untouched. A crossing that is one of its muscle's pairs
+    (`topology.joint_crossings`) is not stored again; the learned ones are, and are then
+    held to `line_of_action_by_joint` on the scaled model at `live_rows` rows
+    (`_check_joints_against_live`).
+
+    `plan` must scale the bodies the dataset was sampled with, as for
+    `recompute_line_of_action`: the live check builds those scaled models.
+    """
+    plan = plan or build_plan(model_path)
+    segments = [str(s) for s in data.get("scaled_segments", [])]
+    if segments != list(plan.scaled_segments):
+        raise ValueError(f"the dataset was scaled over {segments} but the plan scales "
+                         f"{list(plan.scaled_segments)}; pass the --scaled-segments the "
+                         f"dataset was sampled with")
+    if "line_of_action_by_pair" not in data:
+        raise ValueError("the dataset has no line of action per (muscle, body) pair; "
+                         "migrate it with --line-of-action-only first")
+
+    muscle_names = [str(m) for m in data["muscle_names"]]
+    coord_names = [str(c) for c in data["coordinate_names"]]
+    pairs = [(str(m), str(b)) for m, b in data["line_of_action_pairs"]]
+    by_pair = data["line_of_action_by_pair"]
+    pair_unit = np.asarray(data["line_of_action_pair_unit"], dtype=bool)
+    spec = parse_model(model_path)
+    topology = topology_from_spec(spec)
+    crossings = joint_crossings(pairs, topology, muscle_names)
+    _check_crossing_coordinates(crossings, topology, plan.spanned, coord_names,
+                                _coupled_coordinates(spec))
+    learned = [c for c in crossings if c["pair"] is None]
+
+    # Only the pairs of muscles that own a learned crossing travel to the workers.
+    owners = {c["muscle"] for c in learned}
+    columns = [p for p, (m, _b) in enumerate(pairs) if m in owners]
+    sub_pairs = [pairs[p] for p in columns]
+    n = data["coordinates"].shape[0]
+    values = np.zeros((n, len(learned), 3), dtype=np.float32)
+    tasks = [(model_path, np.arange(start, min(start + chunk, n)),
+              data["coordinates"][start:start + chunk], coord_names,
+              by_pair[start:start + chunk][:, columns], sub_pairs, topology, learned)
+             for start in range(0, n, chunk)]
+
+    reporter = _Progress(len(tasks), "line of action by joint", enabled=progress)
+    if jobs > 1:
+        import multiprocessing
+
+        context = multiprocessing.get_context("spawn")
+        with context.Pool(jobs, maxtasksperchild=4) as pool:
+            for done, (rows, block) in enumerate(pool.imap_unordered(_joints_draw, tasks), 1):
+                values[rows] = block
+                reporter.update(done)
+    else:
+        for done, task in enumerate(tasks, 1):
+            rows, block = _joints_draw(task)
+            values[rows] = block
+            reporter.update(done)
+
+    unit = []
+    learned_index = 0
+    for crossing in crossings:
+        if crossing["pair"] is None:
+            unit.append(_always_unit(np.linalg.norm(values[:, learned_index], axis=-1)))
+            learned_index += 1
+        else:
+            unit.append(bool(pair_unit[crossing["pair"]]))
+    print(f"  line of action by joint: {len(crossings)} (muscle, joint) crossings over "
+          f"{len({c['joint'] for c in crossings})} joints, "
+          f"{len(crossings) - len(learned)} of them served by a pair, {len(learned)} "
+          f"learned ({sum(u for u, c in zip(unit, crossings) if c['pair'] is None)} unit)")
+    resultant = [f"{c['muscle']} across {c['joint']}" for u, c in zip(unit, crossings)
+                 if c["pair"] is None and not u]
+    if resultant:
+        print(f"  learned as resultants (the path crosses the boundary more than once): "
+              f"{', '.join(resultant)}")
+    _report_non_finite_array("line of action by joint", values, (0, 2),
+                             [f"{c['muscle']} across {c['joint']}" for c in learned])
+
+    _check_joints_against_live(model_path, plan, data, topology, learned, values,
+                               n_rows=live_rows)
+    return {
+        "joint_crossings": np.array([[c["muscle"], c["joint"]] for c in crossings],
+                                    dtype=str).reshape(-1, 2),
+        "joint_crossing_unit": np.array(unit, dtype=bool),
+        "joint_crossing_pair": np.array([-1 if c["pair"] is None else c["pair"]
+                                         for c in crossings], dtype=np.int32),
+        "line_of_action_by_joint_learned": values,
+        "topology": np.array(json.dumps(topology)),
+        "line_of_action_by_joint_opensim_version": np.array(opensim_version_and_date()),
+    }
+
+
+#: How far a migrated crossing may sit from a full path solve on the scaled model. The
+#: same bound, for the same reason, as `_check_against_per_muscle`: wrap solves iterate,
+#: so a re-solved tangent point moves by microns and a short segment's direction by
+#: ~1e-4; a wrong rotation, frame or anthropometry is orders of magnitude beyond it.
+JOINT_LIVE_TOLERANCE = 1e-3
+
+
+def _check_joints_against_live(model_path: str, plan: "SamplingPlan", data: dict,
+                               topology: dict, learned: list, values: np.ndarray,
+                               n_rows: int = 200, seed: int = 0) -> None:
+    """Hold migrated crossings to `line_of_action_by_joint` on the scaled model.
+
+    `n_rows` rows over up to eight anthropometries, each scaled model built as the
+    dataset's was, every learned crossing re-solved from the path. This is what makes the
+    unscaled posing in `_joints_draw` a checked claim rather than an assumption. A muscle
+    whose re-posed length is not the stored one (a wrap that re-solved on another branch,
+    `_drop_diverged`) is skipped at that row; NaN on either side is not compared.
+    """
+    if not learned or n_rows <= 0:
+        return
+    rng = np.random.default_rng(seed)
+    scale_rows = data["scale_factors"]
+    if scale_rows.shape[1]:
+        draws, inverse = np.unique(scale_rows, axis=0, return_inverse=True)
+        inverse = np.asarray(inverse).ravel()
+    else:
+        draws, inverse = np.zeros((1, 0)), np.zeros(scale_rows.shape[0], dtype=int)
+    chosen = rng.choice(draws.shape[0], min(8, draws.shape[0]), replace=False)
+    per_draw = max(n_rows // len(chosen), 1)
+
+    muscle_names = [str(m) for m in data["muscle_names"]]
+    coord_names = [str(c) for c in data["coordinate_names"]]
+    worst, compared, diverged = 0.0, 0, 0
+    for d_index in chosen:
+        candidates = np.flatnonzero(inverse == d_index)
+        rows = rng.choice(candidates, min(per_draw, len(candidates)), replace=False)
+        model = osim.Model(model_path)
+        state = model.initSystem()
+        if plan.scaled_segments:
+            if not model.scale(state, _scale_set(plan, draws[d_index]), True, -1.0):
+                raise RuntimeError(f"OpenSim refused to scale the draw {list(draws[d_index])}")
+            state = model.initSystem()
+        ground = model.getGround()
+        coord_objects = [model.getCoordinateSet().get(n) for n in coord_names]
+        frames = joint_frames(model, topology, {c["joint"] for c in learned})
+        owned: dict[str, list] = {}
+        for k, crossing in enumerate(learned):
+            owned.setdefault(crossing["muscle"], []).append((k, crossing["joint"]))
+        paths = {m: model.getMuscles().get(m).getGeometryPath() for m in owned}
+        for row in rows:
+            for c_index, coord in enumerate(coord_objects):
+                coord.setValue(state, float(data["coordinates"][row, c_index]), False)
+            model.assemble(state)
+            model.realizePosition(state)
+            for muscle, outputs in owned.items():
+                path = paths[muscle]
+                stored = float(data["lmt"][row, muscle_names.index(muscle)])
+                if abs(path.getLength(state) - stored) > REPOSE_LENGTH_TOLERANCE:
+                    diverged += 1
+                    continue
+                live = line_of_action_by_joint(path, state, ground,
+                                               {j: frames[j] for _k, j in outputs})
+                for k, joint in outputs:
+                    error = np.abs(live[joint] - values[row, k])
+                    if np.all(np.isfinite(error)):
+                        worst = max(worst, float(error.max()))
+                        compared += 1
+    print(f"  migrated vs a full path solve on the scaled model: max |difference| "
+          f"{worst:.2e} over {compared:,} crossings at {len(chosen)} anthropometries"
+          + (f"; {diverged} (muscle, row) re-posed onto another wrap branch, skipped"
+             if diverged else ""))
+    if compared == 0:
+        raise RuntimeError("no migrated crossing could be compared with a live path solve")
+    if worst > JOINT_LIVE_TOLERANCE:
+        raise RuntimeError(
+            f"migrated crossings differ from a full path solve by {worst:.2e} (> "
+            f"{JOINT_LIVE_TOLERANCE:.0e}): the rotations are not the scaled model's, or the "
+            f"plan's anthropometry is not the dataset's")
+
+
 def _write_npz_from(out: str, source, replace: dict, drop=()) -> None:
     """Write `source`'s arrays (an open `np.load`) with `replace` added or substituted and
     `drop` left out, as `np.savez_compressed` would -- but one array at a time, read from
@@ -961,7 +1364,8 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=20260721)
     ap.add_argument("--out", default=None,
                     help="output .npz (default data/mtu_samples.npz; with "
-                         "--line-of-action-only, the --samples file itself)")
+                         "--line-of-action-only or --joints-only, the --samples file "
+                         "itself)")
     ap.add_argument("--plan-only", action="store_true")
     ap.add_argument("--edge-fraction", type=float, default=0.0,
                     help="fraction of poses drawn toward the range extremes "
@@ -976,9 +1380,17 @@ def main() -> None:
                          "of action, per (muscle, body) pair. Lengths and moment arms are "
                          "kept; the re-posed lengths are checked against them.")
     ap.add_argument("--samples", default=None,
-                    help="the dataset to migrate, with --line-of-action-only")
+                    help="the dataset to migrate, with --line-of-action-only or "
+                         "--joints-only")
+    ap.add_argument("--joints-only", action="store_true",
+                    help="add the line of action per (muscle, joint) to an EXISTING "
+                         "dataset (--samples) that has its per-pair line of action: the "
+                         "stored pairs are rotated into each crossed joint's child frame "
+                         "on the posed model, nothing is re-solved, and a sample of rows "
+                         "is checked against a full path solve")
     ap.add_argument("--jobs", type=int, default=1,
-                    help="worker processes for --line-of-action-only (default 1)")
+                    help="worker processes for --line-of-action-only / --joints-only "
+                         "(default 1)")
     args = ap.parse_args()
 
     if args.scaled_segments is None:
@@ -990,6 +1402,20 @@ def main() -> None:
         raise SystemExit(0)
 
     start = time.perf_counter()
+    if args.joints_only:
+        if not args.samples:
+            raise SystemExit("--joints-only needs --samples")
+        out = args.out or args.samples
+        with np.load(args.samples, allow_pickle=False) as raw:
+            needed = ("coordinates", "scale_factors", "lmt", "muscle_names",
+                      "coordinate_names", "scaled_segments", "line_of_action_by_pair",
+                      "line_of_action_pairs", "line_of_action_pair_unit")
+            data = {key: raw[key] for key in needed if key in raw.files}
+            new = recompute_joints(args.model, data, plan, jobs=args.jobs)
+            _write_npz_from(out, raw, new)
+        print(f"{data['lmt'].shape[0]} samples in {time.perf_counter() - start:.1f}s")
+        print(f"wrote {out}")
+        return
     if args.line_of_action_only:
         if not args.samples:
             raise SystemExit("--line-of-action-only needs --samples")

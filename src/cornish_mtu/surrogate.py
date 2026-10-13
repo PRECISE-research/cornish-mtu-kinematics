@@ -371,6 +371,7 @@ def load_dataset(path: str):
         by_pair = per_muscle
         pairs = [(m, frame[i] if frame else "") for i, m in enumerate(muscle_names)]
         unit = np.ones(len(pairs), dtype=bool)
+    joints = _joints_from(raw, by_pair)
     return {
         "coordinates": raw["coordinates"],
         "scale_factors": raw["scale_factors"],
@@ -383,6 +384,10 @@ def load_dataset(path: str):
         "line_of_action_by_pair": by_pair,
         "line_of_action_pairs": pairs,
         "line_of_action_pair_unit": unit,
+        # Per (muscle, joint) crossing: the net force each muscle's path applies below each
+        # joint it crosses, in the joint's child frame (`opensim.reference.
+        # line_of_action_by_joint`). Empty for a dataset that predates it.
+        **joints,
         "spanned_mask": raw["spanned_mask"],
         "coordinate_names": list(raw["coordinate_names"]),
         "muscle_names": list(raw["muscle_names"]),
@@ -390,6 +395,32 @@ def load_dataset(path: str):
         "model_sha256": str(raw["model_sha256"]),
         "opensim_version": str(raw["opensim_version"]),
     }
+
+
+def _joints_from(raw, by_pair: np.ndarray) -> dict:
+    """The dataset's crossing axis, `line_of_action_by_joint` rebuilt in full.
+
+    Only the LEARNED crossings are stored (`line_of_action_by_joint_learned`): a crossing
+    whose one body below the joint is the joint's child is that body's pair, and is taken
+    from `by_pair` here rather than stored twice.
+    """
+    n = by_pair.shape[0]
+    if "joint_crossings" not in raw.files:
+        return {"joint_crossings": [], "joint_crossing_unit": np.zeros(0, dtype=bool),
+                "joint_crossing_pair": np.zeros(0, dtype=np.int32),
+                "line_of_action_by_joint": np.zeros((n, 0, 3), dtype=np.float32),
+                "topology": {}}
+    crossings = [(str(m), str(j)) for m, j in raw["joint_crossings"]]
+    source = np.asarray(raw["joint_crossing_pair"], dtype=np.int32)
+    by_joint = np.empty((n, len(crossings), 3), dtype=np.float32)
+    by_joint[:, source < 0] = raw["line_of_action_by_joint_learned"]
+    served = np.flatnonzero(source >= 0)
+    by_joint[:, served] = by_pair[:, source[served]]
+    return {"joint_crossings": crossings,
+            "joint_crossing_unit": np.asarray(raw["joint_crossing_unit"], dtype=bool),
+            "joint_crossing_pair": source,
+            "line_of_action_by_joint": by_joint,
+            "topology": json.loads(str(raw["topology"]))}
 
 
 def train(dataset: dict, config: SurrogateConfig, device: str = "cuda",
