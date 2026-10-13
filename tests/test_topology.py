@@ -116,3 +116,28 @@ def test_gastrocnemius_crosses_the_knee_but_not_the_hip():
     assert set(gasmed) == {"walker_knee_r", "ankle_r", "subtalar_r"}
     assert gasmed["walker_knee_r"]["inside"] == ["tibia_r", "calcn_r"]
     assert gasmed["walker_knee_r"]["pair"] is None
+
+
+def _bundles():
+    return sorted(name for name in os.listdir(os.path.join(REPO, "models"))
+                  if os.path.isfile(os.path.join(REPO, "models", name, "card.json")))
+
+
+@pytest.mark.parametrize("name", _bundles())
+def test_a_cards_crossings_are_the_ones_its_pairs_and_topology_imply(name):
+    """The card's crossing list -- positional with the `.loa.cmtu` crossing table -- must
+    be exactly what its own pairs and joints derive, served pairs included."""
+    card = _card(name)
+    if not card.get("joint_crossings"):
+        pytest.skip(f"{name}'s card predates joint crossings")
+    pairs = [(p["muscle"], p["body"]) for p in card["line_of_action_pairs"]]
+    derived = joint_crossings(pairs, card["topology"], card["muscle_names"])
+    listed = card["joint_crossings"]
+    assert [(c["muscle"], c["joint"], c["body"]) for c in listed] == \
+        [(c["muscle"], c["joint"], c["body"]) for c in derived]
+    assert [c["pair"] for c in listed] == \
+        [-1 if c["pair"] is None else c["pair"] for c in derived]
+    for crossing in listed:
+        if crossing["pair"] >= 0:
+            assert crossing["unit"] == card["line_of_action_pairs"][crossing["pair"]]["unit"]
+

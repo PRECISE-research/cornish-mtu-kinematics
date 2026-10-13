@@ -203,3 +203,83 @@ def test_surrogate_escape_hatch_is_the_grouped_net(model):
 def test_unknown_coordinate_name_warns(model):
     with pytest.warns(UserWarning):
         model.compute({"not_a_coordinate": 1.0})
+
+
+# -- the line of action per (muscle, joint) -----------------------------------------------
+#
+# Synthetic: `joint_loa_net`'s three muscles behind an untrained length surrogate, so the
+# interface is pinned without depending on a bundle having been migrated.
+
+
+def _joint_model(loa_net, **card_overrides):
+    from cornish_mtu.card import ModelCard
+    from cornish_mtu.model import MtuModel
+    from cornish_mtu.surrogate import GroupedMtuSurrogate, SurrogateConfig
+
+    surrogate = GroupedMtuSurrogate(loa_net.groups, loa_net.coordinate_names,
+                                    loa_net.muscle_names, loa_net.n_scales,
+                                    SurrogateConfig(hidden_layers=1, hidden_width=8))
+    fields = dict(
+        name="synthetic", source_osim="x.osim", source_sha256="", opensim_version="",
+        muscle_names=list(loa_net.muscle_names),
+        coordinate_names=list(loa_net.coordinate_names),
+        coordinate_motion_types={c: "rotational" for c in loa_net.coordinate_names},
+        scale_segment_names=["s0", "s1"], line_of_action_frame=["b2", "b3", "b2"],
+        line_of_action_pairs=[{"muscle": m, "body": b, "unit": u}
+                              for (m, b), u in zip(loa_net.pairs, loa_net.unit)],
+        joint_crossings=[dict(c) for c in loa_net.crossings])
+    fields.update(card_overrides)
+    return MtuModel(surrogate.eval(), ModelCard(**fields), loa_net=loa_net)
+
+
+def test_the_line_of_action_by_joint_is_named_shaped_and_the_networks(joint_loa_net):
+    model = _joint_model(joint_loa_net)
+    assert model.has_line_of_action_by_joint and model.n_joint_crossings == 5
+    assert model.joint_crossings == (("m0", "j0"), ("m0", "j1"), ("m1", "j2"),
+                                     ("m2", "j1"), ("m2", "j3"))
+    assert model.joint_crossing_unit == (False, True, True, True, True)
+    assert model.joint_crossing_body == ("b1", "b2", "b3", "b2", "b4")
+
+    rng = np.random.default_rng(0)
+    q = rng.uniform(-0.4, 0.4, (6, 3))
+    s = rng.uniform(0.9, 1.1, (6, 2))
+    by_joint = model.line_of_action_by_joint(q, s)
+    assert by_joint.shape == (6, 5, 3)
+    assert model.line_of_action_by_joint(q[0], s[0]).shape == (5, 3)
+    with torch.no_grad():
+        expected = joint_loa_net.forward_joints(torch.as_tensor(q, dtype=torch.float32),
+                                                torch.as_tensor(s, dtype=torch.float32))
+    assert np.array_equal(by_joint, expected.numpy().astype(float))
+    # m0 across j1 touches only b2 below it: the crossing IS that pair.
+    pairs = model.line_of_action_by_pair(q, s)
+    assert np.array_equal(by_joint[:, 1], pairs[:, model.line_of_action_pairs.index(
+        ("m0", "b2"))])
+
+
+def test_compute_names_the_joints_each_muscle_crosses(joint_loa_net):
+    model = _joint_model(joint_loa_net)
+    result = model.compute({"c0": 0.2}, scale_factors={"s0": 1.05})
+    by_joint = result.line_of_action_by_joint
+    assert {m: sorted(j) for m, j in by_joint.items()} == {
+        "m0": ["j0", "j1"], "m1": ["j2"], "m2": ["j1", "j3"]}
+    assert np.array_equal(by_joint["m2"]["j1"],
+                          result.line_of_action_by_body["m2"]["b2"])
+    assert result.line_of_action_joint_array.shape == (5, 3)
+    batch = model.compute_batch(np.zeros((4, 3)))
+    assert batch.line_of_action_joint_array.shape == (4, 5, 3)
+    assert batch.joint_crossings == model.joint_crossings
+
+
+def test_a_model_without_crossings_says_so(pair_loa_net):
+    model = _joint_model(pair_loa_net, joint_crossings=[])
+    assert not model.has_line_of_action_by_joint and model.joint_crossings == ()
+    with pytest.raises(ValueError, match="no \\(muscle, joint\\) crossings"):
+        model.line_of_action_by_joint(np.zeros(3))
+    assert model.compute({}).line_of_action_by_joint == {}
+
+
+def test_card_and_network_must_agree_on_the_crossings(joint_loa_net):
+    swapped = [dict(c) for c in joint_loa_net.crossings]
+    swapped[0], swapped[1] = swapped[1], swapped[0]
+    with pytest.raises(ValueError, match="crossings"):
+        _joint_model(joint_loa_net, joint_crossings=swapped)

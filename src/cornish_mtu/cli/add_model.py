@@ -60,6 +60,19 @@ def _line_of_action_pairs(loa_net) -> list:
             for (m, b), u in zip(loa_net.pairs, loa_net.unit)]
 
 
+def _joint_crossings(loa_net) -> list:
+    """The network's (muscle, joint) crossings for the card, in its crossing order -- the
+    `.loa.cmtu` format-3 crossing table's. `pair` is -1 for a learned crossing."""
+    return [{"muscle": c["muscle"], "joint": c["joint"], "body": c["body"],
+             "unit": bool(c["unit"]), "pair": int(c["pair"])}
+            for c in (getattr(loa_net, "crossings", None) or [])]
+
+
+def _has_crossings(data: dict) -> bool:
+    """Whether the samples carry (muscle, joint) crossings to train beside the pairs."""
+    return len(data.get("joint_crossings", [])) > 0
+
+
 def _line_of_action_metrics(loa_net, data: dict, rows, frame: list) -> dict:
     """Held-out line-of-action accuracy for the card, computed rather than hand-entered.
 
@@ -100,6 +113,9 @@ def _line_of_action_metrics(loa_net, data: dict, rows, frame: list) -> dict:
 #: The network label the card records for the line of action.
 LOA_NETWORK = ("GroupedLineOfActionNet (per muscle group, per (muscle, body) pair; "
                "last-body pairs, other path ends and resultants on separate trunks)")
+#: ... and for one with (muscle, joint) crossings.
+LOA_NETWORK_JOINTS = (LOA_NETWORK[:-1] + "; learned (muscle, joint) crossings on a fourth, "
+                      "the rest copied from their pairs)")
 
 
 def main() -> None:
@@ -228,13 +244,17 @@ def main() -> None:
                              f"{list(primary.coordinate_names)}")
         groups = [(list(c), list(m)) for c, m in primary.groups]
         print("training line-of-action network (retrofit; keeping length + moment arm)...")
-        loa_net, _lh, loa_split = train_loa_grouped(data, groups, cfg, device=args.device)
+        joints = _has_crossings(data)
+        loa_net, _lh, loa_split = train_loa_grouped(data, groups, cfg, device=args.device,
+                                                    joints=joints)
         save_loa(loa_net, os.path.join(bundle, "loa.pt"), data)
 
         card = ModelCard.from_json(card_path)
-        card.loa = {"trained": True, "network": LOA_NETWORK, "training": {**cfg.__dict__}}
+        card.loa = {"trained": True, "network": LOA_NETWORK_JOINTS if joints else LOA_NETWORK,
+                    "training": {**cfg.__dict__}}
         card.line_of_action_frame = _line_of_action_frame(data, card.muscle_names)
         card.line_of_action_pairs = _line_of_action_pairs(loa_net)
+        card.joint_crossings = _joint_crossings(loa_net)
         card.topology = topology_from_spec(spec)
         # The samples may have changed under the bundle (a line-of-action migration
         # rewrites them), and the card's checksum is what says which ones it was built on.
@@ -256,7 +276,9 @@ def main() -> None:
     save(model, os.path.join(bundle, "surrogate.pt"), data, metrics)
 
     print("training line-of-action network (grouped, own trunk)...")
-    loa_net, _lh, loa_split = train_loa_grouped(data, groups, cfg, device=args.device)
+    joints = _has_crossings(data)
+    loa_net, _lh, loa_split = train_loa_grouped(data, groups, cfg, device=args.device,
+                                                joints=joints)
     save_loa(loa_net, os.path.join(bundle, "loa.pt"), data)
     frame = _line_of_action_frame(data, list(model.muscle_names))
     metrics.update(_line_of_action_metrics(loa_net, data, loa_split["validation"].numpy(),
@@ -278,9 +300,11 @@ def main() -> None:
                  "seed": cfg.seed, "validation_fraction": cfg.validation_fraction},
         created=datetime.date.today().isoformat(),
         notes="Built by cornish-mtu-add-model.",
-        loa={"trained": True, "network": LOA_NETWORK, "training": {**cfg.__dict__}},
+        loa={"trained": True, "network": LOA_NETWORK_JOINTS if joints else LOA_NETWORK,
+             "training": {**cfg.__dict__}},
         line_of_action_frame=frame,
         line_of_action_pairs=_line_of_action_pairs(loa_net),
+        joint_crossings=_joint_crossings(loa_net),
         topology=topology_from_spec(spec),
     )
     card.to_json(os.path.join(bundle, "card.json"))
