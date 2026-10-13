@@ -108,6 +108,41 @@ Vector error is |v̂ − v| in units of muscle tension. A resultant's angle is s
 | `toes_l` | 4 | 4 | 0.004° | — |
 | `toes_r` | 4 | 4 | 0.004° | — |
 
+**Per (muscle, joint) crossing.** For each joint a muscle crosses, the net force its path applies to everything below the joint, per unit tension, in the joint's child frame: the joint's contact force is minus the sum, over the crossings on it, of muscle force times this vector. 214 crossings over 18 joints. 88 are a pair -- the muscle touches only the joint's child below it -- and repeat that pair's figure; 126 are learned, on a sub-network of their own per muscle group. 191 cross the joint once and are unit vectors; 23 cross it more than once -- into and out of a body the path passes through, or back over a wrap -- and are resultants.
+
+| crossings | n | angle median (p95) | vector error median (p95) |
+|---|---|---|---|
+| one segment across (unit) | 191 | 0.038° (0.240°) | — |
+| resultant | 23 | 0.169° (1.193°) | 0.0039 (0.0248) |
+
+| kind | crossings | of which unit | unit angle median (p95) | resultant error median (p95) |
+|---|---|---|---|---|
+| served by a pair | 88 | 73 | 0.050° (0.309°) | 0.0037 (0.0246) |
+| learned | 126 | 118 | 0.033° (0.190°) | 0.0043 (0.0252) |
+
+0 held-out targets OpenSim did not supply are excluded.
+
+| joint | crossings | learned | unit angle median | resultant error median |
+|---|---|---|---|---|
+| `hip_r` | 25 | 7 | 0.077° | 0.0062 |
+| `walker_knee_r` | 13 | 13 | 0.052° | — |
+| `medialTibia_r` | 13 | 13 | 0.047° | 0.0042 |
+| `lateralTibia_r` | 13 | 13 | 0.048° | 0.0042 |
+| `dummyTibiofemoral_r` | 13 | 2 | 0.051° | 0.0041 |
+| `ankle_r` | 11 | 11 | 0.009° | — |
+| `subtalar_r` | 11 | 4 | 0.010° | — |
+| `mtp_r` | 4 | 0 | 0.004° | — |
+| `patellofemoral_r` | 4 | 0 | — | 0.0029 |
+| `hip_l` | 25 | 7 | 0.087° | 0.0105 |
+| `walker_knee_l` | 13 | 13 | 0.054° | — |
+| `medialTibia_l` | 13 | 13 | 0.051° | 0.0044 |
+| `lateralTibia_l` | 13 | 13 | 0.053° | 0.0045 |
+| `dummyTibiofemoral_l` | 13 | 2 | 0.051° | 0.0034 |
+| `ankle_l` | 11 | 11 | 0.009° | — |
+| `subtalar_l` | 11 | 4 | 0.010° | — |
+| `mtp_l` | 4 | 0 | 0.004° | — |
+| `patellofemoral_l` | 4 | 0 | — | 0.0031 |
+
 ![line of action](validation/loa_error_hist.png)
 ![per-muscle mLOA error](validation/per_muscle_loa_error.png)
 
