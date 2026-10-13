@@ -337,7 +337,9 @@ def restrict_to_coordinates(dataset: dict, keep: list) -> dict:
 
     out = dict(dataset)
     out["coordinates"] = dataset["coordinates"][:, index]
-    out["moment_arms"] = dataset["moment_arms"][:, :, index]
+    # A caller that needs no moment arms (the line of action alone) may have dropped them.
+    if "moment_arms" in dataset:
+        out["moment_arms"] = dataset["moment_arms"][:, :, index]
     out["spanned_mask"] = dataset["spanned_mask"][:, index]
     out["coordinate_names"] = [names[i] for i in index]
     return out
@@ -371,6 +373,7 @@ def load_dataset(path: str):
         by_pair = per_muscle
         pairs = [(m, frame[i] if frame else "") for i, m in enumerate(muscle_names)]
         unit = np.ones(len(pairs), dtype=bool)
+    joints = _joints_from(raw, by_pair)
     return {
         "coordinates": raw["coordinates"],
         "scale_factors": raw["scale_factors"],
@@ -383,6 +386,10 @@ def load_dataset(path: str):
         "line_of_action_by_pair": by_pair,
         "line_of_action_pairs": pairs,
         "line_of_action_pair_unit": unit,
+        # Per (muscle, joint) crossing: the net force each muscle's path applies below each
+        # joint it crosses, in the joint's child frame (`opensim.reference.
+        # line_of_action_by_joint`). Empty for a dataset that predates it.
+        **joints,
         "spanned_mask": raw["spanned_mask"],
         "coordinate_names": list(raw["coordinate_names"]),
         "muscle_names": list(raw["muscle_names"]),
@@ -390,6 +397,32 @@ def load_dataset(path: str):
         "model_sha256": str(raw["model_sha256"]),
         "opensim_version": str(raw["opensim_version"]),
     }
+
+
+def _joints_from(raw, by_pair: np.ndarray) -> dict:
+    """The dataset's crossing axis, `line_of_action_by_joint` rebuilt in full.
+
+    Only the LEARNED crossings are stored (`line_of_action_by_joint_learned`): a crossing
+    whose one body below the joint is the joint's child is that body's pair, and is taken
+    from `by_pair` here rather than stored twice.
+    """
+    n = by_pair.shape[0]
+    if "joint_crossings" not in raw.files:
+        return {"joint_crossings": [], "joint_crossing_unit": np.zeros(0, dtype=bool),
+                "joint_crossing_pair": np.zeros(0, dtype=np.int32),
+                "line_of_action_by_joint": np.zeros((n, 0, 3), dtype=np.float32),
+                "topology": {}}
+    crossings = [(str(m), str(j)) for m, j in raw["joint_crossings"]]
+    source = np.asarray(raw["joint_crossing_pair"], dtype=np.int32)
+    by_joint = np.empty((n, len(crossings), 3), dtype=np.float32)
+    by_joint[:, source < 0] = raw["line_of_action_by_joint_learned"]
+    served = np.flatnonzero(source >= 0)
+    by_joint[:, served] = by_pair[:, source[served]]
+    return {"joint_crossings": crossings,
+            "joint_crossing_unit": np.asarray(raw["joint_crossing_unit"], dtype=bool),
+            "joint_crossing_pair": source,
+            "line_of_action_by_joint": by_joint,
+            "topology": json.loads(str(raw["topology"]))}
 
 
 def train(dataset: dict, config: SurrogateConfig, device: str = "cuda",
@@ -1235,10 +1268,25 @@ class GroupedLineOfActionNet(nn.Module):
     width stays. The same lesson as the length trunk and the moment arm, one level
     down. The export needs nothing new: a sub-network is a group of the file, whose
     coordinates may repeat.
+
+    **Per (muscle, joint) crossing** (`crossings`). A joint's contact force needs, for
+    each muscle crossing it, the net force its path applies below the joint, in the
+    joint's child frame (`opensim.reference.line_of_action_by_joint`). Where the muscle
+    touches only the child below the joint that IS a pair, and is copied from the pair's
+    output (`forward_all`); the rest are LEARNED, on a fourth sub-network per group
+    (`PART_JOINT`) over the group's own coordinates -- a crossed joint's vector moves
+    only with joints the muscle crosses, all of them inside its span
+    (`sampling._check_crossing_coordinates`). Their outputs are numbered after the
+    pairs, `n_pairs + c` for crossing c, which is the `.loa.cmtu` format-3 layout. Built
+    after parts 0-2, a joint sub-network draws nothing from their random stream, and
+    `forward()` -- the pairs -- never evaluates it, so adding crossings changes no pair
+    output: `train_loa_grouped(joints=True, base=...)` trains it on a frozen copy of an
+    existing network's pairs.
     """
 
     def __init__(self, groups, coordinate_names, muscle_names, n_scales, config,
-                 stats: dict | None = None, pairs=None, unit=None, part=None):
+                 stats: dict | None = None, pairs=None, unit=None, part=None,
+                 crossings=None, joints=None):
         super().__init__()
         self.groups = [(list(coords), list(muscles)) for coords, muscles in groups]
         self.coordinate_names = list(coordinate_names)
@@ -1271,9 +1319,15 @@ class GroupedLineOfActionNet(nn.Module):
         self.part = None if part is None else [int(x) for x in part]
         if self.part is not None and len(self.part) != self.n_pairs:
             raise ValueError(f"{len(self.part)} part labels for {self.n_pairs} pairs")
+        self._configure_crossings(crossings, joints, listed, muscle_index)
+        learned_of: dict[str, list[int]] = {}
+        for c, crossing in enumerate(self.crossings):
+            if crossing["pair"] < 0:
+                learned_of.setdefault(crossing["muscle"], []).append(c)
         # One entry per SUB-NETWORK: a group, or with `part` one labelled share of a
-        # group's pairs. `groups` stays the muscle grouping it was built from.
-        subnets = []                                   # (label, group, coordinates, pairs)
+        # group's pairs, or the group's learned joint crossings (`PART_JOINT`). `groups`
+        # stays the muscle grouping it was built from.
+        subnets = []                       # (joint?, label, group, coordinates, outputs)
         for g, (coords, muscles) in enumerate(groups):
             # A group's outputs are its muscles' pairs, muscle by muscle in the group's
             # own order -- for one pair per muscle exactly the layout the per-muscle
@@ -1282,18 +1336,26 @@ class GroupedLineOfActionNet(nn.Module):
             labels = [0] if self.part is None else sorted({self.part[p] for p in pi})
             for label in labels:
                 part = pi if self.part is None else [p for p in pi if self.part[p] == label]
-                subnets.append((label, g, coords, part))
+                subnets.append((False, label, g, coords, part))
+            learned = [self.n_pairs + c for m in muscles for c in learned_of.get(m, [])]
+            if learned:
+                subnets.append((True, PART_JOINT, g, coords, learned))
         # Built label by label, groups in order within each. Part 0 -- the muscles'
         # last-body pairs -- is then created first and draws from the random stream
         # exactly what the per-muscle network's groups drew: the same initial weights.
-        subnets.sort(key=lambda sub: (sub[0], sub[1]))
+        # The joint sub-networks come last, so they draw nothing the pairs would have.
+        subnets.sort(key=lambda sub: sub[:3])
 
         self.group_coordinates, self.group_muscles, self.group_pairs = [], [], []
         self.subnet_part = []
+        #: Which sub-networks give pairs (all `forward()` evaluates) and which give
+        #: learned joint crossings.
+        self.pair_subnets, self.joint_subnets = [], []
         self.nets = nn.ModuleList()
-        for label, g, coords, part in subnets:
+        for is_joint, label, g, coords, part in subnets:
             k = len(self.nets)
             ci = [coord_index[c] for c in coords]
+            (self.joint_subnets if is_joint else self.pair_subnets).append(k)
             self.subnet_part.append(label)
             self.group_coordinates.append(ci)
             self.group_muscles.append([muscle_index[m] for m in groups[g][1]])
@@ -1309,25 +1371,101 @@ class GroupedLineOfActionNet(nn.Module):
                     input_std=torch.cat([stats["coord_std"][ci], stats["scale_std"]]),
                 )
             self.nets.append(LineOfActionNet(len(coords), n_scales, len(part), config,
-                                             unit=[self.unit[p] for p in part], **kwargs))
+                                             unit=[self._output_unit(o) for o in part],
+                                             **kwargs))
+
+    def _configure_crossings(self, crossings, joints, listed, muscle_index) -> None:
+        """Validate and keep the (muscle, joint) crossings, and how each is served.
+
+        Each crossing is ``{"muscle", "joint", "body", "unit", "pair"}``, `pair` the index
+        of the pair that serves it or -1 (None) for a learned one, as
+        `topology.joint_crossings` and the samples give them. `joints` names every joint
+        of the model in its topology order, the index the export writes.
+        """
+        self.crossings = []
+        for crossing in crossings or []:
+            pair = crossing.get("pair")
+            pair = -1 if pair is None or int(pair) < 0 else int(pair)
+            self.crossings.append({"muscle": str(crossing["muscle"]),
+                                   "joint": str(crossing["joint"]),
+                                   "body": str(crossing.get("body", "")),
+                                   "unit": bool(crossing["unit"]), "pair": pair})
+        if self.crossings and self.pairs is None:
+            raise ValueError("joint crossings need a per-pair network: a crossing a pair "
+                             "serves is that pair's output")
+        self.joint_names = ([str(j) for j in joints] if joints is not None else
+                            list(dict.fromkeys(c["joint"] for c in self.crossings)))
+        for crossing in self.crossings:
+            if crossing["muscle"] not in muscle_index:
+                raise ValueError(f"a crossing names a muscle the network does not have: "
+                                 f"{crossing['muscle']}")
+            if crossing["joint"] not in self.joint_names:
+                raise ValueError(f"a crossing names a joint outside the joint list: "
+                                 f"{crossing['joint']}")
+            pair = crossing["pair"]
+            if pair >= 0 and (pair >= self.n_pairs or listed[pair][0] != crossing["muscle"]):
+                raise ValueError(f"{crossing['muscle']} across {crossing['joint']} is served "
+                                 f"by pair {pair}, which is not one of that muscle's pairs")
+        self.n_crossings = len(self.crossings)
+        copied = [c for c, crossing in enumerate(self.crossings) if crossing["pair"] >= 0]
+        self.register_buffer("_copy_to", torch.tensor([self.n_pairs + c for c in copied],
+                                                      dtype=torch.long), persistent=False)
+        self.register_buffer("_copy_from", torch.tensor(
+            [self.crossings[c]["pair"] for c in copied], dtype=torch.long), persistent=False)
+
+    def _output_unit(self, output: int) -> bool:
+        """Whether output `output` (a pair, or `n_pairs + c` for crossing c) is unit."""
+        if output < self.n_pairs:
+            return self.unit[output]
+        return self.crossings[output - self.n_pairs]["unit"]
 
     @property
     def line_of_action_pairs(self) -> list:
         """(muscle, body) per output; the body is "" for a per-muscle network."""
         return self.pairs or [(m, "") for m in self.muscle_names]
 
+    @property
+    def line_of_action_crossings(self) -> list:
+        """(muscle, joint) per crossing, in the order of `forward_joints`' second axis."""
+        return [(c["muscle"], c["joint"]) for c in self.crossings]
+
     def forward(self, coordinates: torch.Tensor, scales: torch.Tensor) -> torch.Tensor:
         """-> (B, n_pairs, 3); for a per-muscle network n_pairs is n_muscles."""
         loa = coordinates.new_zeros((coordinates.shape[0], self.n_pairs, 3))
-        for k, net in enumerate(self.nets):
+        for k in self.pair_subnets:
             ci = getattr(self, f"_coords_{k}")
             pi = getattr(self, f"_pairs_{k}")
-            loa = loa.index_copy(1, pi, net(coordinates.index_select(1, ci), scales))
+            loa = loa.index_copy(1, pi, self.nets[k](coordinates.index_select(1, ci), scales))
         return loa
 
+    def _outputs(self, coordinates: torch.Tensor, scales: torch.Tensor, subnets) -> torch.Tensor:
+        """The (B, n_pairs + n_crossings, 3) output axis with `subnets` evaluated into it."""
+        out = coordinates.new_zeros((coordinates.shape[0], self.n_pairs + self.n_crossings, 3))
+        for k in subnets:
+            ci = getattr(self, f"_coords_{k}")
+            pi = getattr(self, f"_pairs_{k}")
+            out = out.index_copy(1, pi, self.nets[k](coordinates.index_select(1, ci), scales))
+        return out
 
-#: `GroupedLineOfActionNet` part labels used by `train_loa_grouped`.
-PART_LAST_BODY, PART_OTHER_UNIT, PART_RESULTANT = 0, 1, 2
+    def forward_all(self, coordinates: torch.Tensor, scales: torch.Tensor) -> tuple:
+        """-> (pairs (B, n_pairs, 3), crossings (B, n_crossings, 3)), from one pass.
+
+        The pairs are exactly `forward()`'s: the same sub-networks on the same inputs. A
+        crossing a pair serves is a copy of that pair's output, so the two cannot differ.
+        """
+        out = self._outputs(coordinates, scales, self.pair_subnets + self.joint_subnets)
+        if self._copy_to.numel():
+            out = out.index_copy(1, self._copy_to, out.index_select(1, self._copy_from))
+        return out[:, :self.n_pairs], out[:, self.n_pairs:]
+
+    def forward_joints(self, coordinates: torch.Tensor, scales: torch.Tensor) -> torch.Tensor:
+        """-> (B, n_crossings, 3): each crossing's vector, in its joint's child frame."""
+        return self.forward_all(coordinates, scales)[1]
+
+
+#: `GroupedLineOfActionNet` part labels used by `train_loa_grouped`; `PART_JOINT` labels
+#: the sub-networks of learned joint crossings, which no pair carries.
+PART_LAST_BODY, PART_OTHER_UNIT, PART_RESULTANT, PART_JOINT = 0, 1, 2, 3
 
 
 def line_of_action_parts(pairs, unit, frame, muscle_names) -> list:
@@ -1345,9 +1483,54 @@ def line_of_action_parts(pairs, unit, frame, muscle_names) -> list:
             for pair, u in zip(pairs, unit)]
 
 
+def dataset_crossings(dataset: dict) -> tuple:
+    """``(crossings, joints)`` for `GroupedLineOfActionNet` from a loaded dataset.
+
+    Each crossing as the network takes it, ``{"muscle", "joint", "body", "unit",
+    "pair"}``, the body being the joint's child in the dataset's topology; `joints` every
+    joint name in topology order. Empty for a dataset without crossings.
+    """
+    topology = dataset.get("topology") or {}
+    child = {j["name"]: j["child"] for j in topology.get("joints", [])}
+    crossings = [{"muscle": str(m), "joint": str(j), "body": child.get(str(j), ""),
+                  "unit": bool(u), "pair": int(p)}
+                 for (m, j), u, p in zip(dataset.get("joint_crossings", []),
+                                         dataset.get("joint_crossing_unit", []),
+                                         dataset.get("joint_crossing_pair", []))]
+    return crossings, [j["name"] for j in topology.get("joints", [])]
+
+
+def _frozen_copy_of(base, net) -> None:
+    """Copy `base`'s pair sub-networks into `net`'s and freeze them.
+
+    Refuses a base that is not the same pair network: other pairs, parts, groups or
+    coordinates, a different trunk, or a different seed or validation fraction (the
+    held-out rows would not be the ones its metrics were measured on).
+    """
+    mismatch = [name for name, a, b in (
+        ("pairs", base.pairs, net.pairs), ("unit flags", base.unit, net.unit),
+        ("parts", base.part, net.part), ("groups", base.groups, net.groups),
+        ("coordinates", base.coordinate_names, net.coordinate_names),
+        ("muscles", base.muscle_names, net.muscle_names),
+        ("scale inputs", base.n_scales, net.n_scales),
+        ("pair sub-networks", [(base.group_coordinates[k], base.group_pairs[k])
+                               for k in base.pair_subnets],
+         [(net.group_coordinates[k], net.group_pairs[k]) for k in net.pair_subnets]))
+        if a != b]
+    mismatch += [f"config {key}" for key in ("hidden_layers", "hidden_width", "activation",
+                                             "seed", "validation_fraction")
+                 if getattr(base.config, key) != getattr(net.config, key)]
+    if mismatch:
+        raise ValueError(f"the base network is not this one's pair network: its "
+                         f"{', '.join(mismatch)} differ")
+    for k in net.pair_subnets:
+        net.nets[k].load_state_dict(base.nets[k].state_dict())
+        net.nets[k].requires_grad_(False)
+
+
 def train_loa_grouped(dataset: dict, groups, config: SurrogateConfig,
                       device: str = "cuda", progress: bool = True, pairs: bool = True,
-                      split: bool = True):
+                      split: bool = True, joints: bool = False, base=None):
     """Train `GroupedLineOfActionNet`, per (muscle, body) pair when the dataset has them.
 
     Two terms, each over the entries that have a target:
@@ -1371,9 +1554,21 @@ def train_loa_grouped(dataset: dict, groups, config: SurrogateConfig,
 
     The split is derived from the same seed and validation fraction as the length
     surrogate, so held-out comparisons between them are on identical rows.
+
+    `joints` adds the dataset's (muscle, joint) crossings: each group with learned
+    crossings gets a fourth sub-network (`PART_JOINT`), trained on its own mean with the
+    same two objectives, `1 - cos` for a unit crossing and `0.5 |v_hat - v|^2` for a
+    resultant. It shares nothing with the pairs, so the pairs train exactly as without
+    it. `base` (a `GroupedLineOfActionNet`, or the path of its `loa.pt`) is an existing
+    pair network: its pair sub-networks are copied and FROZEN and only the joint
+    sub-networks train, so every pair output stays bit for bit what it was.
     """
     torch.manual_seed(config.seed)
     device = device if torch.cuda.is_available() else "cpu"
+    if base is not None and not joints:
+        raise ValueError("a base network is only for training joint crossings beside it")
+    if isinstance(base, (str, os.PathLike)):
+        base = load_loa(str(base))
 
     coordinates = torch.tensor(dataset["coordinates"], dtype=torch.float32)
     scales = torch.tensor(dataset["scale_factors"], dtype=torch.float32)
@@ -1393,6 +1588,24 @@ def train_loa_grouped(dataset: dict, groups, config: SurrogateConfig,
     finite = torch.isfinite(target).all(-1)                          # (N, P)
     target = torch.nan_to_num(target, nan=0.0)
 
+    crossing_list, joint_names = None, None
+    if joints:
+        if pair_list is None:
+            raise ValueError("joint crossings are trained beside a per-pair network, and "
+                             "the dataset or `pairs=False` gives a per-muscle one")
+        crossing_list, joint_names = dataset_crossings(dataset)
+        if not crossing_list:
+            raise ValueError("the dataset has no joint crossings; add them with "
+                             "`cornish-mtu-sample --joints-only`")
+        learned = [c for c, crossing in enumerate(crossing_list) if crossing["pair"] < 0]
+        joint_target = torch.tensor(
+            np.asarray(dataset["line_of_action_by_joint"])[:, learned], dtype=torch.float32)
+        joint_finite = torch.isfinite(joint_target).all(-1)            # (N, X_learned)
+        joint_target = torch.nan_to_num(joint_target, nan=0.0)
+    if base is not None:
+        # Nothing of the pairs trains: their targets need not sit in memory.
+        target = finite = None
+
     n = coordinates.shape[0]
     generator = torch.Generator().manual_seed(config.seed)
     order = torch.randperm(n, generator=generator)
@@ -1406,7 +1619,10 @@ def train_loa_grouped(dataset: dict, groups, config: SurrogateConfig,
     net = GroupedLineOfActionNet(groups, dataset["coordinate_names"], muscle_names,
                                  scales.shape[1], config, stats=stats,
                                  pairs=pair_list, unit=unit_list,
-                                 part=part_list).to(device)
+                                 part=part_list, crossings=crossing_list,
+                                 joints=joint_names).to(device)
+    if base is not None:
+        _frozen_copy_of(base, net)
     unit = torch.tensor(net.unit, dtype=torch.bool, device=device)
     # One mean per part, over that part's own entries: the parts share no parameters, so
     # each sub-network then sees exactly the objective it would alone -- for the
@@ -1414,9 +1630,13 @@ def train_loa_grouped(dataset: dict, groups, config: SurrogateConfig,
     labels = net.part or [0] * net.n_pairs
     part_masks = [torch.tensor([lab == label for lab in labels], device=device)
                   for label in sorted(set(labels))]
+    if joints:
+        joint_outputs = torch.tensor([net.n_pairs + c for c in learned], device=device)
+        joint_unit = torch.tensor([crossing_list[c]["unit"] for c in learned],
+                                  dtype=torch.bool, device=device)
 
-    optimiser = torch.optim.AdamW(net.parameters(), lr=config.learning_rate,
-                                  weight_decay=config.weight_decay)
+    optimiser = torch.optim.AdamW([p for p in net.parameters() if p.requires_grad],
+                                  lr=config.learning_rate, weight_decay=config.weight_decay)
     schedule = torch.optim.lr_scheduler.CosineAnnealingLR(optimiser, T_max=config.epochs)
 
     history = []
@@ -1426,13 +1646,25 @@ def train_loa_grouped(dataset: dict, groups, config: SurrogateConfig,
         perm = train_idx[torch.randperm(len(train_idx), generator=generator)]
         for start in range(0, len(perm), config.batch_size):
             batch = perm[start:start + config.batch_size]
-            predicted = net(coordinates[batch].to(device), scales[batch].to(device))
-            truth = target[batch].to(device)
-            valid = finite[batch].to(device)
-            per_entry = torch.where(unit, 1.0 - (predicted * truth).sum(-1),
-                                    0.5 * ((predicted - truth) ** 2).sum(-1))
-            loss = sum((per_entry * (valid & mask)).sum() / (valid & mask).sum().clamp_min(1)
-                       for mask in part_masks)
+            q, s = coordinates[batch].to(device), scales[batch].to(device)
+            loss = torch.zeros((), device=device)
+            if base is None:
+                predicted = net(q, s)
+                truth = target[batch].to(device)
+                valid = finite[batch].to(device)
+                per_entry = torch.where(unit, 1.0 - (predicted * truth).sum(-1),
+                                        0.5 * ((predicted - truth) ** 2).sum(-1))
+                loss = sum((per_entry * (valid & mask)).sum()
+                           / (valid & mask).sum().clamp_min(1) for mask in part_masks)
+            if joints:
+                # Only the joint sub-networks: the pairs' outputs are not inputs to this.
+                predicted = net._outputs(q, s, net.joint_subnets).index_select(
+                    1, joint_outputs)
+                truth = joint_target[batch].to(device)
+                valid = joint_finite[batch].to(device)
+                per_entry = torch.where(joint_unit, 1.0 - (predicted * truth).sum(-1),
+                                        0.5 * ((predicted - truth) ** 2).sum(-1))
+                loss = loss + (per_entry * valid).sum() / valid.sum().clamp_min(1)
             optimiser.zero_grad(set_to_none=True)
             loss.backward()
             optimiser.step()
@@ -1466,6 +1698,13 @@ def save_loa(net, path: str, dataset: dict) -> None:
                   if grouped and net.pairs is not None else None),
         "unit": list(net.unit) if grouped and net.pairs is not None else None,
         "part": getattr(net, "part", None) if grouped else None,
+        # The (muscle, joint) crossings, how each is served (a pair index, or -1 when
+        # learned), and the model's joints in topology order. Absent (None) when the
+        # network has none, as every checkpoint before them.
+        "crossings": ([dict(c) for c in net.crossings]
+                      if grouped and getattr(net, "crossings", None) else None),
+        "joints": (list(net.joint_names)
+                   if grouped and getattr(net, "crossings", None) else None),
     }, path)
 
 
@@ -1480,7 +1719,8 @@ def load_loa(path: str, device: str = "cpu"):
             [str(m) for m in blob["muscle_names"]],
             blob["n_scales"], config,
             pairs=blob.get("pairs"), unit=blob.get("unit"),
-            part=blob.get("part"))
+            part=blob.get("part"), crossings=blob.get("crossings"),
+            joints=blob.get("joints"))
     else:
         net = LineOfActionNet(blob["n_coordinates"], blob["n_scales"],
                               blob["n_muscles"], config)

@@ -126,3 +126,42 @@ per-muscle line of action to 2.1e-5 (73 muscles).
 up to 11% of poses), and `glmax1`/`glmax2` come back to the pelvis as in Rajagopal2016, so
 on 7 muscles an end body sometimes carries a resultant. Bodies are ordered by where the
 path reaches them last, so `dummyTibia` stays these muscles' last body.
+
+## Line of action per (muscle, joint) (1.4.0)
+
+The samples gained the line of action per (muscle, joint) crossing on 2026-10-13 -- for
+each joint a muscle crosses, the net force its path applies below the joint per unit
+tension, in the joint's child frame -- by rotating the stored pairs on the posed unscaled
+model, no path re-solved, with OpenSim `4.5.2`; then only the crossings were trained,
+beside a frozen copy of the 1.3.0 pair network, with the scaled segments it was sampled
+with:
+
+```bash
+cornish-mtu-sample models/laiuhlrich2022_acl/LaiUhlrich2022.osim --joints-only \
+    --samples models/laiuhlrich2022_acl/samples.npz --jobs 4 \
+    --scaled-segments "pelvis:xyz,femur_r,tibia_r=tibia_r+dummyTibia_r,talus_r,calcn_r,toes_r,patella_r,femur_l,tibia_l=tibia_l+dummyTibia_l,talus_l,calcn_l,toes_l,patella_l"
+cornish-mtu-add-model --osim models/laiuhlrich2022_acl/LaiUhlrich2022.osim --name laiuhlrich2022_acl \
+    --samples models/laiuhlrich2022_acl/samples.npz --loa-joints-only \
+    --scaled-segments "pelvis:xyz,femur_r,tibia_r=tibia_r+dummyTibia_r,talus_r,calcn_r,toes_r,patella_r,femur_l,tibia_l=tibia_l+dummyTibia_l,talus_l,calcn_l,toes_l,patella_l"
+```
+
+214 crossings over 18 joints (`hip_r` 25, `walker_knee_r` 13, `medialTibia_r` 13,
+`lateralTibia_r` 13, `dummyTibiofemoral_r` 13, `ankle_r` 11, `subtalar_r` 11, `mtp_r` 4,
+`patellofemoral_r` 4, `hip_l` 25, `walker_knee_l` 13, `medialTibia_l` 13, `lateralTibia_l`
+13, `dummyTibiofemoral_l` 13, `ankle_l` 11, `subtalar_l` 11, `mtp_l` 4, `patellofemoral_l`
+4). 88 touch only the joint's child below it and are that pair; 126 are learned, 118 of
+them unit vectors. Resultants: served by a pair, `glmax1_r` across `hip_r`, `glmax2_r`
+across `hip_r`, `grac_r` across `dummyTibiofemoral_r`, `recfem_r` across
+`patellofemoral_r`, `semiten_r` across `dummyTibiofemoral_r`, `vasint_r` across
+`patellofemoral_r`, `vaslat_r` across `patellofemoral_r`, `vasmed_r` across
+`patellofemoral_r`, `glmax1_l` across `hip_l`, `grac_l` across `dummyTibiofemoral_l`,
+`recfem_l` across `patellofemoral_l`, `semiten_l` across `dummyTibiofemoral_l`, `vasint_l`
+across `patellofemoral_l`, `vaslat_l` across `patellofemoral_l`, `vasmed_l` across
+`patellofemoral_l`; learned, `grac_r` across `medialTibia_r`, `grac_r` across
+`lateralTibia_r`, `semiten_r` across `medialTibia_r`, `semiten_r` across `lateralTibia_r`,
+`grac_l` across `medialTibia_l`, `grac_l` across `lateralTibia_l`, `semiten_l` across
+`medialTibia_l`, `semiten_l` across `lateralTibia_l`. Held to a full path solve on the
+scaled model (25,200 learned-crossing values over 8 anthropometries): 1.1e-07 at worst.
+The pair outputs are `torch.equal` to 1.3.0's on every sample, and the per-pair metrics,
+recomputed, equal the card's bit for bit. Held out, the learned unit crossings' median is
+0.033 deg (p95 0.191), against the unit pairs' 0.047 deg.

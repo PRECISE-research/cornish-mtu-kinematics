@@ -9,6 +9,9 @@ vary with pose or weights (see both docstrings for why).
 A network with one output per (muscle, body) pair writes format 2, which adds the pair
 table (each pair's muscle, and whether it is a unit vector); a per-muscle network still
 writes format 1. The pair NAMES travel in `ModelCard.line_of_action_pairs`, likewise.
+A network with (muscle, joint) crossings writes format 3, which adds the crossing table
+(each crossing's muscle, joint index, unit flag and serving pair); without them, or with
+`joints=False`, the file is byte for byte format 2.
 """
 
 import json
@@ -81,17 +84,21 @@ def test_a_model_with_no_loa_net_is_refused_not_silently_skipped(tmp_path):
 
 
 def _decode(blob):
-    """Decode a `.loa.cmtu` file, format 1 or 2, the way a from-scratch reader must.
+    """Decode a `.loa.cmtu` file, format 1, 2 or 3, the way a from-scratch reader must.
 
     Independent of both `write_loa_weights` and the trained module's own forward(), so a
     self-describing but WRONG file cannot pass by being read back the way it was written.
+    A format-3 file's crossing table is in `header["crossings"]`.
     """
     import struct
 
     assert blob[:8] == b"CMLOAW\0\0"
     offset = 8
     (version,) = struct.unpack_from("<i", blob, offset)
-    if version == 2:
+    if version == 3:
+        names = ("version", "n_coordinates", "n_muscles", "n_scales", "n_pairs",
+                 "n_joints", "n_crossings", "n_groups", "activation", "width", "depth")
+    elif version == 2:
         names = ("version", "n_coordinates", "n_muscles", "n_scales", "n_pairs",
                  "n_groups", "activation", "width", "depth")
     else:
@@ -99,7 +106,8 @@ def _decode(blob):
                  "activation", "width", "depth")
     header = dict(zip(names, struct.unpack_from(f"<{len(names)}i", blob, offset)))
     offset += 4 * len(names)
-    if version == 2:
+    header.setdefault("n_crossings", 0)
+    if version >= 2:
         n_pairs = header["n_pairs"]
         pair_muscle = list(struct.unpack_from(f"<{n_pairs}i", blob, offset))
         offset += 4 * n_pairs
@@ -109,6 +117,11 @@ def _decode(blob):
         header["n_pairs"] = header["n_muscles"]
         pair_muscle = list(range(header["n_muscles"]))
         unit = [1] * header["n_muscles"]
+    crossings = {}
+    for key in ("muscle", "joint", "unit", "pair"):
+        crossings[key] = list(struct.unpack_from(f"<{header['n_crossings']}i", blob, offset))
+        offset += 4 * header["n_crossings"]
+    header["crossings"] = crossings
 
     def f32(n):
         nonlocal offset
@@ -138,20 +151,26 @@ def _decode(blob):
 
 
 def _hand_forward(header, unit, groups, q, s):
-    """Evaluate a decoded file with plain numpy: (N, n_pairs, 3)."""
+    """Evaluate a decoded file with plain numpy: (N, n_pairs + n_crossings, 3), the pairs
+    and then, for format 3, the crossings -- a pair-served one copied from its pair."""
     assert header["activation"] == 0, "extend the reference math for this activation"
     silu = lambda v: v / (1 + np.exp(-v))  # noqa: E731
-    out = np.zeros((len(q), header["n_pairs"], 3))
+    n_pairs, crossings = header["n_pairs"], header["crossings"]
+    flags = list(unit) + list(crossings["unit"])
+    out = np.zeros((len(q), n_pairs + header["n_crossings"], 3))
     for g in groups:
         h = (np.concatenate([q[:, g["coords"]], s], axis=1) - g["mean"]) / g["std"]
         for w, b in g["layers"]:
             h = silu(h @ w.T + b)
         raw = (h @ g["head"][0].T + g["head"][1]).reshape(len(q), -1, 3)
-        for r, pair in enumerate(g["outputs"]):
+        for r, output in enumerate(g["outputs"]):
             v = raw[:, r]
-            if unit[pair]:
+            if flags[output]:
                 v = v / np.linalg.norm(v, axis=-1, keepdims=True)
-            out[:, pair] = v
+            out[:, output] = v
+    for c, pair in enumerate(crossings["pair"]):
+        if pair >= 0:
+            out[:, n_pairs + c] = out[:, pair]
     return out
 
 
@@ -172,6 +191,8 @@ def test_the_loa_weights_reproduce_the_python_networks_direction(tmp_path):
     assert header["n_coordinates"] == model.n_coordinates
     assert header["n_muscles"] == model.n_muscles
     assert header["n_pairs"] == model.n_line_of_action_pairs
+    assert header["version"] == (3 if model.has_line_of_action_by_joint else 2)
+    assert header["n_crossings"] == model.n_joint_crossings
     assert header["n_groups"] == len(model.loa_net.nets)
     assert [model.muscle_names[m] for m in pair_muscle] == \
         [m for m, _b in model.line_of_action_pairs]
@@ -181,8 +202,13 @@ def test_the_loa_weights_reproduce_the_python_networks_direction(tmp_path):
     q = rng.uniform(-0.3, 0.3, (8, model.n_coordinates)).astype(np.float32)
     s = rng.uniform(0.9, 1.1, (8, model.n_scales)).astype(np.float32)
     hand = _hand_forward(header, unit, groups, q, s)
-    assert np.abs(hand - model.line_of_action_by_pair(q, s)).max() < 1e-4, (
+    n_pairs = header["n_pairs"]
+    assert np.abs(hand[:, :n_pairs] - model.line_of_action_by_pair(q, s)).max() < 1e-4, (
         "the exported weights do not reproduce the trained network's output")
+    if header["n_crossings"]:
+        with torch.no_grad():
+            joints = model.loa_net.forward_joints(torch.as_tensor(q), torch.as_tensor(s))
+        assert np.abs(hand[:, n_pairs:] - joints.numpy()).max() < 1e-4
 
 
 # -- format 2: one output per (muscle, body) pair --------------------------------------
@@ -231,3 +257,52 @@ def test_a_per_muscle_network_is_still_written_as_format_1(tmp_path):
     assert (version, n_coordinates, n_muscles, n_scales, n_groups) == (1, 2, 2, 1, 2)
     header, pair_muscle, unit, _groups = _decode(blob)
     assert pair_muscle == [0, 1] and unit == [1, 1]
+
+
+# -- format 3: (muscle, joint) crossings beside the pairs --------------------------------
+
+
+def test_a_network_with_crossings_is_written_as_format_3_and_decodes_to_its_forward(
+        tmp_path, joint_loa_net):
+    from cornish_mtu.cpp_export import write_loa_weights
+
+    net = joint_loa_net
+    path = tmp_path / "joints.loa.cmtu"
+    summary = write_loa_weights(net, str(path))
+    assert summary["version"] == 3
+    assert (summary["n_crossings"], summary["n_joints"]) == (5, 5)
+    header, pair_muscle, unit, groups = _decode(path.read_bytes())
+    assert header["version"] == 3 and header["n_groups"] == len(net.nets) == 7
+    assert pair_muscle == net.pair_muscle and unit == [int(u) for u in net.unit]
+    crossings = header["crossings"]
+    assert [net.muscle_names[m] for m in crossings["muscle"]] == \
+        [c["muscle"] for c in net.crossings]
+    assert [net.joint_names[j] for j in crossings["joint"]] == \
+        [c["joint"] for c in net.crossings]
+    assert crossings["unit"] == [int(c["unit"]) for c in net.crossings]
+    assert crossings["pair"] == [c["pair"] for c in net.crossings]
+    # Group outputs below n_pairs are pairs; the rest are learned crossings, n_pairs + c.
+    learned = sorted(o for g in groups for o in g["outputs"] if o >= header["n_pairs"])
+    assert learned == [header["n_pairs"] + c for c, p in enumerate(crossings["pair"])
+                       if p < 0]
+
+    rng = np.random.default_rng(5)
+    q = rng.uniform(-0.5, 0.5, (6, 3)).astype(np.float32)
+    s = rng.uniform(0.9, 1.1, (6, 2)).astype(np.float32)
+    with torch.no_grad():
+        pairs, joints = net.forward_all(torch.as_tensor(q), torch.as_tensor(s))
+    hand = _hand_forward(header, unit, groups, q, s)
+    assert np.abs(hand[:, :7] - pairs.numpy()).max() < 1e-5
+    assert np.abs(hand[:, 7:] - joints.numpy()).max() < 1e-5
+    assert not np.allclose(np.linalg.norm(hand[:, 7], axis=-1), 1.0)   # the resultant
+
+
+def test_without_crossings_the_file_is_byte_for_byte_format_2(
+        tmp_path, pair_loa_net, joint_loa_net):
+    """`joints=False` -- and a network with none -- write exactly the pairs-only file."""
+    from cornish_mtu.cpp_export import write_loa_weights
+
+    pairs_only, left_out = tmp_path / "pairs.loa.cmtu", tmp_path / "left_out.loa.cmtu"
+    assert write_loa_weights(pair_loa_net, str(pairs_only))["version"] == 2
+    assert write_loa_weights(joint_loa_net, str(left_out), joints=False)["version"] == 2
+    assert pairs_only.read_bytes() == left_out.read_bytes()

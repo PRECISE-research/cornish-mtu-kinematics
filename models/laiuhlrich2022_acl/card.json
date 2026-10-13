@@ -1204,6 +1204,1506 @@
       "unit": true
     }
   ],
+  "joint_crossings": [
+    {
+      "muscle": "addbrev_r",
+      "joint": "hip_r",
+      "body": "femur_r",
+      "unit": true,
+      "pair": 1
+    },
+    {
+      "muscle": "addlong_r",
+      "joint": "hip_r",
+      "body": "femur_r",
+      "unit": true,
+      "pair": 3
+    },
+    {
+      "muscle": "addmagDist_r",
+      "joint": "hip_r",
+      "body": "femur_r",
+      "unit": true,
+      "pair": 5
+    },
+    {
+      "muscle": "addmagIsch_r",
+      "joint": "hip_r",
+      "body": "femur_r",
+      "unit": true,
+      "pair": 7
+    },
+    {
+      "muscle": "addmagMid_r",
+      "joint": "hip_r",
+      "body": "femur_r",
+      "unit": true,
+      "pair": 9
+    },
+    {
+      "muscle": "addmagProx_r",
+      "joint": "hip_r",
+      "body": "femur_r",
+      "unit": true,
+      "pair": 11
+    },
+    {
+      "muscle": "bflh_r",
+      "joint": "hip_r",
+      "body": "femur_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "bflh_r",
+      "joint": "walker_knee_r",
+      "body": "tibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "bflh_r",
+      "joint": "medialTibia_r",
+      "body": "medialTibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "bflh_r",
+      "joint": "lateralTibia_r",
+      "body": "lateralTibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "bflh_r",
+      "joint": "dummyTibiofemoral_r",
+      "body": "dummyTibia_r",
+      "unit": true,
+      "pair": 13
+    },
+    {
+      "muscle": "bfsh_r",
+      "joint": "walker_knee_r",
+      "body": "tibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "bfsh_r",
+      "joint": "medialTibia_r",
+      "body": "medialTibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "bfsh_r",
+      "joint": "lateralTibia_r",
+      "body": "lateralTibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "bfsh_r",
+      "joint": "dummyTibiofemoral_r",
+      "body": "dummyTibia_r",
+      "unit": true,
+      "pair": 16
+    },
+    {
+      "muscle": "edl_r",
+      "joint": "ankle_r",
+      "body": "talus_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "edl_r",
+      "joint": "subtalar_r",
+      "body": "calcn_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "edl_r",
+      "joint": "mtp_r",
+      "body": "toes_r",
+      "unit": true,
+      "pair": 19
+    },
+    {
+      "muscle": "ehl_r",
+      "joint": "ankle_r",
+      "body": "talus_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "ehl_r",
+      "joint": "subtalar_r",
+      "body": "calcn_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "ehl_r",
+      "joint": "mtp_r",
+      "body": "toes_r",
+      "unit": true,
+      "pair": 22
+    },
+    {
+      "muscle": "fdl_r",
+      "joint": "ankle_r",
+      "body": "talus_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "fdl_r",
+      "joint": "subtalar_r",
+      "body": "calcn_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "fdl_r",
+      "joint": "mtp_r",
+      "body": "toes_r",
+      "unit": true,
+      "pair": 25
+    },
+    {
+      "muscle": "fhl_r",
+      "joint": "ankle_r",
+      "body": "talus_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "fhl_r",
+      "joint": "subtalar_r",
+      "body": "calcn_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "fhl_r",
+      "joint": "mtp_r",
+      "body": "toes_r",
+      "unit": true,
+      "pair": 28
+    },
+    {
+      "muscle": "gaslat_r",
+      "joint": "walker_knee_r",
+      "body": "tibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "gaslat_r",
+      "joint": "ankle_r",
+      "body": "talus_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "gaslat_r",
+      "joint": "subtalar_r",
+      "body": "calcn_r",
+      "unit": true,
+      "pair": 31
+    },
+    {
+      "muscle": "gaslat_r",
+      "joint": "medialTibia_r",
+      "body": "medialTibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "gaslat_r",
+      "joint": "lateralTibia_r",
+      "body": "lateralTibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "gaslat_r",
+      "joint": "dummyTibiofemoral_r",
+      "body": "dummyTibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "gasmed_r",
+      "joint": "walker_knee_r",
+      "body": "tibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "gasmed_r",
+      "joint": "ankle_r",
+      "body": "talus_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "gasmed_r",
+      "joint": "subtalar_r",
+      "body": "calcn_r",
+      "unit": true,
+      "pair": 34
+    },
+    {
+      "muscle": "gasmed_r",
+      "joint": "medialTibia_r",
+      "body": "medialTibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "gasmed_r",
+      "joint": "lateralTibia_r",
+      "body": "lateralTibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "gasmed_r",
+      "joint": "dummyTibiofemoral_r",
+      "body": "dummyTibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "glmax1_r",
+      "joint": "hip_r",
+      "body": "femur_r",
+      "unit": false,
+      "pair": 36
+    },
+    {
+      "muscle": "glmax2_r",
+      "joint": "hip_r",
+      "body": "femur_r",
+      "unit": false,
+      "pair": 38
+    },
+    {
+      "muscle": "glmax3_r",
+      "joint": "hip_r",
+      "body": "femur_r",
+      "unit": true,
+      "pair": 40
+    },
+    {
+      "muscle": "glmed1_r",
+      "joint": "hip_r",
+      "body": "femur_r",
+      "unit": true,
+      "pair": 42
+    },
+    {
+      "muscle": "glmed2_r",
+      "joint": "hip_r",
+      "body": "femur_r",
+      "unit": true,
+      "pair": 44
+    },
+    {
+      "muscle": "glmed3_r",
+      "joint": "hip_r",
+      "body": "femur_r",
+      "unit": true,
+      "pair": 46
+    },
+    {
+      "muscle": "glmin1_r",
+      "joint": "hip_r",
+      "body": "femur_r",
+      "unit": true,
+      "pair": 48
+    },
+    {
+      "muscle": "glmin2_r",
+      "joint": "hip_r",
+      "body": "femur_r",
+      "unit": true,
+      "pair": 50
+    },
+    {
+      "muscle": "glmin3_r",
+      "joint": "hip_r",
+      "body": "femur_r",
+      "unit": true,
+      "pair": 52
+    },
+    {
+      "muscle": "grac_r",
+      "joint": "hip_r",
+      "body": "femur_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "grac_r",
+      "joint": "walker_knee_r",
+      "body": "tibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "grac_r",
+      "joint": "medialTibia_r",
+      "body": "medialTibia_r",
+      "unit": false,
+      "pair": -1
+    },
+    {
+      "muscle": "grac_r",
+      "joint": "lateralTibia_r",
+      "body": "lateralTibia_r",
+      "unit": false,
+      "pair": -1
+    },
+    {
+      "muscle": "grac_r",
+      "joint": "dummyTibiofemoral_r",
+      "body": "dummyTibia_r",
+      "unit": false,
+      "pair": 55
+    },
+    {
+      "muscle": "iliacus_r",
+      "joint": "hip_r",
+      "body": "femur_r",
+      "unit": true,
+      "pair": 57
+    },
+    {
+      "muscle": "perbrev_r",
+      "joint": "ankle_r",
+      "body": "talus_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "perbrev_r",
+      "joint": "subtalar_r",
+      "body": "calcn_r",
+      "unit": true,
+      "pair": 59
+    },
+    {
+      "muscle": "perlong_r",
+      "joint": "ankle_r",
+      "body": "talus_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "perlong_r",
+      "joint": "subtalar_r",
+      "body": "calcn_r",
+      "unit": true,
+      "pair": 61
+    },
+    {
+      "muscle": "piri_r",
+      "joint": "hip_r",
+      "body": "femur_r",
+      "unit": true,
+      "pair": 63
+    },
+    {
+      "muscle": "psoas_r",
+      "joint": "hip_r",
+      "body": "femur_r",
+      "unit": true,
+      "pair": 65
+    },
+    {
+      "muscle": "recfem_r",
+      "joint": "hip_r",
+      "body": "femur_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "recfem_r",
+      "joint": "walker_knee_r",
+      "body": "tibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "recfem_r",
+      "joint": "patellofemoral_r",
+      "body": "patella_r",
+      "unit": false,
+      "pair": 68
+    },
+    {
+      "muscle": "recfem_r",
+      "joint": "medialTibia_r",
+      "body": "medialTibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "recfem_r",
+      "joint": "lateralTibia_r",
+      "body": "lateralTibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "recfem_r",
+      "joint": "dummyTibiofemoral_r",
+      "body": "dummyTibia_r",
+      "unit": true,
+      "pair": 69
+    },
+    {
+      "muscle": "sart_r",
+      "joint": "hip_r",
+      "body": "femur_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "sart_r",
+      "joint": "walker_knee_r",
+      "body": "tibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "sart_r",
+      "joint": "medialTibia_r",
+      "body": "medialTibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "sart_r",
+      "joint": "lateralTibia_r",
+      "body": "lateralTibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "sart_r",
+      "joint": "dummyTibiofemoral_r",
+      "body": "dummyTibia_r",
+      "unit": true,
+      "pair": 72
+    },
+    {
+      "muscle": "semimem_r",
+      "joint": "hip_r",
+      "body": "femur_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "semimem_r",
+      "joint": "walker_knee_r",
+      "body": "tibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "semimem_r",
+      "joint": "medialTibia_r",
+      "body": "medialTibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "semimem_r",
+      "joint": "lateralTibia_r",
+      "body": "lateralTibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "semimem_r",
+      "joint": "dummyTibiofemoral_r",
+      "body": "dummyTibia_r",
+      "unit": true,
+      "pair": 75
+    },
+    {
+      "muscle": "semiten_r",
+      "joint": "hip_r",
+      "body": "femur_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "semiten_r",
+      "joint": "walker_knee_r",
+      "body": "tibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "semiten_r",
+      "joint": "medialTibia_r",
+      "body": "medialTibia_r",
+      "unit": false,
+      "pair": -1
+    },
+    {
+      "muscle": "semiten_r",
+      "joint": "lateralTibia_r",
+      "body": "lateralTibia_r",
+      "unit": false,
+      "pair": -1
+    },
+    {
+      "muscle": "semiten_r",
+      "joint": "dummyTibiofemoral_r",
+      "body": "dummyTibia_r",
+      "unit": false,
+      "pair": 78
+    },
+    {
+      "muscle": "soleus_r",
+      "joint": "ankle_r",
+      "body": "talus_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "soleus_r",
+      "joint": "subtalar_r",
+      "body": "calcn_r",
+      "unit": true,
+      "pair": 80
+    },
+    {
+      "muscle": "tfl_r",
+      "joint": "hip_r",
+      "body": "femur_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "tfl_r",
+      "joint": "walker_knee_r",
+      "body": "tibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "tfl_r",
+      "joint": "medialTibia_r",
+      "body": "medialTibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "tfl_r",
+      "joint": "lateralTibia_r",
+      "body": "lateralTibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "tfl_r",
+      "joint": "dummyTibiofemoral_r",
+      "body": "dummyTibia_r",
+      "unit": true,
+      "pair": 83
+    },
+    {
+      "muscle": "tibant_r",
+      "joint": "ankle_r",
+      "body": "talus_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "tibant_r",
+      "joint": "subtalar_r",
+      "body": "calcn_r",
+      "unit": true,
+      "pair": 85
+    },
+    {
+      "muscle": "tibpost_r",
+      "joint": "ankle_r",
+      "body": "talus_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "tibpost_r",
+      "joint": "subtalar_r",
+      "body": "calcn_r",
+      "unit": true,
+      "pair": 87
+    },
+    {
+      "muscle": "vasint_r",
+      "joint": "walker_knee_r",
+      "body": "tibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "vasint_r",
+      "joint": "patellofemoral_r",
+      "body": "patella_r",
+      "unit": false,
+      "pair": 89
+    },
+    {
+      "muscle": "vasint_r",
+      "joint": "medialTibia_r",
+      "body": "medialTibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "vasint_r",
+      "joint": "lateralTibia_r",
+      "body": "lateralTibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "vasint_r",
+      "joint": "dummyTibiofemoral_r",
+      "body": "dummyTibia_r",
+      "unit": true,
+      "pair": 90
+    },
+    {
+      "muscle": "vaslat_r",
+      "joint": "walker_knee_r",
+      "body": "tibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "vaslat_r",
+      "joint": "patellofemoral_r",
+      "body": "patella_r",
+      "unit": false,
+      "pair": 92
+    },
+    {
+      "muscle": "vaslat_r",
+      "joint": "medialTibia_r",
+      "body": "medialTibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "vaslat_r",
+      "joint": "lateralTibia_r",
+      "body": "lateralTibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "vaslat_r",
+      "joint": "dummyTibiofemoral_r",
+      "body": "dummyTibia_r",
+      "unit": true,
+      "pair": 93
+    },
+    {
+      "muscle": "vasmed_r",
+      "joint": "walker_knee_r",
+      "body": "tibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "vasmed_r",
+      "joint": "patellofemoral_r",
+      "body": "patella_r",
+      "unit": false,
+      "pair": 95
+    },
+    {
+      "muscle": "vasmed_r",
+      "joint": "medialTibia_r",
+      "body": "medialTibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "vasmed_r",
+      "joint": "lateralTibia_r",
+      "body": "lateralTibia_r",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "vasmed_r",
+      "joint": "dummyTibiofemoral_r",
+      "body": "dummyTibia_r",
+      "unit": true,
+      "pair": 96
+    },
+    {
+      "muscle": "addbrev_l",
+      "joint": "hip_l",
+      "body": "femur_l",
+      "unit": true,
+      "pair": 98
+    },
+    {
+      "muscle": "addlong_l",
+      "joint": "hip_l",
+      "body": "femur_l",
+      "unit": true,
+      "pair": 100
+    },
+    {
+      "muscle": "addmagDist_l",
+      "joint": "hip_l",
+      "body": "femur_l",
+      "unit": true,
+      "pair": 102
+    },
+    {
+      "muscle": "addmagIsch_l",
+      "joint": "hip_l",
+      "body": "femur_l",
+      "unit": true,
+      "pair": 104
+    },
+    {
+      "muscle": "addmagMid_l",
+      "joint": "hip_l",
+      "body": "femur_l",
+      "unit": true,
+      "pair": 106
+    },
+    {
+      "muscle": "addmagProx_l",
+      "joint": "hip_l",
+      "body": "femur_l",
+      "unit": true,
+      "pair": 108
+    },
+    {
+      "muscle": "bflh_l",
+      "joint": "hip_l",
+      "body": "femur_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "bflh_l",
+      "joint": "walker_knee_l",
+      "body": "tibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "bflh_l",
+      "joint": "medialTibia_l",
+      "body": "medialTibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "bflh_l",
+      "joint": "lateralTibia_l",
+      "body": "lateralTibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "bflh_l",
+      "joint": "dummyTibiofemoral_l",
+      "body": "dummyTibia_l",
+      "unit": true,
+      "pair": 110
+    },
+    {
+      "muscle": "bfsh_l",
+      "joint": "walker_knee_l",
+      "body": "tibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "bfsh_l",
+      "joint": "medialTibia_l",
+      "body": "medialTibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "bfsh_l",
+      "joint": "lateralTibia_l",
+      "body": "lateralTibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "bfsh_l",
+      "joint": "dummyTibiofemoral_l",
+      "body": "dummyTibia_l",
+      "unit": true,
+      "pair": 113
+    },
+    {
+      "muscle": "edl_l",
+      "joint": "ankle_l",
+      "body": "talus_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "edl_l",
+      "joint": "subtalar_l",
+      "body": "calcn_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "edl_l",
+      "joint": "mtp_l",
+      "body": "toes_l",
+      "unit": true,
+      "pair": 116
+    },
+    {
+      "muscle": "ehl_l",
+      "joint": "ankle_l",
+      "body": "talus_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "ehl_l",
+      "joint": "subtalar_l",
+      "body": "calcn_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "ehl_l",
+      "joint": "mtp_l",
+      "body": "toes_l",
+      "unit": true,
+      "pair": 119
+    },
+    {
+      "muscle": "fdl_l",
+      "joint": "ankle_l",
+      "body": "talus_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "fdl_l",
+      "joint": "subtalar_l",
+      "body": "calcn_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "fdl_l",
+      "joint": "mtp_l",
+      "body": "toes_l",
+      "unit": true,
+      "pair": 122
+    },
+    {
+      "muscle": "fhl_l",
+      "joint": "ankle_l",
+      "body": "talus_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "fhl_l",
+      "joint": "subtalar_l",
+      "body": "calcn_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "fhl_l",
+      "joint": "mtp_l",
+      "body": "toes_l",
+      "unit": true,
+      "pair": 125
+    },
+    {
+      "muscle": "gaslat_l",
+      "joint": "walker_knee_l",
+      "body": "tibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "gaslat_l",
+      "joint": "ankle_l",
+      "body": "talus_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "gaslat_l",
+      "joint": "subtalar_l",
+      "body": "calcn_l",
+      "unit": true,
+      "pair": 128
+    },
+    {
+      "muscle": "gaslat_l",
+      "joint": "medialTibia_l",
+      "body": "medialTibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "gaslat_l",
+      "joint": "lateralTibia_l",
+      "body": "lateralTibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "gaslat_l",
+      "joint": "dummyTibiofemoral_l",
+      "body": "dummyTibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "gasmed_l",
+      "joint": "walker_knee_l",
+      "body": "tibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "gasmed_l",
+      "joint": "ankle_l",
+      "body": "talus_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "gasmed_l",
+      "joint": "subtalar_l",
+      "body": "calcn_l",
+      "unit": true,
+      "pair": 131
+    },
+    {
+      "muscle": "gasmed_l",
+      "joint": "medialTibia_l",
+      "body": "medialTibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "gasmed_l",
+      "joint": "lateralTibia_l",
+      "body": "lateralTibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "gasmed_l",
+      "joint": "dummyTibiofemoral_l",
+      "body": "dummyTibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "glmax1_l",
+      "joint": "hip_l",
+      "body": "femur_l",
+      "unit": false,
+      "pair": 133
+    },
+    {
+      "muscle": "glmax2_l",
+      "joint": "hip_l",
+      "body": "femur_l",
+      "unit": true,
+      "pair": 135
+    },
+    {
+      "muscle": "glmax3_l",
+      "joint": "hip_l",
+      "body": "femur_l",
+      "unit": true,
+      "pair": 137
+    },
+    {
+      "muscle": "glmed1_l",
+      "joint": "hip_l",
+      "body": "femur_l",
+      "unit": true,
+      "pair": 139
+    },
+    {
+      "muscle": "glmed2_l",
+      "joint": "hip_l",
+      "body": "femur_l",
+      "unit": true,
+      "pair": 141
+    },
+    {
+      "muscle": "glmed3_l",
+      "joint": "hip_l",
+      "body": "femur_l",
+      "unit": true,
+      "pair": 143
+    },
+    {
+      "muscle": "glmin1_l",
+      "joint": "hip_l",
+      "body": "femur_l",
+      "unit": true,
+      "pair": 145
+    },
+    {
+      "muscle": "glmin2_l",
+      "joint": "hip_l",
+      "body": "femur_l",
+      "unit": true,
+      "pair": 147
+    },
+    {
+      "muscle": "glmin3_l",
+      "joint": "hip_l",
+      "body": "femur_l",
+      "unit": true,
+      "pair": 149
+    },
+    {
+      "muscle": "grac_l",
+      "joint": "hip_l",
+      "body": "femur_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "grac_l",
+      "joint": "walker_knee_l",
+      "body": "tibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "grac_l",
+      "joint": "medialTibia_l",
+      "body": "medialTibia_l",
+      "unit": false,
+      "pair": -1
+    },
+    {
+      "muscle": "grac_l",
+      "joint": "lateralTibia_l",
+      "body": "lateralTibia_l",
+      "unit": false,
+      "pair": -1
+    },
+    {
+      "muscle": "grac_l",
+      "joint": "dummyTibiofemoral_l",
+      "body": "dummyTibia_l",
+      "unit": false,
+      "pair": 152
+    },
+    {
+      "muscle": "iliacus_l",
+      "joint": "hip_l",
+      "body": "femur_l",
+      "unit": true,
+      "pair": 154
+    },
+    {
+      "muscle": "perbrev_l",
+      "joint": "ankle_l",
+      "body": "talus_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "perbrev_l",
+      "joint": "subtalar_l",
+      "body": "calcn_l",
+      "unit": true,
+      "pair": 156
+    },
+    {
+      "muscle": "perlong_l",
+      "joint": "ankle_l",
+      "body": "talus_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "perlong_l",
+      "joint": "subtalar_l",
+      "body": "calcn_l",
+      "unit": true,
+      "pair": 158
+    },
+    {
+      "muscle": "piri_l",
+      "joint": "hip_l",
+      "body": "femur_l",
+      "unit": true,
+      "pair": 160
+    },
+    {
+      "muscle": "psoas_l",
+      "joint": "hip_l",
+      "body": "femur_l",
+      "unit": true,
+      "pair": 162
+    },
+    {
+      "muscle": "recfem_l",
+      "joint": "hip_l",
+      "body": "femur_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "recfem_l",
+      "joint": "walker_knee_l",
+      "body": "tibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "recfem_l",
+      "joint": "patellofemoral_l",
+      "body": "patella_l",
+      "unit": false,
+      "pair": 165
+    },
+    {
+      "muscle": "recfem_l",
+      "joint": "medialTibia_l",
+      "body": "medialTibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "recfem_l",
+      "joint": "lateralTibia_l",
+      "body": "lateralTibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "recfem_l",
+      "joint": "dummyTibiofemoral_l",
+      "body": "dummyTibia_l",
+      "unit": true,
+      "pair": 166
+    },
+    {
+      "muscle": "sart_l",
+      "joint": "hip_l",
+      "body": "femur_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "sart_l",
+      "joint": "walker_knee_l",
+      "body": "tibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "sart_l",
+      "joint": "medialTibia_l",
+      "body": "medialTibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "sart_l",
+      "joint": "lateralTibia_l",
+      "body": "lateralTibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "sart_l",
+      "joint": "dummyTibiofemoral_l",
+      "body": "dummyTibia_l",
+      "unit": true,
+      "pair": 169
+    },
+    {
+      "muscle": "semimem_l",
+      "joint": "hip_l",
+      "body": "femur_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "semimem_l",
+      "joint": "walker_knee_l",
+      "body": "tibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "semimem_l",
+      "joint": "medialTibia_l",
+      "body": "medialTibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "semimem_l",
+      "joint": "lateralTibia_l",
+      "body": "lateralTibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "semimem_l",
+      "joint": "dummyTibiofemoral_l",
+      "body": "dummyTibia_l",
+      "unit": true,
+      "pair": 172
+    },
+    {
+      "muscle": "semiten_l",
+      "joint": "hip_l",
+      "body": "femur_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "semiten_l",
+      "joint": "walker_knee_l",
+      "body": "tibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "semiten_l",
+      "joint": "medialTibia_l",
+      "body": "medialTibia_l",
+      "unit": false,
+      "pair": -1
+    },
+    {
+      "muscle": "semiten_l",
+      "joint": "lateralTibia_l",
+      "body": "lateralTibia_l",
+      "unit": false,
+      "pair": -1
+    },
+    {
+      "muscle": "semiten_l",
+      "joint": "dummyTibiofemoral_l",
+      "body": "dummyTibia_l",
+      "unit": false,
+      "pair": 175
+    },
+    {
+      "muscle": "soleus_l",
+      "joint": "ankle_l",
+      "body": "talus_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "soleus_l",
+      "joint": "subtalar_l",
+      "body": "calcn_l",
+      "unit": true,
+      "pair": 177
+    },
+    {
+      "muscle": "tfl_l",
+      "joint": "hip_l",
+      "body": "femur_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "tfl_l",
+      "joint": "walker_knee_l",
+      "body": "tibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "tfl_l",
+      "joint": "medialTibia_l",
+      "body": "medialTibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "tfl_l",
+      "joint": "lateralTibia_l",
+      "body": "lateralTibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "tfl_l",
+      "joint": "dummyTibiofemoral_l",
+      "body": "dummyTibia_l",
+      "unit": true,
+      "pair": 180
+    },
+    {
+      "muscle": "tibant_l",
+      "joint": "ankle_l",
+      "body": "talus_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "tibant_l",
+      "joint": "subtalar_l",
+      "body": "calcn_l",
+      "unit": true,
+      "pair": 182
+    },
+    {
+      "muscle": "tibpost_l",
+      "joint": "ankle_l",
+      "body": "talus_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "tibpost_l",
+      "joint": "subtalar_l",
+      "body": "calcn_l",
+      "unit": true,
+      "pair": 184
+    },
+    {
+      "muscle": "vasint_l",
+      "joint": "walker_knee_l",
+      "body": "tibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "vasint_l",
+      "joint": "patellofemoral_l",
+      "body": "patella_l",
+      "unit": false,
+      "pair": 186
+    },
+    {
+      "muscle": "vasint_l",
+      "joint": "medialTibia_l",
+      "body": "medialTibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "vasint_l",
+      "joint": "lateralTibia_l",
+      "body": "lateralTibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "vasint_l",
+      "joint": "dummyTibiofemoral_l",
+      "body": "dummyTibia_l",
+      "unit": true,
+      "pair": 187
+    },
+    {
+      "muscle": "vaslat_l",
+      "joint": "walker_knee_l",
+      "body": "tibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "vaslat_l",
+      "joint": "patellofemoral_l",
+      "body": "patella_l",
+      "unit": false,
+      "pair": 189
+    },
+    {
+      "muscle": "vaslat_l",
+      "joint": "medialTibia_l",
+      "body": "medialTibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "vaslat_l",
+      "joint": "lateralTibia_l",
+      "body": "lateralTibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "vaslat_l",
+      "joint": "dummyTibiofemoral_l",
+      "body": "dummyTibia_l",
+      "unit": true,
+      "pair": 190
+    },
+    {
+      "muscle": "vasmed_l",
+      "joint": "walker_knee_l",
+      "body": "tibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "vasmed_l",
+      "joint": "patellofemoral_l",
+      "body": "patella_l",
+      "unit": false,
+      "pair": 192
+    },
+    {
+      "muscle": "vasmed_l",
+      "joint": "medialTibia_l",
+      "body": "medialTibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "vasmed_l",
+      "joint": "lateralTibia_l",
+      "body": "lateralTibia_l",
+      "unit": true,
+      "pair": -1
+    },
+    {
+      "muscle": "vasmed_l",
+      "joint": "dummyTibiofemoral_l",
+      "body": "dummyTibia_l",
+      "unit": true,
+      "pair": 193
+    }
+  ],
   "topology": {
     "bodies": [
       "pelvis",
@@ -1255,6 +2755,188 @@
           "pelvis_tx",
           "pelvis_ty",
           "pelvis_tz"
+        ],
+        "parent_offset": {
+          "name": "ground_offset",
+          "base_frame": "ground",
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "orientation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "pelvis_offset",
+          "base_frame": "pelvis",
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "orientation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": [
+          {
+            "name": "rotation1",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [
+              "pelvis_tilt"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation2",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [
+              "pelvis_list"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation3",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [
+              "pelvis_rotation"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation1",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [
+              "pelvis_tx"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation2",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [
+              "pelvis_ty"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation3",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [
+              "pelvis_tz"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          }
         ]
       },
       {
@@ -1266,6 +2948,182 @@
           "hip_flexion_r",
           "hip_adduction_r",
           "hip_rotation_r"
+        ],
+        "parent_offset": {
+          "name": "pelvis_offset",
+          "base_frame": "pelvis",
+          "translation": [
+            -0.056276,
+            -0.07849,
+            0.07726
+          ],
+          "orientation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "femur_r_offset",
+          "base_frame": "femur_r",
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "orientation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": [
+          {
+            "name": "rotation1",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [
+              "hip_flexion_r"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation2",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [
+              "hip_adduction_r"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation3",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [
+              "hip_rotation_r"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation1",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation2",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation3",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          }
         ]
       },
       {
@@ -1275,6 +3133,398 @@
         "child": "tibia_r",
         "coordinates": [
           "knee_angle_r"
+        ],
+        "parent_offset": {
+          "name": "femur_r_offset",
+          "base_frame": "femur_r",
+          "translation": [
+            -0.0045,
+            -0.4096,
+            -0.00175
+          ],
+          "orientation": [
+            -1.64157,
+            1.44618,
+            1.5708
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "tibia_r_offset",
+          "base_frame": "tibia_r",
+          "translation": [
+            -0.00808954,
+            -0.0035348,
+            -0.00148474
+          ],
+          "orientation": [
+            -1.64157,
+            1.44618,
+            1.5708
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": [
+          {
+            "name": "rotation1",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [
+              "knee_angle_r"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation2",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [
+              "knee_angle_r"
+            ],
+            "function": {
+              "type": "SimmSpline",
+              "x": [
+                0.0,
+                0.174533,
+                0.349066,
+                0.523599,
+                0.698132,
+                0.872665,
+                1.0472,
+                1.22173,
+                1.39626,
+                1.5708,
+                1.74533,
+                1.91986,
+                2.0944
+              ],
+              "y": [
+                0.0,
+                0.0126809,
+                0.0226969,
+                0.0296054,
+                0.0332049,
+                0.0335354,
+                0.0308779,
+                0.0257548,
+                0.0189295,
+                0.011407,
+                0.00443314,
+                -0.00050475,
+                -0.0016782
+              ],
+              "y2": [
+                -0.072600489986738,
+                -0.08713017843774505,
+                -0.1037793848717102,
+                -0.10983100139088477,
+                -0.10866442363229425,
+                -0.09940038966071954,
+                -0.08226581675761618,
+                -0.05720529754856823,
+                -0.024203810147584624,
+                0.016776286193215837,
+                0.06508159047416173,
+                0.12393250928883076,
+                0.18067756840153557
+              ],
+              "value": null,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation3",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [
+              "knee_angle_r"
+            ],
+            "function": {
+              "type": "SimmSpline",
+              "x": [
+                0.0,
+                0.174533,
+                0.349066,
+                0.523599,
+                0.698132,
+                0.872665,
+                1.0472,
+                1.22173,
+                1.39626,
+                1.5708,
+                1.74533,
+                1.91986,
+                2.0944
+              ],
+              "y": [
+                0.0,
+                0.059461,
+                0.109399,
+                0.150618,
+                0.18392,
+                0.210107,
+                0.229983,
+                0.24435,
+                0.254012,
+                0.25977,
+                0.262428,
+                0.262788,
+                0.261654
+              ],
+              "y2": [
+                -0.33901853974535134,
+                -0.3126247993146924,
+                -0.28621054748219593,
+                -0.25989885265888735,
+                -0.23359137762499793,
+                -0.2071644664242572,
+                -0.18085518474910017,
+                -0.15442152464812411,
+                -0.1282260145393958,
+                -0.10170921293807376,
+                -0.07547559954621616,
+                -0.049036901210851955,
+                -0.02263770712808988
+              ],
+              "value": null,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation1",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [
+              "knee_angle_r"
+            ],
+            "function": {
+              "type": "SimmSpline",
+              "x": [
+                0.0,
+                0.174533,
+                0.349066,
+                0.523599,
+                0.698132,
+                0.872665,
+                1.0472,
+                1.22173,
+                1.39626,
+                1.5708,
+                1.74533,
+                1.91986,
+                2.0944
+              ],
+              "y": [
+                0.0,
+                5.3e-05,
+                0.000188,
+                0.000378,
+                0.000597,
+                0.000825,
+                0.001045,
+                0.001247,
+                0.00142,
+                0.001558,
+                0.001661,
+                0.001728,
+                0.00176
+              ],
+              "y2": [
+                0.0035772574391140016,
+                0.0026909004843530633,
+                0.0018105340213397474,
+                0.0009002150995883202,
+                0.0003006837332108096,
+                -0.0003302361229096946,
+                -0.000555967553333804,
+                -0.0009901606257471042,
+                -0.0011956644683427877,
+                -0.0011226619691112397,
+                -0.0012060575419822596,
+                -0.0011442072728886422,
+                -0.0011114041263457415
+              ],
+              "value": null,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation2",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [
+              "knee_angle_r"
+            ],
+            "function": {
+              "type": "SimmSpline",
+              "x": [
+                0.0,
+                0.174533,
+                0.349066,
+                0.523599,
+                0.698132,
+                0.872665,
+                1.0472,
+                1.22173,
+                1.39626,
+                1.5708,
+                1.74533,
+                1.91986,
+                2.0944
+              ],
+              "y": [
+                0.0,
+                0.000301,
+                0.000143,
+                -0.000401,
+                -0.001233,
+                -0.002243,
+                -0.003316,
+                -0.004346,
+                -0.005239,
+                -0.005924,
+                -0.006361,
+                -0.006539,
+                -0.00648
+              ],
+              "y2": [
+                -0.017423100300106156,
+                -0.01502665371871546,
+                -0.012878694210647829,
+                -0.009488299335964876,
+                -0.00589495355019287,
+                -0.0019922282293629765,
+                0.0014573198880220581,
+                0.00462679176825706,
+                0.007021085793401527,
+                0.008266113940578506,
+                0.008755174367492055,
+                0.007729709344220021,
+                0.007007106275069423
+              ],
+              "value": null,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation3",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [
+              "knee_angle_r"
+            ],
+            "function": {
+              "type": "SimmSpline",
+              "x": [
+                0.0,
+                0.174533,
+                0.349066,
+                0.523599,
+                0.698132,
+                0.872665,
+                1.0472,
+                1.22173,
+                1.39626,
+                1.5708,
+                1.74533,
+                1.91986,
+                2.0944
+              ],
+              "y": [
+                0.0,
+                0.001055,
+                0.002061,
+                0.00289,
+                0.003447,
+                0.003676,
+                0.003559,
+                0.00311,
+                0.002373,
+                0.001418,
+                0.000329,
+                -0.000805,
+                -0.001898
+              ],
+              "y2": [
+                0.0026394894589531767,
+                -0.0015624990673208984,
+                -0.006040935585955372,
+                -0.009137132142787852,
+                -0.010985889552887821,
+                -0.011524883237124889,
+                -0.011064923907405785,
+                -0.009610811751813709,
+                -0.007220624364770759,
+                -0.004435378110947694,
+                -0.0014423665471868844,
+                0.001340970037283798,
+                0.004166403256183789
+              ],
+              "value": null,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          }
         ]
       },
       {
@@ -1284,6 +3534,308 @@
         "child": "patella_r",
         "coordinates": [
           "knee_angle_r_beta"
+        ],
+        "parent_offset": {
+          "name": "femur_r_offset",
+          "base_frame": "femur_r",
+          "translation": [
+            -0.00809,
+            -0.40796,
+            -0.00275
+          ],
+          "orientation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "patella_r_offset",
+          "base_frame": "patella_r",
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "orientation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": [
+          {
+            "name": "rotation1",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [
+              "knee_angle_r_beta"
+            ],
+            "function": {
+              "type": "SimmSpline",
+              "x": [
+                0.0,
+                0.174533,
+                0.349066,
+                0.523599,
+                0.698132,
+                0.872665,
+                1.0472,
+                1.22173,
+                1.39626,
+                1.5708,
+                1.74533,
+                1.91986,
+                2.0944
+              ],
+              "y": [
+                0.00113686,
+                -0.00629212,
+                -0.105582,
+                -0.253683,
+                -0.414245,
+                -0.579047,
+                -0.747244,
+                -0.91799,
+                -1.09044,
+                -1.26379,
+                -1.43763,
+                -1.61186,
+                -1.78634
+              ],
+              "y2": [
+                -4.428279658238736,
+                -3.0150399580932383,
+                -1.6052377506325712,
+                -0.1782480797477491,
+                -0.1361908222155751,
+                -0.11213385098690912,
+                -0.08359769511338952,
+                -0.05650570998309911,
+                -0.026024837024213134,
+                -0.014712281689309775,
+                -0.013596921353689513,
+                -0.0077202765035615925,
+                -0.002795600948713599
+              ],
+              "value": null,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation2",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation3",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation1",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [
+              "knee_angle_r_beta"
+            ],
+            "function": {
+              "type": "SimmSpline",
+              "x": [
+                0.0,
+                0.174533,
+                0.349066,
+                0.523599,
+                0.698132,
+                0.872665,
+                1.0472,
+                1.22173,
+                1.39626,
+                1.5708,
+                1.74533,
+                1.91986,
+                2.0944
+              ],
+              "y": [
+                0.0524,
+                0.0488,
+                0.0437,
+                0.0371,
+                0.0296,
+                0.0216,
+                0.0136,
+                0.0057,
+                -0.0019,
+                -0.0088,
+                -0.0148,
+                -0.0196,
+                -0.0227
+              ],
+              "y2": [
+                -0.04799913810635163,
+                -0.04799913810635158,
+                -0.055456627721888724,
+                -0.0256266692597399,
+                -0.019308086191340064,
+                0.004374907940552206,
+                0.0018263897357504379,
+                0.007971658692927324,
+                0.02537947057528106,
+                0.028466277292232584,
+                0.03795032018670649,
+                0.056102422291905055,
+                0.07252186321418176
+              ],
+              "value": null,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation2",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [
+              "knee_angle_r_beta"
+            ],
+            "function": {
+              "type": "SimmSpline",
+              "x": [
+                0.0,
+                0.174533,
+                0.349066,
+                0.523599,
+                0.698132,
+                0.872665,
+                1.0472,
+                1.22173,
+                1.39626,
+                1.5708,
+                1.74533,
+                1.91986,
+                2.0944
+              ],
+              "y": [
+                -0.0108,
+                -0.019,
+                -0.0263,
+                -0.0322,
+                -0.0367,
+                -0.0395,
+                -0.0408,
+                -0.0404,
+                -0.0384,
+                -0.0349,
+                -0.0301,
+                -0.0245,
+                -0.0187
+              ],
+              "y2": [
+                0.011968432809609922,
+                0.028382450490368263,
+                0.05177315618110444,
+                0.04028042182195149,
+                0.06286065356782476,
+                0.043122924594217384,
+                0.060101223477153645,
+                0.051317638921348385,
+                0.049788194612071374,
+                0.044944278658768204,
+                0.026533665244418254,
+                0.006501047250868764,
+                -0.013208300902181029
+              ],
+              "value": null,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation3",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.00275,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          }
         ]
       },
       {
@@ -1298,6 +3850,188 @@
           "dummyAnkle_x_r",
           "dummyAnkle_y_r",
           "dummyAnkle_z_r"
+        ],
+        "parent_offset": {
+          "name": "dummyTibia_r_offset",
+          "base_frame": "dummyTibia_r",
+          "translation": [
+            -0.01,
+            -0.4,
+            0.0
+          ],
+          "orientation": [
+            0.175895,
+            -0.105208,
+            0.0186622
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "talus_r_offset",
+          "base_frame": "talus_r",
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "orientation": [
+            0.175895,
+            -0.105208,
+            0.0186622
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": [
+          {
+            "name": "rotation1",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [
+              "ankle_angle_r"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation2",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [
+              "dummyAnkle_Rot2_r"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation3",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [
+              "dummyAnkle_Rot3_r"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation1",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [
+              "dummyAnkle_x_r"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation2",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [
+              "dummyAnkle_y_r"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation3",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [
+              "dummyAnkle_z_r"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          }
         ]
       },
       {
@@ -1307,7 +4041,38 @@
         "child": "calcn_r",
         "coordinates": [
           "subtalar_angle_r"
-        ]
+        ],
+        "parent_offset": {
+          "name": "talus_r_offset",
+          "base_frame": "talus_r",
+          "translation": [
+            -0.04877,
+            -0.04195,
+            0.00792
+          ],
+          "orientation": [
+            -1.76819,
+            0.906223,
+            1.8196
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "calcn_r_offset",
+          "base_frame": "calcn_r",
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "orientation": [
+            -1.76819,
+            0.906223,
+            1.8196
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": []
       },
       {
         "name": "mtp_r",
@@ -1316,7 +4081,38 @@
         "child": "toes_r",
         "coordinates": [
           "mtp_angle_r"
-        ]
+        ],
+        "parent_offset": {
+          "name": "calcn_r_offset",
+          "base_frame": "calcn_r",
+          "translation": [
+            0.1788,
+            -0.002,
+            0.00108
+          ],
+          "orientation": [
+            -3.14159,
+            0.619901,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "toes_r_offset",
+          "base_frame": "toes_r",
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "orientation": [
+            -3.14159,
+            0.619901,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": []
       },
       {
         "name": "hip_l",
@@ -1327,6 +4123,182 @@
           "hip_flexion_l",
           "hip_adduction_l",
           "hip_rotation_l"
+        ],
+        "parent_offset": {
+          "name": "pelvis_offset",
+          "base_frame": "pelvis",
+          "translation": [
+            -0.056276,
+            -0.07849,
+            -0.07726
+          ],
+          "orientation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "femur_l_offset",
+          "base_frame": "femur_l",
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "orientation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": [
+          {
+            "name": "rotation1",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [
+              "hip_flexion_l"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation2",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [
+              "hip_adduction_l"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": -1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation3",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [
+              "hip_rotation_l"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": -1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation1",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation2",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation3",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          }
         ]
       },
       {
@@ -1336,6 +4308,398 @@
         "child": "tibia_l",
         "coordinates": [
           "knee_angle_l"
+        ],
+        "parent_offset": {
+          "name": "femur_l_offset",
+          "base_frame": "femur_l",
+          "translation": [
+            -0.0045,
+            -0.4096,
+            0.00175
+          ],
+          "orientation": [
+            1.64157,
+            -1.44618,
+            1.5708
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "tibia_l_offset",
+          "base_frame": "tibia_l",
+          "translation": [
+            -0.00808954,
+            -0.0035348,
+            0.00148474
+          ],
+          "orientation": [
+            1.64157,
+            -1.44618,
+            1.5708
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": [
+          {
+            "name": "rotation1",
+            "axis": [
+              -1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [
+              "knee_angle_l"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation2",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [
+              "knee_angle_l"
+            ],
+            "function": {
+              "type": "SimmSpline",
+              "x": [
+                0.0,
+                0.174533,
+                0.349066,
+                0.523599,
+                0.698132,
+                0.872665,
+                1.0472,
+                1.22173,
+                1.39626,
+                1.5708,
+                1.74533,
+                1.91986,
+                2.0944
+              ],
+              "y": [
+                0.0,
+                0.0126809,
+                0.0226969,
+                0.0296054,
+                0.0332049,
+                0.0335354,
+                0.0308779,
+                0.0257548,
+                0.0189295,
+                0.011407,
+                0.00443314,
+                -0.00050475,
+                -0.0016782
+              ],
+              "y2": [
+                -0.072600489986738,
+                -0.08713017843774505,
+                -0.1037793848717102,
+                -0.10983100139088477,
+                -0.10866442363229425,
+                -0.09940038966071954,
+                -0.08226581675761618,
+                -0.05720529754856823,
+                -0.024203810147584624,
+                0.016776286193215837,
+                0.06508159047416173,
+                0.12393250928883076,
+                0.18067756840153557
+              ],
+              "value": null,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation3",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [
+              "knee_angle_l"
+            ],
+            "function": {
+              "type": "SimmSpline",
+              "x": [
+                0.0,
+                0.174533,
+                0.349066,
+                0.523599,
+                0.698132,
+                0.872665,
+                1.0472,
+                1.22173,
+                1.39626,
+                1.5708,
+                1.74533,
+                1.91986,
+                2.0944
+              ],
+              "y": [
+                0.0,
+                -0.059461,
+                -0.109399,
+                -0.150618,
+                -0.18392,
+                -0.210107,
+                -0.229983,
+                -0.24435,
+                -0.254012,
+                -0.25977,
+                -0.262428,
+                -0.262788,
+                -0.261654
+              ],
+              "y2": [
+                0.33901853974535134,
+                0.3126247993146924,
+                0.28621054748219593,
+                0.25989885265888735,
+                0.23359137762499793,
+                0.2071644664242572,
+                0.18085518474910017,
+                0.15442152464812411,
+                0.1282260145393958,
+                0.10170921293807376,
+                0.07547559954621616,
+                0.049036901210851955,
+                0.02263770712808988
+              ],
+              "value": null,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation1",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [
+              "knee_angle_l"
+            ],
+            "function": {
+              "type": "SimmSpline",
+              "x": [
+                0.0,
+                0.174533,
+                0.349066,
+                0.523599,
+                0.698132,
+                0.872665,
+                1.0472,
+                1.22173,
+                1.39626,
+                1.5708,
+                1.74533,
+                1.91986,
+                2.0944
+              ],
+              "y": [
+                0.0,
+                5.3e-05,
+                0.000188,
+                0.000378,
+                0.000597,
+                0.000825,
+                0.001045,
+                0.001247,
+                0.00142,
+                0.001558,
+                0.001661,
+                0.001728,
+                0.00176
+              ],
+              "y2": [
+                0.0035772574391140016,
+                0.0026909004843530633,
+                0.0018105340213397474,
+                0.0009002150995883202,
+                0.0003006837332108096,
+                -0.0003302361229096946,
+                -0.000555967553333804,
+                -0.0009901606257471042,
+                -0.0011956644683427877,
+                -0.0011226619691112397,
+                -0.0012060575419822596,
+                -0.0011442072728886422,
+                -0.0011114041263457415
+              ],
+              "value": null,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation2",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [
+              "knee_angle_l"
+            ],
+            "function": {
+              "type": "SimmSpline",
+              "x": [
+                0.0,
+                0.174533,
+                0.349066,
+                0.523599,
+                0.698132,
+                0.872665,
+                1.0472,
+                1.22173,
+                1.39626,
+                1.5708,
+                1.74533,
+                1.91986,
+                2.0944
+              ],
+              "y": [
+                0.0,
+                0.000301,
+                0.000143,
+                -0.000401,
+                -0.001233,
+                -0.002243,
+                -0.003316,
+                -0.004346,
+                -0.005239,
+                -0.005924,
+                -0.006361,
+                -0.006539,
+                -0.00648
+              ],
+              "y2": [
+                -0.017423100300106156,
+                -0.01502665371871546,
+                -0.012878694210647829,
+                -0.009488299335964876,
+                -0.00589495355019287,
+                -0.0019922282293629765,
+                0.0014573198880220581,
+                0.00462679176825706,
+                0.007021085793401527,
+                0.008266113940578506,
+                0.008755174367492055,
+                0.007729709344220021,
+                0.007007106275069423
+              ],
+              "value": null,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation3",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [
+              "knee_angle_l"
+            ],
+            "function": {
+              "type": "SimmSpline",
+              "x": [
+                0.0,
+                0.174533,
+                0.349066,
+                0.523599,
+                0.698132,
+                0.872665,
+                1.0472,
+                1.22173,
+                1.39626,
+                1.5708,
+                1.74533,
+                1.91986,
+                2.0944
+              ],
+              "y": [
+                0.0,
+                -0.001055,
+                -0.002061,
+                -0.00289,
+                -0.003447,
+                -0.003676,
+                -0.003559,
+                -0.00311,
+                -0.002373,
+                -0.001418,
+                -0.000329,
+                0.000805,
+                0.001898
+              ],
+              "y2": [
+                -0.0026394894589531767,
+                0.0015624990673208984,
+                0.006040935585955372,
+                0.009137132142787852,
+                0.010985889552887821,
+                0.011524883237124889,
+                0.011064923907405785,
+                0.009610811751813709,
+                0.007220624364770759,
+                0.004435378110947694,
+                0.0014423665471868844,
+                -0.001340970037283798,
+                -0.004166403256183789
+              ],
+              "value": null,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          }
         ]
       },
       {
@@ -1345,6 +4709,308 @@
         "child": "patella_l",
         "coordinates": [
           "knee_angle_l_beta"
+        ],
+        "parent_offset": {
+          "name": "femur_l_offset",
+          "base_frame": "femur_l",
+          "translation": [
+            -0.00809,
+            -0.40796,
+            0.00275
+          ],
+          "orientation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "patella_l_offset",
+          "base_frame": "patella_l",
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "orientation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": [
+          {
+            "name": "rotation1",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [
+              "knee_angle_l_beta"
+            ],
+            "function": {
+              "type": "SimmSpline",
+              "x": [
+                0.0,
+                0.174533,
+                0.349066,
+                0.523599,
+                0.698132,
+                0.872665,
+                1.0472,
+                1.22173,
+                1.39626,
+                1.5708,
+                1.74533,
+                1.91986,
+                2.0944
+              ],
+              "y": [
+                0.00113686,
+                -0.00629212,
+                -0.105582,
+                -0.253683,
+                -0.414245,
+                -0.579047,
+                -0.747244,
+                -0.91799,
+                -1.09044,
+                -1.26379,
+                -1.43763,
+                -1.61186,
+                -1.78634
+              ],
+              "y2": [
+                -4.428279658238736,
+                -3.0150399580932383,
+                -1.6052377506325712,
+                -0.1782480797477491,
+                -0.1361908222155751,
+                -0.11213385098690912,
+                -0.08359769511338952,
+                -0.05650570998309911,
+                -0.026024837024213134,
+                -0.014712281689309775,
+                -0.013596921353689513,
+                -0.0077202765035615925,
+                -0.002795600948713599
+              ],
+              "value": null,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation2",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation3",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation1",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [
+              "knee_angle_l_beta"
+            ],
+            "function": {
+              "type": "SimmSpline",
+              "x": [
+                0.0,
+                0.174533,
+                0.349066,
+                0.523599,
+                0.698132,
+                0.872665,
+                1.0472,
+                1.22173,
+                1.39626,
+                1.5708,
+                1.74533,
+                1.91986,
+                2.0944
+              ],
+              "y": [
+                0.0524,
+                0.0488,
+                0.0437,
+                0.0371,
+                0.0296,
+                0.0216,
+                0.0136,
+                0.0057,
+                -0.0019,
+                -0.0088,
+                -0.0148,
+                -0.0196,
+                -0.0227
+              ],
+              "y2": [
+                -0.04799913810635163,
+                -0.04799913810635158,
+                -0.055456627721888724,
+                -0.0256266692597399,
+                -0.019308086191340064,
+                0.004374907940552206,
+                0.0018263897357504379,
+                0.007971658692927324,
+                0.02537947057528106,
+                0.028466277292232584,
+                0.03795032018670649,
+                0.056102422291905055,
+                0.07252186321418176
+              ],
+              "value": null,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation2",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [
+              "knee_angle_l_beta"
+            ],
+            "function": {
+              "type": "SimmSpline",
+              "x": [
+                0.0,
+                0.174533,
+                0.349066,
+                0.523599,
+                0.698132,
+                0.872665,
+                1.0472,
+                1.22173,
+                1.39626,
+                1.5708,
+                1.74533,
+                1.91986,
+                2.0944
+              ],
+              "y": [
+                -0.0108,
+                -0.019,
+                -0.0263,
+                -0.0322,
+                -0.0367,
+                -0.0395,
+                -0.0408,
+                -0.0404,
+                -0.0384,
+                -0.0349,
+                -0.0301,
+                -0.0245,
+                -0.0187
+              ],
+              "y2": [
+                0.011968432809609922,
+                0.028382450490368263,
+                0.05177315618110444,
+                0.04028042182195149,
+                0.06286065356782476,
+                0.043122924594217384,
+                0.060101223477153645,
+                0.051317638921348385,
+                0.049788194612071374,
+                0.044944278658768204,
+                0.026533665244418254,
+                0.006501047250868764,
+                -0.013208300902181029
+              ],
+              "value": null,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation3",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": -0.00275,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          }
         ]
       },
       {
@@ -1359,6 +5025,188 @@
           "dummyAnkle_x_l",
           "dummyAnkle_y_l",
           "dummyAnkle_z_l"
+        ],
+        "parent_offset": {
+          "name": "dummyTibia_l_offset",
+          "base_frame": "dummyTibia_l",
+          "translation": [
+            -0.01,
+            -0.4,
+            0.0
+          ],
+          "orientation": [
+            -0.175895,
+            0.105208,
+            0.0186622
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "talus_l_offset",
+          "base_frame": "talus_l",
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "orientation": [
+            -0.175895,
+            0.105208,
+            0.0186622
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": [
+          {
+            "name": "rotation1",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [
+              "ankle_angle_l"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation2",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [
+              "dummyAnkle_Rot2_l"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation3",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [
+              "dummyAnkle_Rot3_l"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation1",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [
+              "dummyAnkle_x_l"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation2",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [
+              "dummyAnkle_y_l"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation3",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [
+              "dummyAnkle_z_l"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          }
         ]
       },
       {
@@ -1368,7 +5216,38 @@
         "child": "calcn_l",
         "coordinates": [
           "subtalar_angle_l"
-        ]
+        ],
+        "parent_offset": {
+          "name": "talus_l_offset",
+          "base_frame": "talus_l",
+          "translation": [
+            -0.04877,
+            -0.04195,
+            -0.00792
+          ],
+          "orientation": [
+            1.76819,
+            -0.906223,
+            1.8196
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "calcn_l_offset",
+          "base_frame": "calcn_l",
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "orientation": [
+            1.76819,
+            -0.906223,
+            1.8196
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": []
       },
       {
         "name": "mtp_l",
@@ -1377,7 +5256,38 @@
         "child": "toes_l",
         "coordinates": [
           "mtp_angle_l"
-        ]
+        ],
+        "parent_offset": {
+          "name": "calcn_l_offset",
+          "base_frame": "calcn_l",
+          "translation": [
+            0.1788,
+            -0.002,
+            -0.00108
+          ],
+          "orientation": [
+            -3.14159,
+            -0.619901,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "toes_l_offset",
+          "base_frame": "toes_l",
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "orientation": [
+            -3.14159,
+            -0.619901,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": []
       },
       {
         "name": "medialTibia_r",
@@ -1388,6 +5298,182 @@
           "medialTibiaPivotPoint_flex_r",
           "medialTibiaPivotPoint_add_r",
           "medialTibiaPivotPoint_int_r"
+        ],
+        "parent_offset": {
+          "name": "tibia_r_offset",
+          "base_frame": "tibia_r",
+          "translation": [
+            0.0,
+            -0.025,
+            -0.02
+          ],
+          "orientation": [
+            -1.64157,
+            1.44618,
+            1.5708
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "medialTibia_r_offset",
+          "base_frame": "medialTibia_r",
+          "translation": [
+            0.0,
+            -0.025,
+            -0.02
+          ],
+          "orientation": [
+            -1.64157,
+            1.44618,
+            1.5708
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": [
+          {
+            "name": "rotation1",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [
+              "medialTibiaPivotPoint_flex_r"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation2",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [
+              "medialTibiaPivotPoint_add_r"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation3",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [
+              "medialTibiaPivotPoint_int_r"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation1",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation2",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation3",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          }
         ]
       },
       {
@@ -1399,6 +5485,182 @@
           "lateralTibiaPivotPoint_flex_r",
           "lateralTibiaPivotPoint_add_r",
           "lateralTibiaPivotPoint_int_r"
+        ],
+        "parent_offset": {
+          "name": "medialTibia_r_offset",
+          "base_frame": "medialTibia_r",
+          "translation": [
+            0.0,
+            -0.025,
+            0.02
+          ],
+          "orientation": [
+            -1.64157,
+            1.44618,
+            1.5708
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "lateralTibia_r_offset",
+          "base_frame": "lateralTibia_r",
+          "translation": [
+            0.0,
+            -0.025,
+            0.02
+          ],
+          "orientation": [
+            -1.64157,
+            1.44618,
+            1.5708
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": [
+          {
+            "name": "rotation1",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [
+              "lateralTibiaPivotPoint_flex_r"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation2",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [
+              "lateralTibiaPivotPoint_add_r"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation3",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [
+              "lateralTibiaPivotPoint_int_r"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation1",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation2",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation3",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          }
         ]
       },
       {
@@ -1413,6 +5675,188 @@
           "dummyTibiofemoral_x_r",
           "dummyTibiofemoral_y_r",
           "dummyTibiofemoral_z_r"
+        ],
+        "parent_offset": {
+          "name": "lateralTibia_r_offset",
+          "base_frame": "lateralTibia_r",
+          "translation": [
+            -0.00808954,
+            -0.0035348,
+            -0.00148474
+          ],
+          "orientation": [
+            -1.64157,
+            1.44618,
+            1.5708
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "dummyTibia_r_offset",
+          "base_frame": "dummyTibia_r",
+          "translation": [
+            -0.00808954,
+            -0.0035348,
+            -0.00148474
+          ],
+          "orientation": [
+            -1.64157,
+            1.44618,
+            1.5708
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": [
+          {
+            "name": "rotation1",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [
+              "dummyTibiofemoral_flex_r"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation2",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [
+              "dummyTibiofemoral_add_r"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation3",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [
+              "dummyTibiofemoral_int_r"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation1",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [
+              "dummyTibiofemoral_x_r"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation2",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [
+              "dummyTibiofemoral_y_r"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation3",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [
+              "dummyTibiofemoral_z_r"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          }
         ]
       },
       {
@@ -1424,6 +5868,182 @@
           "medialTibiaPivotPoint_flex_l",
           "medialTibiaPivotPoint_add_l",
           "medialTibiaPivotPoint_int_l"
+        ],
+        "parent_offset": {
+          "name": "tibia_l_offset",
+          "base_frame": "tibia_l",
+          "translation": [
+            0.0,
+            -0.025,
+            0.02
+          ],
+          "orientation": [
+            1.64157,
+            -1.44618,
+            1.5708
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "medialTibia_l_offset",
+          "base_frame": "medialTibia_l",
+          "translation": [
+            0.0,
+            -0.025,
+            0.02
+          ],
+          "orientation": [
+            1.64157,
+            -1.44618,
+            1.5708
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": [
+          {
+            "name": "rotation1",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [
+              "medialTibiaPivotPoint_flex_l"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation2",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [
+              "medialTibiaPivotPoint_add_l"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation3",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [
+              "medialTibiaPivotPoint_int_l"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation1",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation2",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation3",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          }
         ]
       },
       {
@@ -1435,6 +6055,182 @@
           "lateralTibiaPivotPoint_flex_l",
           "lateralTibiaPivotPoint_add_l",
           "lateralTibiaPivotPoint_int_l"
+        ],
+        "parent_offset": {
+          "name": "medialTibia_l_offset",
+          "base_frame": "medialTibia_l",
+          "translation": [
+            0.0,
+            -0.025,
+            -0.02
+          ],
+          "orientation": [
+            1.64157,
+            -1.44618,
+            1.5708
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "lateralTibia_l_offset",
+          "base_frame": "lateralTibia_l",
+          "translation": [
+            0.0,
+            -0.025,
+            -0.02
+          ],
+          "orientation": [
+            1.64157,
+            -1.44618,
+            1.5708
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": [
+          {
+            "name": "rotation1",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [
+              "lateralTibiaPivotPoint_flex_l"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation2",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [
+              "lateralTibiaPivotPoint_add_l"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation3",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [
+              "lateralTibiaPivotPoint_int_l"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation1",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation2",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation3",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          }
         ]
       },
       {
@@ -1449,6 +6245,188 @@
           "dummyTibiofemoral_x_l",
           "dummyTibiofemoral_y_l",
           "dummyTibiofemoral_z_l"
+        ],
+        "parent_offset": {
+          "name": "lateralTibia_l_offset",
+          "base_frame": "lateralTibia_l",
+          "translation": [
+            -0.00808954,
+            -0.0035348,
+            -0.00148474
+          ],
+          "orientation": [
+            1.64157,
+            -1.44618,
+            1.5708
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "dummyTibia_l_offset",
+          "base_frame": "dummyTibia_l",
+          "translation": [
+            -0.00808954,
+            -0.0035348,
+            -0.00148474
+          ],
+          "orientation": [
+            1.64157,
+            -1.44618,
+            1.5708
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": [
+          {
+            "name": "rotation1",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [
+              "dummyTibiofemoral_flex_l"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation2",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [
+              "dummyTibiofemoral_add_l"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation3",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [
+              "dummyTibiofemoral_int_l"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation1",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [
+              "dummyTibiofemoral_x_l"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation2",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [
+              "dummyTibiofemoral_y_l"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation3",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [
+              "dummyTibiofemoral_z_l"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          }
         ]
       },
       {
@@ -1460,6 +6438,182 @@
           "lumbar_extension",
           "lumbar_bending",
           "lumbar_rotation"
+        ],
+        "parent_offset": {
+          "name": "pelvis_offset",
+          "base_frame": "pelvis",
+          "translation": [
+            -0.1007,
+            0.0815,
+            0.0
+          ],
+          "orientation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "abdomen_offset",
+          "base_frame": "abdomen",
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "orientation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": [
+          {
+            "name": "rotation1",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [
+              "lumbar_extension"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation2",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [
+              "lumbar_bending"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation3",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [
+              "lumbar_rotation"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation1",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation2",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation3",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          }
         ]
       },
       {
@@ -1471,6 +6625,182 @@
           "thoracic_extension",
           "thoracic_bending",
           "thoracic_rotation"
+        ],
+        "parent_offset": {
+          "name": "abdomen_offset",
+          "base_frame": "abdomen",
+          "translation": [
+            -0.0205,
+            0.1285,
+            0.0
+          ],
+          "orientation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "thorax_offset",
+          "base_frame": "thorax",
+          "translation": [
+            -0.0225,
+            0.114,
+            0.0
+          ],
+          "orientation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": [
+          {
+            "name": "rotation1",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [
+              "thoracic_extension"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation2",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [
+              "thoracic_bending"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation3",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [
+              "thoracic_rotation"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation1",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation2",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation3",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          }
         ]
       },
       {
@@ -1482,6 +6812,182 @@
           "neck_extension",
           "neck_bending",
           "neck_rotation"
+        ],
+        "parent_offset": {
+          "name": "thorax_offset",
+          "base_frame": "thorax",
+          "translation": [
+            -0.0325,
+            0.395,
+            0.0
+          ],
+          "orientation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "neck_offset",
+          "base_frame": "neck",
+          "translation": [
+            -0.01,
+            0.006,
+            0.0
+          ],
+          "orientation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": [
+          {
+            "name": "rotation1",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [
+              "neck_extension"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation2",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [
+              "neck_bending"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation3",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [
+              "neck_rotation"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation1",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation2",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation3",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          }
         ]
       },
       {
@@ -1493,6 +6999,182 @@
           "head_extension",
           "head_tilting",
           "head_rotation"
+        ],
+        "parent_offset": {
+          "name": "neck_offset",
+          "base_frame": "neck",
+          "translation": [
+            0.015,
+            0.11,
+            0.0
+          ],
+          "orientation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "head_offset",
+          "base_frame": "head",
+          "translation": [
+            -0.005,
+            0.5135,
+            0.0
+          ],
+          "orientation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": [
+          {
+            "name": "rotation1",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [
+              "head_extension"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation2",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [
+              "head_tilting"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation3",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [
+              "head_rotation"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation1",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation2",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation3",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          }
         ]
       },
       {
@@ -1503,6 +7185,180 @@
         "coordinates": [
           "stnclv_protraction_r",
           "stnclv_elevation_r"
+        ],
+        "parent_offset": {
+          "name": "thorax_offset",
+          "base_frame": "thorax",
+          "translation": [
+            0.02,
+            0.37,
+            0.02
+          ],
+          "orientation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "clavicle_r_offset",
+          "base_frame": "clavicle_r",
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "orientation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": [
+          {
+            "name": "rotation1",
+            "axis": [
+              0.0153,
+              0.9892987,
+              -0.14509996
+            ],
+            "coordinates": [
+              "stnclv_protraction_r"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation2",
+            "axis": [
+              -0.99447254,
+              0.0,
+              -0.10499695
+            ],
+            "coordinates": [
+              "stnclv_elevation_r"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation3",
+            "axis": [
+              -0.10387335,
+              0.14590438,
+              0.98383039
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation1",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation2",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation3",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          }
         ]
       },
       {
@@ -1510,7 +7366,38 @@
         "type": "WeldJoint",
         "parent": "clavicle_r",
         "child": "scapula_r",
-        "coordinates": []
+        "coordinates": [],
+        "parent_offset": {
+          "name": "clavicle_r_offset",
+          "base_frame": "clavicle_r",
+          "translation": [
+            -0.005,
+            0.02,
+            0.12
+          ],
+          "orientation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "scapula_r_offset",
+          "base_frame": "scapula_r",
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "orientation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": []
       },
       {
         "name": "acromial_r",
@@ -1521,6 +7408,182 @@
           "arm_flex_r",
           "arm_add_r",
           "arm_rot_r"
+        ],
+        "parent_offset": {
+          "name": "scapula_r_offset",
+          "base_frame": "scapula_r",
+          "translation": [
+            -0.0138447,
+            -0.0330001,
+            0.03
+          ],
+          "orientation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "humerus_r_offset",
+          "base_frame": "humerus_r",
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "orientation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": [
+          {
+            "name": "rotation1",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [
+              "arm_flex_r"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation2",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [
+              "arm_add_r"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation3",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [
+              "arm_rot_r"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation1",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation2",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation3",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          }
         ]
       },
       {
@@ -1530,7 +7593,38 @@
         "child": "ulna_r",
         "coordinates": [
           "elbow_flex_r"
-        ]
+        ],
+        "parent_offset": {
+          "name": "humerus_r_offset",
+          "base_frame": "humerus_r",
+          "translation": [
+            0.013144,
+            -0.286273,
+            -0.009595
+          ],
+          "orientation": [
+            -0.0228627,
+            0.228018,
+            0.0051689
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "ulna_r_offset",
+          "base_frame": "ulna_r",
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "orientation": [
+            -0.0228627,
+            0.228018,
+            0.0051689
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": []
       },
       {
         "name": "radioulnar_r",
@@ -1539,7 +7633,38 @@
         "child": "radius_r",
         "coordinates": [
           "pro_sup_r"
-        ]
+        ],
+        "parent_offset": {
+          "name": "ulna_r_offset",
+          "base_frame": "ulna_r",
+          "translation": [
+            -0.006727,
+            -0.013007,
+            0.026083
+          ],
+          "orientation": [
+            -1.56884,
+            0.056428,
+            1.53614
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "radius_r_offset",
+          "base_frame": "radius_r",
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "orientation": [
+            -1.56884,
+            0.056428,
+            1.53614
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": []
       },
       {
         "name": "radius_hand_r",
@@ -1549,7 +7674,38 @@
         "coordinates": [
           "wrist_flex_r",
           "wrist_dev_r"
-        ]
+        ],
+        "parent_offset": {
+          "name": "radius_r_offset",
+          "base_frame": "radius_r",
+          "translation": [
+            -0.008797,
+            -0.235841,
+            0.01361
+          ],
+          "orientation": [
+            -1.5708,
+            0.0,
+            -1.5708
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "hand_r_offset",
+          "base_frame": "hand_r",
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "orientation": [
+            -1.5708,
+            0.0,
+            -1.5708
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": []
       },
       {
         "name": "sternoclavicular_l",
@@ -1559,6 +7715,180 @@
         "coordinates": [
           "stnclv_protraction_l",
           "stnclv_elevation_l"
+        ],
+        "parent_offset": {
+          "name": "thorax_offset",
+          "base_frame": "thorax",
+          "translation": [
+            0.02,
+            0.37,
+            -0.02
+          ],
+          "orientation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "clavicle_l_offset",
+          "base_frame": "clavicle_l",
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "orientation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": [
+          {
+            "name": "rotation1",
+            "axis": [
+              0.0153,
+              0.989299,
+              0.1451
+            ],
+            "coordinates": [
+              "stnclv_protraction_l"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": -1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation2",
+            "axis": [
+              -0.994473,
+              0.0,
+              0.104997
+            ],
+            "coordinates": [
+              "stnclv_elevation_l"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": -1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation3",
+            "axis": [
+              -0.10387335,
+              0.14590438,
+              0.98383039
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation1",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation2",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation3",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          }
         ]
       },
       {
@@ -1566,7 +7896,38 @@
         "type": "WeldJoint",
         "parent": "clavicle_l",
         "child": "scapula_l",
-        "coordinates": []
+        "coordinates": [],
+        "parent_offset": {
+          "name": "clavicle_l_offset",
+          "base_frame": "clavicle_l",
+          "translation": [
+            -0.005,
+            0.02,
+            -0.12
+          ],
+          "orientation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "scapula_l_offset",
+          "base_frame": "scapula_l",
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "orientation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": []
       },
       {
         "name": "acromial_l",
@@ -1577,6 +7938,182 @@
           "arm_flex_l",
           "arm_add_l",
           "arm_rot_l"
+        ],
+        "parent_offset": {
+          "name": "scapula_l_offset",
+          "base_frame": "scapula_l",
+          "translation": [
+            -0.0138447,
+            -0.0330001,
+            -0.03
+          ],
+          "orientation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "humerus_l_offset",
+          "base_frame": "humerus_l",
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "orientation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": [
+          {
+            "name": "rotation1",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [
+              "arm_flex_l"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation2",
+            "axis": [
+              -1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [
+              "arm_add_l"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "rotation3",
+            "axis": [
+              0.0,
+              -1.0,
+              0.0
+            ],
+            "coordinates": [
+              "arm_rot_l"
+            ],
+            "function": {
+              "type": "LinearFunction",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": null,
+              "slope": 1.0,
+              "intercept": 0.0,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation1",
+            "axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation2",
+            "axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          },
+          {
+            "name": "translation3",
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "coordinates": [],
+            "function": {
+              "type": "Constant",
+              "x": [],
+              "y": [],
+              "y2": [],
+              "value": 0.0,
+              "slope": null,
+              "intercept": null,
+              "coefficients": [],
+              "scale": null,
+              "inner": null,
+              "sampled_x": [],
+              "sampled_y": []
+            }
+          }
         ]
       },
       {
@@ -1586,7 +8123,38 @@
         "child": "ulna_l",
         "coordinates": [
           "elbow_flex_l"
-        ]
+        ],
+        "parent_offset": {
+          "name": "humerus_l_offset",
+          "base_frame": "humerus_l",
+          "translation": [
+            0.013144,
+            -0.286273,
+            0.009595
+          ],
+          "orientation": [
+            0.0228627,
+            -0.228018,
+            0.0051689
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "ulna_l_offset",
+          "base_frame": "ulna_l",
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "orientation": [
+            0.0228627,
+            -0.228018,
+            0.0051689
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": []
       },
       {
         "name": "radioulnar_l",
@@ -1595,7 +8163,38 @@
         "child": "radius_l",
         "coordinates": [
           "pro_sup_l"
-        ]
+        ],
+        "parent_offset": {
+          "name": "ulna_l_offset",
+          "base_frame": "ulna_l",
+          "translation": [
+            -0.006727,
+            -0.013007,
+            -0.026083
+          ],
+          "orientation": [
+            1.56884,
+            -0.056428,
+            1.53614
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "radius_l_offset",
+          "base_frame": "radius_l",
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "orientation": [
+            1.56884,
+            -0.056428,
+            1.53614
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": []
       },
       {
         "name": "radius_hand_l",
@@ -1605,9 +8204,1007 @@
         "coordinates": [
           "wrist_flex_l",
           "wrist_dev_l"
-        ]
+        ],
+        "parent_offset": {
+          "name": "radius_l_offset",
+          "base_frame": "radius_l",
+          "translation": [
+            -0.008797,
+            -0.235841,
+            -0.01361
+          ],
+          "orientation": [
+            1.5708,
+            0.0,
+            1.5708
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "child_offset": {
+          "name": "hand_l_offset",
+          "base_frame": "hand_l",
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "orientation": [
+            1.5708,
+            0.0,
+            1.5708
+          ],
+          "euler_convention": "body-fixed XYZ (radians)"
+        },
+        "spatial_transform": []
       }
-    ]
+    ],
+    "coordinates": [
+      {
+        "name": "pelvis_tilt",
+        "motion_type": "rotational",
+        "range_min": -1.57079633,
+        "range_max": 1.57079633,
+        "default_value": 0.0,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "pelvis_list",
+        "motion_type": "rotational",
+        "range_min": -1.57079633,
+        "range_max": 1.57079633,
+        "default_value": 0.0,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "pelvis_rotation",
+        "motion_type": "rotational",
+        "range_min": -1.57079633,
+        "range_max": 1.57079633,
+        "default_value": 0.0,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "pelvis_tx",
+        "motion_type": "translational",
+        "range_min": -5.0,
+        "range_max": 5.0,
+        "default_value": 0.0,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "pelvis_ty",
+        "motion_type": "translational",
+        "range_min": -1.0,
+        "range_max": 2.0,
+        "default_value": 0.9299999990167601,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "pelvis_tz",
+        "motion_type": "translational",
+        "range_min": -3.0,
+        "range_max": 3.0,
+        "default_value": 0.0,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "hip_flexion_r",
+        "motion_type": "rotational",
+        "range_min": -0.52359878,
+        "range_max": 2.40855,
+        "default_value": 3.292028593039838e-09,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "hip_adduction_r",
+        "motion_type": "rotational",
+        "range_min": -0.87266463,
+        "range_max": 0.52359878,
+        "default_value": -6.846864929448669e-11,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "hip_rotation_r",
+        "motion_type": "rotational",
+        "range_min": -0.6981317,
+        "range_max": 0.6981317,
+        "default_value": 0.0,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "knee_angle_r",
+        "motion_type": "rotational",
+        "range_min": -0.0872665,
+        "range_max": 2.53073,
+        "default_value": 5.7216933980933984e-05,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "knee_angle_r_beta",
+        "motion_type": "coupled",
+        "range_min": -99999.9,
+        "range_max": 99999.9,
+        "default_value": 5.7216933980933984e-05,
+        "locked": false,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "ankle_angle_r",
+        "motion_type": "rotational",
+        "range_min": -1.30899693899575,
+        "range_max": 0.785398163397448,
+        "default_value": 0.0,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "dummyAnkle_Rot2_r",
+        "motion_type": "rotational",
+        "range_min": 0.0,
+        "range_max": 0.0,
+        "default_value": 0.0,
+        "locked": true,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "dummyAnkle_Rot3_r",
+        "motion_type": "rotational",
+        "range_min": 0.0,
+        "range_max": 0.0,
+        "default_value": 0.0,
+        "locked": true,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "dummyAnkle_x_r",
+        "motion_type": "translational",
+        "range_min": 0.0,
+        "range_max": 0.0,
+        "default_value": 0.0,
+        "locked": true,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "dummyAnkle_y_r",
+        "motion_type": "translational",
+        "range_min": 0.0,
+        "range_max": 0.0,
+        "default_value": 0.0,
+        "locked": true,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "dummyAnkle_z_r",
+        "motion_type": "translational",
+        "range_min": 0.0,
+        "range_max": 0.0,
+        "default_value": 0.0,
+        "locked": true,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "subtalar_angle_r",
+        "motion_type": "rotational",
+        "range_min": -0.610865238198015,
+        "range_max": 0.610865238198015,
+        "default_value": 0.0,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "mtp_angle_r",
+        "motion_type": "rotational",
+        "range_min": -0.52359878,
+        "range_max": 0.52359878,
+        "default_value": 0.0,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "hip_flexion_l",
+        "motion_type": "rotational",
+        "range_min": -0.52359878,
+        "range_max": 2.40855,
+        "default_value": 3.292028593039838e-09,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "hip_adduction_l",
+        "motion_type": "rotational",
+        "range_min": -0.87266463,
+        "range_max": 0.52359878,
+        "default_value": -1.694696257402175e-09,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "hip_rotation_l",
+        "motion_type": "rotational",
+        "range_min": -0.6981317,
+        "range_max": 0.6981317,
+        "default_value": 0.0,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "knee_angle_l",
+        "motion_type": "rotational",
+        "range_min": -0.0872665,
+        "range_max": 2.53073,
+        "default_value": 2.3790237590979745e-05,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "knee_angle_l_beta",
+        "motion_type": "coupled",
+        "range_min": -99999.9,
+        "range_max": 99999.9,
+        "default_value": 2.3790237590979745e-05,
+        "locked": false,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "ankle_angle_l",
+        "motion_type": "rotational",
+        "range_min": -1.30899693899575,
+        "range_max": 0.785398163397448,
+        "default_value": 0.0,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "dummyAnkle_Rot2_l",
+        "motion_type": "rotational",
+        "range_min": 0.0,
+        "range_max": 0.0,
+        "default_value": 0.0,
+        "locked": true,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "dummyAnkle_Rot3_l",
+        "motion_type": "rotational",
+        "range_min": 0.0,
+        "range_max": 0.0,
+        "default_value": 0.0,
+        "locked": true,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "dummyAnkle_x_l",
+        "motion_type": "translational",
+        "range_min": 0.0,
+        "range_max": 0.0,
+        "default_value": 0.0,
+        "locked": true,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "dummyAnkle_y_l",
+        "motion_type": "translational",
+        "range_min": 0.0,
+        "range_max": 0.0,
+        "default_value": 0.0,
+        "locked": true,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "dummyAnkle_z_l",
+        "motion_type": "translational",
+        "range_min": 0.0,
+        "range_max": 0.0,
+        "default_value": 0.0,
+        "locked": true,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "subtalar_angle_l",
+        "motion_type": "rotational",
+        "range_min": -0.610865238198015,
+        "range_max": 0.610865238198015,
+        "default_value": 0.0,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "mtp_angle_l",
+        "motion_type": "rotational",
+        "range_min": -0.52359878,
+        "range_max": 0.52359878,
+        "default_value": 6.206257961624087e-11,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "medialTibiaPivotPoint_flex_r",
+        "motion_type": "rotational",
+        "range_min": 0.0,
+        "range_max": 0.0,
+        "default_value": 0.0,
+        "locked": true,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "medialTibiaPivotPoint_add_r",
+        "motion_type": "rotational",
+        "range_min": -0.1,
+        "range_max": 0.1,
+        "default_value": 0.0,
+        "locked": false,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "medialTibiaPivotPoint_int_r",
+        "motion_type": "rotational",
+        "range_min": 0.0,
+        "range_max": 0.0,
+        "default_value": 0.0,
+        "locked": true,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "lateralTibiaPivotPoint_flex_r",
+        "motion_type": "rotational",
+        "range_min": 0.0,
+        "range_max": 0.0,
+        "default_value": 0.0,
+        "locked": true,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "lateralTibiaPivotPoint_add_r",
+        "motion_type": "rotational",
+        "range_min": -0.1,
+        "range_max": 0.1,
+        "default_value": 0.0,
+        "locked": false,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "lateralTibiaPivotPoint_int_r",
+        "motion_type": "rotational",
+        "range_min": 0.0,
+        "range_max": 0.0,
+        "default_value": 0.0,
+        "locked": true,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "dummyTibiofemoral_flex_r",
+        "motion_type": "rotational",
+        "range_min": 0.0,
+        "range_max": 0.0,
+        "default_value": 0.0,
+        "locked": true,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "dummyTibiofemoral_add_r",
+        "motion_type": "rotational",
+        "range_min": -0.1,
+        "range_max": 0.1,
+        "default_value": 0.0,
+        "locked": false,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "dummyTibiofemoral_int_r",
+        "motion_type": "rotational",
+        "range_min": -0.1,
+        "range_max": 0.1,
+        "default_value": 0.0,
+        "locked": false,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "dummyTibiofemoral_x_r",
+        "motion_type": "translational",
+        "range_min": 0.0,
+        "range_max": 0.0,
+        "default_value": 0.0,
+        "locked": true,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "dummyTibiofemoral_y_r",
+        "motion_type": "translational",
+        "range_min": 0.0,
+        "range_max": 0.0,
+        "default_value": 0.0,
+        "locked": true,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "dummyTibiofemoral_z_r",
+        "motion_type": "translational",
+        "range_min": 0.0,
+        "range_max": 0.0,
+        "default_value": 0.0,
+        "locked": true,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "medialTibiaPivotPoint_flex_l",
+        "motion_type": "rotational",
+        "range_min": 0.0,
+        "range_max": 0.0,
+        "default_value": 0.0,
+        "locked": true,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "medialTibiaPivotPoint_add_l",
+        "motion_type": "rotational",
+        "range_min": -0.1,
+        "range_max": 0.1,
+        "default_value": 0.0,
+        "locked": false,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "medialTibiaPivotPoint_int_l",
+        "motion_type": "rotational",
+        "range_min": 0.0,
+        "range_max": 0.0,
+        "default_value": 0.0,
+        "locked": true,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "lateralTibiaPivotPoint_flex_l",
+        "motion_type": "rotational",
+        "range_min": 0.0,
+        "range_max": 0.0,
+        "default_value": 0.0,
+        "locked": true,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "lateralTibiaPivotPoint_add_l",
+        "motion_type": "rotational",
+        "range_min": -0.1,
+        "range_max": 0.1,
+        "default_value": 0.0,
+        "locked": false,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "lateralTibiaPivotPoint_int_l",
+        "motion_type": "rotational",
+        "range_min": 0.0,
+        "range_max": 0.0,
+        "default_value": 0.0,
+        "locked": true,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "dummyTibiofemoral_flex_l",
+        "motion_type": "rotational",
+        "range_min": 0.0,
+        "range_max": 0.0,
+        "default_value": 0.0,
+        "locked": true,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "dummyTibiofemoral_add_l",
+        "motion_type": "rotational",
+        "range_min": -0.1,
+        "range_max": 0.1,
+        "default_value": 0.0,
+        "locked": false,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "dummyTibiofemoral_int_l",
+        "motion_type": "rotational",
+        "range_min": -0.1,
+        "range_max": 0.1,
+        "default_value": 0.0,
+        "locked": false,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "dummyTibiofemoral_x_l",
+        "motion_type": "translational",
+        "range_min": 0.0,
+        "range_max": 0.0,
+        "default_value": 0.0,
+        "locked": true,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "dummyTibiofemoral_y_l",
+        "motion_type": "translational",
+        "range_min": 0.0,
+        "range_max": 0.0,
+        "default_value": 0.0,
+        "locked": true,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "dummyTibiofemoral_z_l",
+        "motion_type": "translational",
+        "range_min": 0.0,
+        "range_max": 0.0,
+        "default_value": 0.0,
+        "locked": true,
+        "clamped": false,
+        "prescribed": false
+      },
+      {
+        "name": "lumbar_extension",
+        "motion_type": "rotational",
+        "range_min": -1.57079633,
+        "range_max": 1.57079633,
+        "default_value": 0.0,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "lumbar_bending",
+        "motion_type": "rotational",
+        "range_min": -1.57079633,
+        "range_max": 1.57079633,
+        "default_value": 0.0,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "lumbar_rotation",
+        "motion_type": "rotational",
+        "range_min": -0.785398,
+        "range_max": 0.785398,
+        "default_value": 0.0,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "thoracic_extension",
+        "motion_type": "rotational",
+        "range_min": -1.5708,
+        "range_max": 1.5708,
+        "default_value": 0.0,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "thoracic_bending",
+        "motion_type": "rotational",
+        "range_min": -1.5708,
+        "range_max": 1.5708,
+        "default_value": 0.0,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "thoracic_rotation",
+        "motion_type": "rotational",
+        "range_min": -0.785398,
+        "range_max": 0.785398,
+        "default_value": 0.0,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "neck_extension",
+        "motion_type": "rotational",
+        "range_min": -1.57079633,
+        "range_max": 1.57079633,
+        "default_value": 0.0,
+        "locked": true,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "neck_bending",
+        "motion_type": "rotational",
+        "range_min": -1.57079633,
+        "range_max": 1.57079633,
+        "default_value": 0.0,
+        "locked": true,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "neck_rotation",
+        "motion_type": "rotational",
+        "range_min": -0.785398163397448,
+        "range_max": 0.785398163397448,
+        "default_value": 0.0,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "head_extension",
+        "motion_type": "rotational",
+        "range_min": -1.57079633,
+        "range_max": 1.57079633,
+        "default_value": 0.0,
+        "locked": true,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "head_tilting",
+        "motion_type": "rotational",
+        "range_min": -1.57079633,
+        "range_max": 1.57079633,
+        "default_value": 0.0,
+        "locked": true,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "head_rotation",
+        "motion_type": "rotational",
+        "range_min": -0.785398163397448,
+        "range_max": 0.785398163397448,
+        "default_value": 0.0,
+        "locked": true,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "stnclv_protraction_r",
+        "motion_type": "rotational",
+        "range_min": -0.6981317,
+        "range_max": 0.6981317,
+        "default_value": -2.3061708815073242e-06,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "stnclv_elevation_r",
+        "motion_type": "rotational",
+        "range_min": -0.6981317,
+        "range_max": 0.6981317,
+        "default_value": 9.767851400717613e-07,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "arm_flex_r",
+        "motion_type": "rotational",
+        "range_min": -1.57079633,
+        "range_max": 3.14159,
+        "default_value": -1.0672826524588164e-12,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "arm_add_r",
+        "motion_type": "rotational",
+        "range_min": -3.14159,
+        "range_max": 0.785398,
+        "default_value": -1.5731148617510048e-10,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "arm_rot_r",
+        "motion_type": "rotational",
+        "range_min": -1.57079633,
+        "range_max": 1.57079633,
+        "default_value": 0.0,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "elbow_flex_r",
+        "motion_type": "rotational",
+        "range_min": 0.0,
+        "range_max": 2.618,
+        "default_value": 2.3789118732245222e-05,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "pro_sup_r",
+        "motion_type": "rotational",
+        "range_min": 0.0,
+        "range_max": 1.57079633,
+        "default_value": 2.3789128811823552e-05,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "wrist_flex_r",
+        "motion_type": "rotational",
+        "range_min": -1.22173048,
+        "range_max": 1.22173048,
+        "default_value": 0.0,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "wrist_dev_r",
+        "motion_type": "rotational",
+        "range_min": -0.43633231,
+        "range_max": 0.61086524,
+        "default_value": 2.6706768383663144e-10,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "stnclv_protraction_l",
+        "motion_type": "rotational",
+        "range_min": -0.6981317,
+        "range_max": 0.6981317,
+        "default_value": -2.3061708815073242e-06,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "stnclv_elevation_l",
+        "motion_type": "rotational",
+        "range_min": -0.6981317,
+        "range_max": 0.6981317,
+        "default_value": 9.767851400717613e-07,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "arm_flex_l",
+        "motion_type": "rotational",
+        "range_min": -1.57079633,
+        "range_max": 3.14159,
+        "default_value": -1.0672826524588164e-12,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "arm_add_l",
+        "motion_type": "rotational",
+        "range_min": -3.14159,
+        "range_max": 0.785398,
+        "default_value": -1.5731148617510048e-10,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "arm_rot_l",
+        "motion_type": "rotational",
+        "range_min": -1.57079633,
+        "range_max": 1.57079633,
+        "default_value": 0.0,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "elbow_flex_l",
+        "motion_type": "rotational",
+        "range_min": 0.0,
+        "range_max": 2.618,
+        "default_value": 2.3789118732245222e-05,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "pro_sup_l",
+        "motion_type": "rotational",
+        "range_min": 0.0,
+        "range_max": 1.57079633,
+        "default_value": 2.3789128811823552e-05,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "wrist_flex_l",
+        "motion_type": "rotational",
+        "range_min": -1.22173048,
+        "range_max": 1.22173048,
+        "default_value": 0.0,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      },
+      {
+        "name": "wrist_dev_l",
+        "motion_type": "rotational",
+        "range_min": -0.43633231,
+        "range_max": 0.61086524,
+        "default_value": 2.6706768383663144e-10,
+        "locked": false,
+        "clamped": true,
+        "prescribed": false
+      }
+    ],
+    "constraints": [
+      {
+        "name": "thoracolumbar_rotation_con",
+        "type": "CoordinateCouplerConstraint",
+        "enforced": true,
+        "independent_coordinates": [
+          "thoracic_rotation"
+        ],
+        "dependent_coordinate": "lumbar_rotation",
+        "function": {
+          "type": "LinearFunction",
+          "x": [],
+          "y": [],
+          "y2": [],
+          "value": null,
+          "slope": 1.0,
+          "intercept": 0.0,
+          "coefficients": [],
+          "scale": null,
+          "inner": null,
+          "sampled_x": [],
+          "sampled_y": []
+        }
+      },
+      {
+        "name": "head_neck_rotation_con",
+        "type": "CoordinateCouplerConstraint",
+        "enforced": true,
+        "independent_coordinates": [
+          "head_rotation"
+        ],
+        "dependent_coordinate": "neck_rotation",
+        "function": {
+          "type": "LinearFunction",
+          "x": [],
+          "y": [],
+          "y2": [],
+          "value": null,
+          "slope": 1.0,
+          "intercept": 0.0,
+          "coefficients": [],
+          "scale": null,
+          "inner": null,
+          "sampled_x": [],
+          "sampled_y": []
+        }
+      },
+      {
+        "name": "patellofemoral_knee_angle_r_con",
+        "type": "CoordinateCouplerConstraint",
+        "enforced": true,
+        "independent_coordinates": [
+          "knee_angle_r"
+        ],
+        "dependent_coordinate": "knee_angle_r_beta",
+        "function": {
+          "type": "LinearFunction",
+          "x": [],
+          "y": [],
+          "y2": [],
+          "value": null,
+          "slope": 1.0,
+          "intercept": 0.0,
+          "coefficients": [],
+          "scale": null,
+          "inner": null,
+          "sampled_x": [],
+          "sampled_y": []
+        }
+      },
+      {
+        "name": "patellofemoral_knee_angle_l_con",
+        "type": "CoordinateCouplerConstraint",
+        "enforced": true,
+        "independent_coordinates": [
+          "knee_angle_l"
+        ],
+        "dependent_coordinate": "knee_angle_l_beta",
+        "function": {
+          "type": "LinearFunction",
+          "x": [],
+          "y": [],
+          "y2": [],
+          "value": null,
+          "slope": 1.0,
+          "intercept": 0.0,
+          "coefficients": [],
+          "scale": null,
+          "inner": null,
+          "sampled_x": [],
+          "sampled_y": []
+        }
+      }
+    ],
+    "conventions": {
+      "orientation": "an offset frame's orientation is a body-fixed X-Y-Z Euler sequence, in radians",
+      "translation": "an offset frame's translation is in metres, in its base frame",
+      "joint_frames": "parent_offset and child_offset are the joint's frames on its parent and child bodies; null means the joint frame is the body frame itself",
+      "PinJoint": "one rotation about the common z axis of the two joint frames",
+      "UniversalJoint": "a rotation about the joint frames' X axis, then about the new Y axis",
+      "WeldJoint": "identity: the child's joint frame coincides with the parent's",
+      "CustomJoint": "spatial_transform, as OpenSim's SpatialTransform: rotation1-3 then translation1-3, each about or along its axis by function(coordinates)",
+      "coordinates": "rotational coordinates in radians, translational in metres",
+      "model": "the generic, unscaled model: its offsets, axis translations and function values are the .osim's own, and a scaled subject's differ"
+    }
   },
   "training": {
     "hidden_layers": 2,
@@ -1672,17 +9269,27 @@
     "loa_resultant_median_error": 0.0025324567686766386,
     "loa_resultant_p95_error": 0.01942889578640461,
     "loa_resultant_median_deg": 0.13063867390155792,
-    "loa_resultant_p95_deg": 1.1930694580078125
+    "loa_resultant_p95_deg": 1.1930694580078125,
+    "loa_joint_crossings": 214,
+    "loa_joint_unit_crossings": 191,
+    "loa_joint_learned": 126,
+    "loa_joint_n_nan": 0,
+    "loa_joint_unit_median_deg": 0.038324758410453796,
+    "loa_joint_unit_p95_deg": 0.24024732410907745,
+    "loa_joint_resultant_median_error": 0.003914984874427319,
+    "loa_joint_resultant_p95_error": 0.02484707720577717,
+    "loa_joint_resultant_median_deg": 0.16882440447807312,
+    "loa_joint_resultant_p95_deg": 1.1929618120193481
   },
   "samples": {
     "filename": "samples.npz",
-    "sha256": "ed9a197c98177508972d259151c784838f93bccda3dcb13853a52a31db7b4cab",
+    "sha256": "ddbc475cfeb2034b9122a29e98c13dfc25ec93f665ef18831dab5c5fa0f10a92",
     "seed": 20260721,
     "validation_fraction": 0.15
   },
   "loa": {
     "trained": true,
-    "network": "GroupedLineOfActionNet (per muscle group, per (muscle, body) pair; last-body pairs, other path ends and resultants on separate trunks)",
+    "network": "GroupedLineOfActionNet (per muscle group, per (muscle, body) pair; last-body pairs, other path ends and resultants on separate trunks; learned (muscle, joint) crossings on a fourth, the rest copied from their pairs)",
     "training": {
       "hidden_layers": 2,
       "hidden_width": 256,
@@ -1697,6 +9304,24 @@
       "validation_fraction": 0.15,
       "robust_scaling": true,
       "huber_delta": 1.0
+    },
+    "joints": {
+      "trained": "the joint sub-networks only; the pair sub-networks are the previous loa.pt's, frozen",
+      "training": {
+        "hidden_layers": 2,
+        "hidden_width": 256,
+        "activation": "silu",
+        "learning_rate": 0.001,
+        "weight_decay": 1e-06,
+        "batch_size": 512,
+        "epochs": 300,
+        "moment_arm_weight": 1.0,
+        "loa_weight": 0.0,
+        "seed": 20260721,
+        "validation_fraction": 0.15,
+        "robust_scaling": true,
+        "huber_delta": 1.0
+      }
     }
   },
   "variants": {

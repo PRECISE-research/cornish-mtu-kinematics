@@ -3,7 +3,8 @@
 Two tiers over one loaded `GroupedMtuSurrogate`:
 
 * **array-first** -- `length(q)`, `moment_arms(q)`, `line_of_action(q)`,
-  `line_of_action_by_pair(q)`, `lengthening_speed(q, qdot)`: pass ordered
+  `line_of_action_by_pair(q)`, `line_of_action_by_joint(q)`, `lengthening_speed(q, qdot)`:
+  pass ordered
   vectors/matrices (coordinates in `coordinate_names` order, scales in
   `scale_segment_names` order), get numpy back.
   Explicit getters expose those orders so the user can build and read arrays.
@@ -59,6 +60,8 @@ class MtuResult:
     coordinate_names: tuple
     line_of_action_pair_array: np.ndarray | None = None   # (n_pairs, 3)
     line_of_action_pairs: tuple = ()                       # ((muscle, body), ...)
+    line_of_action_joint_array: np.ndarray | None = None  # (n_crossings, 3)
+    joint_crossings: tuple = ()                            # ((muscle, joint), ...)
 
     @property
     def length(self) -> dict:
@@ -87,6 +90,17 @@ class MtuResult:
         return out
 
     @property
+    def line_of_action_by_joint(self) -> dict:
+        """muscle -> {joint: net force per unit tension below that joint, in its child's
+        frame}, for the joints each muscle crosses. Empty without crossings."""
+        out: dict = {}
+        if self.line_of_action_joint_array is None:
+            return out
+        for k, (muscle, joint) in enumerate(self.joint_crossings):
+            out.setdefault(muscle, {})[joint] = self.line_of_action_joint_array[k]
+        return out
+
+    @property
     def lengthening_speed(self) -> dict | None:
         if self.lengthening_speed_array is None:
             return None
@@ -106,6 +120,8 @@ class MtuBatchResult:
     time: np.ndarray | None = None
     line_of_action_pair_array: np.ndarray | None = None   # (N, n_pairs, 3)
     line_of_action_pairs: tuple = ()                       # ((muscle, body), ...)
+    line_of_action_joint_array: np.ndarray | None = None  # (N, n_crossings, 3)
+    joint_crossings: tuple = ()                            # ((muscle, joint), ...)
 
     @property
     def length(self):
@@ -192,6 +208,14 @@ class MtuModel:
         muscles = self._muscle_names
         frame = list(self.card.line_of_action_frame or [])
         pairs = getattr(self.loa_net, "pairs", None)
+        crossings = list(getattr(self.loa_net, "crossings", None) or [])
+        self._crossings = tuple((c["muscle"], c["joint"]) for c in crossings)
+        self._crossing_unit = tuple(bool(c["unit"]) for c in crossings)
+        self._crossing_body = tuple(c["body"] for c in crossings)
+        listed = [(c["muscle"], c["joint"]) for c in (self.card.joint_crossings or [])]
+        if listed and listed != list(self._crossings):
+            raise ValueError("card and line-of-action network disagree on the "
+                             "(muscle, joint) crossings or their order")
         if pairs is None:
             self._pairs = tuple((m, frame[i] if frame else "") for i, m in enumerate(muscles))
             self._pair_unit = (True,) * len(muscles)
@@ -279,6 +303,36 @@ class MtuModel:
         return len(self._pairs)
 
     @property
+    def joint_crossings(self) -> tuple:
+        """((muscle, joint), ...): the order of `line_of_action_by_joint`'s second axis.
+
+        Every joint a muscle's path crosses -- its pairs on both sides of the joint --
+        ordered by muscle, then by the model's joints (`topology`). Empty for a bundle
+        whose network has no crossings."""
+        return self._crossings
+
+    @property
+    def joint_crossing_unit(self) -> tuple:
+        """True where a crossing is a unit vector: one path segment across the joint.
+        False for a resultant, where the path crosses back (a wrap above the joint between
+        two of the muscle's points below it)."""
+        return self._crossing_unit
+
+    @property
+    def joint_crossing_body(self) -> tuple:
+        """The frame each crossing is expressed in: its joint's child body."""
+        return self._crossing_body
+
+    @property
+    def n_joint_crossings(self) -> int:
+        return len(self._crossings)
+
+    @property
+    def has_line_of_action_by_joint(self) -> bool:
+        """True when the line-of-action network gives (muscle, joint) crossings."""
+        return bool(self._crossings)
+
+    @property
     def topology(self) -> dict:
         """Bodies and joints of the source model: `{"bodies": [...], "joints": [{name, type,
         parent, child, coordinates}]}`, joints in the model's order. Empty for a bundle
@@ -357,6 +411,14 @@ class MtuModel:
                 _length, loa = self.surrogate(qt, st)
         return loa.detach().cpu().numpy().astype(float)
 
+    def _line_of_action_all(self, qt: torch.Tensor, st: torch.Tensor) -> tuple:
+        """(pairs (B, n_pairs, 3), crossings (B, n_crossings, 3) or None), one pass."""
+        if not self._crossings:
+            return self._line_of_action_pairs(qt, st), None
+        with torch.no_grad():
+            pairs, crossings = self.loa_net.forward_all(qt, st)
+        return (pairs.cpu().numpy().astype(float), crossings.cpu().numpy().astype(float))
+
     def line_of_action(self, q, scales=None) -> np.ndarray:
         """Unit line of action per muscle; -> (N, n_muscles, 3) or (n_muscles, 3).
 
@@ -385,6 +447,27 @@ class MtuModel:
         qt, was_1d = self._as_batch(q, self.n_coordinates, "q")
         st = self._scales_tensor(scales, qt.shape[0])
         out = self._line_of_action_pairs(qt, st)
+        return out[0] if was_1d else out
+
+    def line_of_action_by_joint(self, q, scales=None) -> np.ndarray:
+        """Net force per unit tension each muscle applies below each joint it crosses.
+
+        -> (N, n_crossings, 3) or (n_crossings, 3), crossings in `joint_crossings` order,
+        each in the frame of its joint's child body (`joint_crossing_body`): the
+        muscle's pairs on the bodies below the joint, rotated into the child and summed.
+        A joint's contact force is then `J_j = -sum_m F_m w_(m,j)` over the crossings on
+        j. One path segment across the joint gives a unit vector
+        (`joint_crossing_unit`); a path that crosses back gives a resultant.
+
+        Raises `ValueError` for a bundle whose network has no crossings.
+        """
+        if not self._crossings:
+            raise ValueError(f"{self.card.name}'s line-of-action network has no (muscle, "
+                             f"joint) crossings: it was built before them, or its samples "
+                             f"were never migrated (cornish-mtu-sample --joints-only)")
+        qt, was_1d = self._as_batch(q, self.n_coordinates, "q")
+        st = self._scales_tensor(scales, qt.shape[0])
+        out = self._line_of_action_all(qt, st)[1]
         return out[0] if was_1d else out
 
     def kinematics(self, q, scales=None):
@@ -451,7 +534,8 @@ class MtuModel:
         # matvec on the SAME Jacobian rather than a third evaluation: L_dot = -(r . qdot).
         # This used to be four separate forward passes for a single pose.
         length, arms = self.kinematics(q, s)
-        by_pair = self.line_of_action_by_pair(q, s)
+        by_pair, by_joint = self._line_of_action_all(*self._pose_tensors(q, s))
+        by_pair = by_pair[0]
         speed = None
         if velocities is not None:
             qdot = self._vector_from(velocities, self._coordinate_names, self._coord_index,
@@ -460,7 +544,14 @@ class MtuModel:
         return MtuResult(length, arms, _unit(by_pair[self._last_pair]), speed,
                          self._muscle_names,
                          self._coordinate_names, line_of_action_pair_array=by_pair,
-                         line_of_action_pairs=self._pairs)
+                         line_of_action_pairs=self._pairs,
+                         line_of_action_joint_array=None if by_joint is None else by_joint[0],
+                         joint_crossings=self._crossings)
+
+    def _pose_tensors(self, q, scales) -> tuple:
+        """(q, scales) as the (B, width) tensors the networks take."""
+        qt, _was_1d = self._as_batch(q, self.n_coordinates, "q")
+        return qt, self._scales_tensor(scales, qt.shape[0])
 
     def _matrix_from(self, motion) -> np.ndarray:
         """Build an (N, n_coord) matrix from a DataFrame / dict-of-arrays / ndarray."""
@@ -493,7 +584,7 @@ class MtuModel:
         n = q.shape[0]
         s = self._batch_scales(scale_factors, n)
         length, arms = self.kinematics(q, s)          # one forward, not two
-        by_pair = self.line_of_action_by_pair(q, s)
+        by_pair, by_joint = self._line_of_action_all(*self._pose_tensors(q, s))
         speed = None
         if velocities is not None:
             qdot = self._matrix_from(velocities)
@@ -503,7 +594,9 @@ class MtuModel:
                               time=None if time is None
                               else np.asarray(time, dtype=float).ravel(),
                               line_of_action_pair_array=by_pair,
-                              line_of_action_pairs=self._pairs)
+                              line_of_action_pairs=self._pairs,
+                              line_of_action_joint_array=by_joint,
+                              joint_crossings=self._crossings)
 
     def _batch_scales(self, scale_factors, n: int):
         if scale_factors is None or isinstance(scale_factors, dict):

@@ -168,6 +168,28 @@ def test_every_muscle_ends_on_one_recorded_body(data):
     assert gasmed[0] == "femur_r" and gasmed[-1] == "calcn_r"
 
 
+def test_joint_crossings_are_the_ones_the_pairs_imply(data):
+    """Every (muscle, joint) the sampled pairs cross is present, in order; a crossing one
+    pair serves is not stored again; a learned one that is flagged unit is unit."""
+    import json
+
+    from cornish_mtu.topology import joint_crossings
+
+    topology = json.loads(str(data["topology"]))
+    pairs = [tuple(p) for p in data["line_of_action_pairs"]]
+    expected = joint_crossings(pairs, topology, [str(m) for m in data["muscle_names"]])
+    assert [tuple(c) for c in data["joint_crossings"]] == \
+        [(c["muscle"], c["joint"]) for c in expected]
+    source = data["joint_crossing_pair"]
+    assert list(source) == [-1 if c["pair"] is None else c["pair"] for c in expected]
+    learned = data["line_of_action_by_joint_learned"]
+    assert learned.shape == (len(data["lmt"]), int((source < 0).sum()), 3)
+    unit = np.asarray(data["joint_crossing_unit"])[source < 0]
+    assert unit.any(), "a single segment across a joint is a unit vector"
+    norms = np.linalg.norm(learned, axis=-1)
+    assert np.allclose(norms[:, unit], 1.0, atol=1e-5)
+
+
 def test_samples_actually_vary(data):
     """Guards a dataset of identical rows, which would train perfectly and mean nothing."""
     assert data["coordinates"].std(axis=0).min() > 1e-3

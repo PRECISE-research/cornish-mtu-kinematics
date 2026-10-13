@@ -65,3 +65,38 @@ mm), stored as NaN. The last-body pairs agreed with the old per-muscle line of a
 The scale grouping above was not recorded when the bundle was built; it is reconstructed
 from `NOTES.md` and this model's bodies, and confirmed by the re-posed lengths reproducing
 the stored ones.
+
+## Line of action per (muscle, joint) (1.4.0)
+
+The samples gained the line of action per (muscle, joint) crossing on 2026-10-13 -- for
+each joint a muscle crosses, the net force its path applies below the joint per unit
+tension, in the joint's child frame -- by rotating the stored pairs on the posed unscaled
+model, no path re-solved, with OpenSim `4.5.2`; then only the crossings were trained,
+beside a frozen copy of the 1.3.0 pair network, with the scaled segments it was sampled
+with:
+
+```bash
+cornish-mtu-sample models/arms_wrist_hand/Hand_Wrist_Model_for_development.osim --joints-only \
+    --samples models/arms_wrist_hand/samples.npz --jobs 4 \
+    --scaled-segments "clavicle,scapula,humerus,forearm=ulna+radius,carpus=proximal_row+capitate+trapezium+trapezoid+hamate,thumb=firstmc1+firstmc+proximal_thumb+distal_thumb,digit2=secondmc+2proxph+2midph+2distph,digit3=thirdmc+3proxph+3midph+3distph,digit4=fourthmc+4proxph+4midph+4distph,digit5=fifthmc+5proxph+5midph+5distph"
+cornish-mtu-add-model --osim models/arms_wrist_hand/Hand_Wrist_Model_for_development.osim --name arms_wrist_hand \
+    --samples models/arms_wrist_hand/samples.npz --loa-joints-only \
+    --scaled-segments "clavicle,scapula,humerus,forearm=ulna+radius,carpus=proximal_row+capitate+trapezium+trapezoid+hamate,thumb=firstmc1+firstmc+proximal_thumb+distal_thumb,digit2=secondmc+2proxph+2midph+2distph,digit3=thirdmc+3proxph+3midph+3distph,digit4=fourthmc+4proxph+4midph+4distph,digit5=fifthmc+5proxph+5midph+5distph"
+```
+
+199 crossings over 25 joints (`elbow` 13, `radioulnar` 21, `radiocarpal` 24, `wrist_hand`
+24, `CMC3` 8, `CMC4` 8, `CMC5` 5, `_5MCP` 8, `_5prox-midph_b` 4, `_4MCP` 6,
+`_4prox-midph_b` 3, `_3MCP` 6, `_3prox-midph_b` 3, `CMC2` 5, `_2MCP` 8, `_2prox-midph_b`
+4, `_5mid-distph` 3, `_4mid-distph` 2, `_3mid-distph` 2, `_2mid-distph` 3, `cap_trpzm` 10,
+`CMC1a` 10, `CMC1b` 10, `MCP` 7, `IP` 2). 51 touch only the joint's child below it and are
+that pair; 148 are learned, 141 of them unit vectors. Resultants: served by a pair, `FDSL`
+across `CMC4`, `FDSR` across `CMC3`, `FDPL` across `CMC4`, `FDPR` across `CMC3`; learned,
+`ECRL` across `radiocarpal`, `ECRB` across `radiocarpal`, `FDPI` across `radiocarpal`,
+`FDPI` across `wrist_hand`, `FDPI` across `CMC2`, `FDPI` across `_2MCP`, `FPL` across
+`wrist_hand`. Held to a full path solve on the scaled model (29,600 learned-crossing
+values over 8 anthropometries): 2.4e-07 at worst. 51 learned entries are NaN, where a pair
+of the same muscle has no value. The pair outputs are `torch.equal` to 1.3.0's on every
+sample, and the per-pair metrics, recomputed, equal the card's bit for bit. Held out, the
+learned unit crossings' median is 0.029 deg (p95 0.202), against the unit pairs' 0.010
+deg. That is 3.0x, past the 1.5x at which giving the learned crossings more than one
+sub-network per group would be the next thing to measure.

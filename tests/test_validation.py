@@ -40,6 +40,9 @@ def test_aggregate_report_is_engine_free(tmp_path):
     # never reached.
     assert "**Per (muscle, body) pair.**" in text
     assert "| `femur_r` |" in text and "| `patella_r` |" in text
+    # and per (muscle, joint) crossing, with the talus's ankle joint among them
+    assert "**Per (muscle, joint) crossing.**" in text
+    assert "| `ankle_r` | 11 | 11 |" in text and "| `patellofemoral_r` | 4 | 0 |" in text
 
 
 def test_line_of_action_is_trustworthy():
@@ -58,6 +61,10 @@ def test_line_of_action_is_trustworthy():
     # tension). An untrained network would sit near 90 deg and an error of order 1.
     assert err["loa_unit_median_deg"] < 1.0
     assert err["loa_resultant_median_error"] < 0.05
+    # Per (muscle, joint) crossing, scored the same way.
+    assert err["loa_joint_crossings"] == 136 and err["loa_joint_learned"] == 48
+    assert err["loa_joint_unit_median_deg"] < 1.0
+    assert err["loa_joint_resultant_median_error"] < 0.05
 
 
 def test_live_per_muscle_panels(tmp_path):
@@ -104,3 +111,39 @@ def test_report_metrics_match_the_card():
     assert m["length_mae_m"] == pytest.approx(card["metrics"]["length_mae_m"], rel=1e-3)
     assert m["moment_arm_mae_m"] == pytest.approx(card["metrics"]["moment_arm_mae_m"], rel=1e-3)
     assert m["length_median_rel"] == pytest.approx(card["metrics"]["length_median_rel"], rel=1e-2)
+
+
+def test_joint_metrics_score_unit_crossings_by_angle_and_resultants_as_vectors():
+    """Synthetic: a learned unit crossing off by 1 deg, a pair-served resultant off by
+    0.01 in units of tension, and a target OpenSim did not supply."""
+    from cornish_mtu.validation import _joint_section, line_of_action_joint_metrics
+
+    n = 50
+    true = np.zeros((n, 3, 3))
+    true[:, 0] = [1.0, 0.0, 0.0]
+    true[:, 1] = [0.0, 0.6, 0.0]
+    true[:, 2] = [0.0, 0.0, 1.0]
+    pred = true.copy()
+    angle = np.radians(1.0)
+    pred[:, 0] = [np.cos(angle), np.sin(angle), 0.0]
+    pred[:, 1] += [0.01, 0.0, 0.0]
+    true[0, 2] = np.nan
+    crossings = [("m0", "hip"), ("m0", "knee"), ("m1", "knee")]
+    metrics = line_of_action_joint_metrics(pred, true, crossings, [True, False, True],
+                                           [-1, 4, -1])
+    assert (metrics["loa_joint_crossings"], metrics["loa_joint_unit_crossings"],
+            metrics["loa_joint_learned"], metrics["loa_joint_n_nan"]) == (3, 2, 2, 1)
+    assert metrics["loa_joint_resultant_median_error"] == pytest.approx(0.01)
+    assert metrics["loa_joint_unit_p95_deg"] == pytest.approx(1.0)
+    kinds = {row["kind"]: row for row in metrics["loa_joint_by_kind"]}
+    assert kinds["learned"]["crossings"] == 2 and kinds["served by a pair"]["crossings"] == 1
+    # 50 entries at 1 deg and 49 exact (one NaN target dropped): the median is the 1 deg.
+    assert kinds["learned"]["unit_median_deg"] == pytest.approx(1.0)
+    per_joint = {row["joint"]: row for row in metrics["loa_per_joint"]}
+    assert (per_joint["hip"]["crossings"], per_joint["hip"]["learned"]) == (1, 1)
+    assert per_joint["knee"]["unit_median_deg"] == pytest.approx(0.0, abs=1e-6)
+
+    text = "\n".join(_joint_section(metrics))
+    assert "**Per (muscle, joint) crossing.**" in text
+    assert "| `hip` | 1 | 1 |" in text and "| learned | 2 | 2 |" in text
+    assert _joint_section({}) == []

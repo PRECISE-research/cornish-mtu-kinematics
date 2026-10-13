@@ -118,3 +118,33 @@ muscles).
 `glmax1` and `glmax2` come back to the pelvis as in Rajagopal2016. The 66 line-of-action
 entries OpenSim did not supply are `glmax2`'s ellipsoid-wrap failures, which the
 per-muscle scan had stored as zero vectors.
+
+## Line of action per (muscle, joint) (1.4.0)
+
+The samples gained the line of action per (muscle, joint) crossing on 2026-10-13 -- for
+each joint a muscle crosses, the net force its path applies below the joint per unit
+tension, in the joint's child frame -- by rotating the stored pairs on the posed unscaled
+model, no path re-solved, with OpenSim `4.5.2`; then only the crossings were trained,
+beside a frozen copy of the 1.3.0 pair network. Default scaled segments, as sampled:
+
+```bash
+cornish-mtu-sample models/catelli2018/Catelli-V3.0.osim_tda_qas_biospine.osim --joints-only \
+    --samples models/catelli2018/samples.npz --jobs 4
+cornish-mtu-add-model --osim models/catelli2018/Catelli-V3.0.osim_tda_qas_biospine.osim --name catelli2018 \
+    --samples models/catelli2018/samples.npz --loa-joints-only
+```
+
+136 crossings over 12 joints (`hip_r` 25, `walker_knee_r` 13, `ankle_r` 11, `subtalar_r`
+11, `mtp_r` 4, `patellofemoral_r` 4, `hip_l` 25, `walker_knee_l` 13, `ankle_l` 11,
+`subtalar_l` 11, `mtp_l` 4, `patellofemoral_l` 4). 88 touch only the joint's child below
+it and are that pair; 48 are learned, all unit vectors. Resultants: served by a pair,
+`glmax1_r` across `hip_r`, `glmax2_r` across `hip_r`, `recfem_r` across
+`patellofemoral_r`, `vasint_r` across `patellofemoral_r`, `vaslat_r` across
+`patellofemoral_r`, `vasmed_r` across `patellofemoral_r`, `glmax1_l` across `hip_l`,
+`glmax2_l` across `hip_l`, `recfem_l` across `patellofemoral_l`, `vasint_l` across
+`patellofemoral_l`, `vaslat_l` across `patellofemoral_l`, `vasmed_l` across
+`patellofemoral_l`. Held to a full path solve on the scaled model (9,600 learned-crossing
+values over 8 anthropometries): 9.3e-08 at worst. The pair outputs are `torch.equal` to
+1.3.0's on every sample, and the per-pair metrics, recomputed, equal the card's bit for
+bit. Held out, the learned unit crossings' median is 0.007 deg (p95 0.173), against the
+unit pairs' 0.050 deg.

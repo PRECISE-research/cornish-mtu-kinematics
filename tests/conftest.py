@@ -103,3 +103,40 @@ def pair_loa_net():
     # {m1} into two.
     assert len(net.nets) == 5
     return net.eval()
+
+
+#: `joint_loa_net`'s crossings: learned and pair-served, unit and resultant, in two groups.
+JOINT_CROSSINGS = [
+    {"muscle": "m0", "joint": "j0", "body": "b1", "unit": False, "pair": -1},
+    {"muscle": "m0", "joint": "j1", "body": "b2", "unit": True, "pair": 2},
+    {"muscle": "m1", "joint": "j2", "body": "b3", "unit": True, "pair": -1},
+    {"muscle": "m2", "joint": "j1", "body": "b2", "unit": True, "pair": 6},
+    {"muscle": "m2", "joint": "j3", "body": "b4", "unit": True, "pair": -1},
+]
+
+
+@pytest.fixture
+def joint_loa_net(pair_loa_net):
+    """`pair_loa_net` with (muscle, joint) crossings beside its pairs.
+
+    Its pair sub-networks are copies of `pair_loa_net`'s, so the two share every pair
+    output; three crossings are learned (two groups gain a joint sub-network) and two are
+    served by a pair. Five joints, one crossed by nothing. Untrained, like its base.
+    """
+    torch = pytest.importorskip("torch")
+    from cornish_mtu.surrogate import GroupedLineOfActionNet
+
+    base = pair_loa_net
+    torch.manual_seed(4)
+    stats = {"coord_mean": torch.tensor([0.1, -0.2, 0.05]),
+             "coord_std": torch.tensor([0.5, 0.7, 0.3]),
+             "scale_mean": torch.tensor([1.0, 1.02]),
+             "scale_std": torch.tensor([0.08, 0.1])}
+    net = GroupedLineOfActionNet(base.groups, base.coordinate_names, base.muscle_names,
+                                 base.n_scales, base.config, stats=stats, pairs=base.pairs,
+                                 unit=base.unit, part=base.part, crossings=JOINT_CROSSINGS,
+                                 joints=["j0", "j1", "j2", "j3", "j4"])
+    assert net.pair_subnets == base.pair_subnets and len(net.joint_subnets) == 2
+    for k in net.pair_subnets:
+        net.nets[k].load_state_dict(base.nets[k].state_dict())
+    return net.eval()

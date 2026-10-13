@@ -11,9 +11,9 @@ the validation report need that is *not* weights:
   expects;
 - anthropometry: the scale-segment names (the shipped Rajagopal checkpoint does
   not store these, so the card is where they live -- backfilled from the samples);
-- line of action: the body each muscle's path ends on (`line_of_action_frame`) and
-  the network's (muscle, body) pairs (`line_of_action_pairs`), plus the model's
-  `topology` -- names the weights never carry;
+- line of action: the body each muscle's path ends on (`line_of_action_frame`), the
+  network's (muscle, body) pairs (`line_of_action_pairs`) and (muscle, joint) crossings
+  (`joint_crossings`), plus the model's `topology` -- names the weights never carry;
 - reproducibility: the training config and the samples reference (filename, sha,
   seed, validation fraction) so the held-out split can be recovered exactly for
   validation;
@@ -54,6 +54,14 @@ class ModelCard:
     # unit vector; the rest are resultants on bodies the path passes through. Empty for a
     # per-muscle network (one unit pair per muscle, on `line_of_action_frame`).
     line_of_action_pairs: list[dict] = field(default_factory=list)
+
+    # The line-of-action network's (muscle, joint) crossings: [{"muscle", "joint", "body",
+    # "unit", "pair"}, ...], in the order of `MtuModel.line_of_action_by_joint` and of the
+    # `.loa.cmtu` format-3 crossing table. Each is the net force the muscle's path applies
+    # below the joint, per unit tension, in the frame of `body`, the joint's child. `pair`
+    # is the index of the pair that IS the crossing (the muscle touches only the child
+    # below the joint), or -1 when it is learned. Empty for a network without crossings.
+    joint_crossings: list[dict] = field(default_factory=list)
 
     # The source model's bodies and joints, so a consumer can place a body relative to a
     # joint without the .osim: {"bodies": [name, ...], "joints": [{"name", "type",
