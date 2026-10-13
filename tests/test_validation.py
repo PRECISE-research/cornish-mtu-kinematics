@@ -40,6 +40,9 @@ def test_aggregate_report_is_engine_free(tmp_path):
     # never reached.
     assert "**Per (muscle, body) pair.**" in text
     assert "| `femur_r` |" in text and "| `patella_r` |" in text
+    # and per (muscle, joint) crossing, with the talus's ankle joint among them
+    assert "**Per (muscle, joint) crossing.**" in text
+    assert "| `ankle_r` | 11 | 11 |" in text and "| `patellofemoral_r` | 4 | 0 |" in text
 
 
 def test_line_of_action_is_trustworthy():
@@ -58,6 +61,10 @@ def test_line_of_action_is_trustworthy():
     # tension). An untrained network would sit near 90 deg and an error of order 1.
     assert err["loa_unit_median_deg"] < 1.0
     assert err["loa_resultant_median_error"] < 0.05
+    # Per (muscle, joint) crossing, scored the same way.
+    assert err["loa_joint_crossings"] == 136 and err["loa_joint_learned"] == 48
+    assert err["loa_joint_unit_median_deg"] < 1.0
+    assert err["loa_joint_resultant_median_error"] < 0.05
 
 
 def test_live_per_muscle_panels(tmp_path):

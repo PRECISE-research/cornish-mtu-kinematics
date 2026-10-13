@@ -135,6 +135,29 @@ def test_the_topology_places_each_body_relative_to_its_joint(model):
     assert {"femur_r", "tibia_r", "calcn_r"} <= set(model.topology["bodies"])
 
 
+def test_rajagopal_crosses_each_joint_its_pairs_straddle(model):
+    """136 (muscle, joint) crossings, 88 of them a pair: soleus crosses only the ankle and
+    the subtalar joint, the ankle's vector is in the talus frame, and below the patella
+    rectus femoris's crossing is exactly its patella pair."""
+    assert model.has_line_of_action_by_joint and model.n_joint_crossings == 136
+    crossings = list(model.joint_crossings)
+    assert [j for m, j in crossings if m == "soleus_r"] == ["ankle_r", "subtalar_r"]
+    assert [j for m, j in crossings if m == "recfem_r"] == \
+        ["hip_r", "walker_knee_r", "patellofemoral_r"]
+    body = dict(zip(crossings, model.joint_crossing_body))
+    assert body[("soleus_r", "ankle_r")] == "talus_r"
+    assert sum(c["pair"] >= 0 for c in model.info.joint_crossings) == 88
+
+    rng = np.random.default_rng(0)
+    q = rng.uniform(-0.3, 0.3, (5, model.n_coordinates))
+    by_joint, pairs = model.line_of_action_by_joint(q), model.line_of_action_by_pair(q)
+    k = crossings.index(("recfem_r", "patellofemoral_r"))
+    assert np.array_equal(by_joint[:, k],
+                          pairs[:, model.line_of_action_pairs.index(("recfem_r", "patella_r"))])
+    unit = np.array(model.joint_crossing_unit)
+    assert np.allclose(np.linalg.norm(by_joint[:, unit], axis=-1), 1.0, atol=1e-5)
+
+
 def test_named_compute_equals_array_call(model):
     named = {"knee_angle_r": 0.5, "hip_flexion_r": 0.3}
     q = _q_from_named(model, named)

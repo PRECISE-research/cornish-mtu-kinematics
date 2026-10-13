@@ -86,3 +86,26 @@ per-muscle line of action to 1.8e-5.
 wrap cylinders on the pelvis, then to the femur insertion; at the poses where that wrap
 engages (145, 2 and 106 of 240,000), both end bodies carry a resultant, so those two pairs
 per muscle are learned as resultants.
+
+## Line of action per (muscle, joint) (1.4.0)
+
+The samples gained the line of action per (muscle, joint) crossing on 2026-10-13 -- for
+each joint a muscle crosses, the net force its path applies below the joint per unit
+tension, in the joint's child frame -- by rotating the stored pairs on the posed unscaled
+model, no path re-solved, with OpenSim `4.5.2`; then only the crossings were trained,
+beside a frozen copy of the 1.3.0 pair network. Default scaled segments, as sampled:
+
+```bash
+cornish-mtu-sample models/rajagopal2016/Rajagopal2016.osim --joints-only \
+    --samples models/rajagopal2016/samples.npz --jobs 8
+cornish-mtu-add-model --osim models/rajagopal2016/Rajagopal2016.osim --name rajagopal2016 \
+    --samples models/rajagopal2016/samples.npz --loa-joints-only
+```
+
+136 crossings over 12 joints (per leg: hip 25, knee 13, patellofemoral 4, ankle 11,
+subtalar 11, mtp 4). 88 touch only the joint's child below it and are that pair; the 48
+learned ones are all unit vectors. The resultants are pairs: the four quadriceps' patella
+pairs per leg, and `glmax1_r`, `glmax2_r`, `glmax1_l`'s femur pairs across the hip. Held to
+a full path solve on the scaled model at 200 rows over 8 anthropometries: 8.7e-8 at worst.
+The pair outputs are `torch.equal` to 1.3.0's on every sample, and the per-pair metrics,
+recomputed, equal the card's bit for bit.

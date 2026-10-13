@@ -191,6 +191,8 @@ def test_the_loa_weights_reproduce_the_python_networks_direction(tmp_path):
     assert header["n_coordinates"] == model.n_coordinates
     assert header["n_muscles"] == model.n_muscles
     assert header["n_pairs"] == model.n_line_of_action_pairs
+    assert header["version"] == (3 if model.has_line_of_action_by_joint else 2)
+    assert header["n_crossings"] == model.n_joint_crossings
     assert header["n_groups"] == len(model.loa_net.nets)
     assert [model.muscle_names[m] for m in pair_muscle] == \
         [m for m, _b in model.line_of_action_pairs]
