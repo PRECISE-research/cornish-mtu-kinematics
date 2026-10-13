@@ -16,6 +16,68 @@ import numpy as np
 from cornish_mtu.opensim.env import osim
 
 
+def _path_forces(path, state) -> dict:
+    """Force per unit tension the path applies to each body it touches, in GROUND.
+
+    Returns ``{body_name: (body, total)}`` in path order, by where along the current path
+    each body is reached LAST (see `line_of_action_by_body`). One `getPointForceDirections`
+    call: `line_of_action_by_body` and `line_of_action_by_joint` are both re-expressions
+    of these totals, so a caller that wants both pays for the path once.
+    """
+    directions = osim.ArrayPointForceDirection()
+    path.getPointForceDirections(state, directions)
+    bodies: dict[str, list] = {}
+    for index in range(directions.getSize()):
+        entry = directions.get(index)
+        direction = entry.direction()
+        body = entry.frame().findBaseFrame()
+        name = body.getName()
+        if name not in bodies:
+            bodies[name] = [body, np.zeros(3), index]
+        bodies[name][1] += [direction.get(i) for i in range(3)]
+        bodies[name][2] = index
+    return {name: (body, total)
+            for name, (body, total, _last) in sorted(bodies.items(), key=lambda kv: kv[1][2])}
+
+
+def _by_body(forces: dict, state, ground) -> dict:
+    """`_path_forces` totals, each expressed in its own body's frame."""
+    out: dict[str, np.ndarray] = {}
+    for name, (body, total) in forces.items():
+        if not np.all(np.isfinite(total)):
+            out[name] = np.full(3, np.nan)
+            continue
+        local = ground.expressVectorInAnotherFrame(state, osim.Vec3(*total), body)
+        out[name] = np.array([local.get(i) for i in range(3)], dtype=float)
+    return out
+
+
+def _by_joint(forces: dict, state, ground, joints) -> dict:
+    """`_path_forces` totals summed over each joint's subtree, in the joint's child frame.
+
+    `joints` is ``{joint: (child_frame, bodies)}``. The sum is taken in ground, where every
+    total already is, and rotated once into the child; a subtree whose only touched body
+    is the child therefore gets exactly that body's `_by_body` vector, bit for bit.
+    """
+    failed = any(not np.all(np.isfinite(total)) for _body, total in forces.values())
+    out: dict[str, np.ndarray] = {}
+    for name, (child, bodies) in joints.items():
+        if failed:
+            out[name] = np.full(3, np.nan)
+            continue
+        total, touched = np.zeros(3), False
+        for body, (_frame, force) in forces.items():
+            if body in bodies:
+                total = total + force
+                touched = True
+        if not touched:
+            out[name] = np.zeros(3)
+            continue
+        local = ground.expressVectorInAnotherFrame(state, osim.Vec3(*total), child)
+        out[name] = np.array([local.get(i) for i in range(3)], dtype=float)
+    return out
+
+
 def line_of_action_by_body(path, state, ground):
     """Force per unit tension that a path applies to each body it touches, in that body's frame.
 
@@ -48,27 +110,81 @@ def line_of_action_by_body(path, state, ground):
     makes its body's vector NaN rather than being skipped, so a failure is never
     mistaken for a smaller force.
     """
-    directions = osim.ArrayPointForceDirection()
-    path.getPointForceDirections(state, directions)
-    bodies: dict[str, list] = {}
-    for index in range(directions.getSize()):
-        entry = directions.get(index)
-        direction = entry.direction()
-        body = entry.frame().findBaseFrame()
-        name = body.getName()
-        if name not in bodies:
-            bodies[name] = [body, np.zeros(3), index]
-        bodies[name][1] += [direction.get(i) for i in range(3)]
-        bodies[name][2] = index
+    return _by_body(_path_forces(path, state), state, ground)
 
+
+def line_of_action_by_joint(path, state, ground, joints):
+    """Net force per unit tension the path applies below each joint, in the joint's child
+    frame.
+
+    `joints` is ``{joint: (child_frame, bodies)}`` -- the child body (an OpenSim frame) and
+    every body below the joint (`topology.joint_subtrees`). Returns ``{joint: vector}`` in
+    the same order:
+
+        w_(m,j) = sum over b below j of R(child <- b) v_(m,b)
+
+    the per-body vectors of `line_of_action_by_body` summed over the subtree, which is the
+    muscle's share of the joint's contact force: `J_j = -sum_m F_m w_(m,j)`. Segments
+    between two bodies inside the subtree cancel in that sum, so what remains are the
+    segments that cross its boundary. One crossing (the usual case) is that segment's
+    direction, a unit vector; a path that leaves and comes back (rajagopal2016's
+    `glmax1`/`glmax2` over a pelvis wrap) gives a resultant.
+
+    Zero for a joint whose subtree the path does not touch at this pose. NaN for every
+    joint when any of the path's entries is non-finite: a failed wrap solve leaves the
+    whole path unknown, and a sum that silently dropped one term would read as a smaller
+    force.
+    """
+    return _by_joint(_path_forces(path, state), state, ground, joints)
+
+
+def line_of_action_by_body_and_joint(path, state, ground, joints) -> tuple:
+    """Both `line_of_action_by_body` and `line_of_action_by_joint`, from one path solve."""
+    forces = _path_forces(path, state)
+    return _by_body(forces, state, ground), _by_joint(forces, state, ground, joints)
+
+
+def express_by_joint(by_body: dict, state, frames: dict, joints) -> dict:
+    """`line_of_action_by_joint` from body-frame vectors already in hand, with no path solve.
+
+    `by_body` is ``{body: vector in that body's frame}`` -- one muscle's stored pairs at a
+    pose; `frames` is ``{body: OpenSim frame}`` for those bodies; `joints` is as for
+    `line_of_action_by_joint`. Each body inside a joint's subtree is rotated into the
+    child's frame and summed. The model need only be posed (assembled and realized to
+    position): rotations come from the skeleton, and no wrap is re-solved. A body that is
+    the child itself is taken as it is, unrotated. Zero where no body of the subtree is
+    present; NaN for every joint when any vector is non-finite, as there.
+    """
+    failed = any(not np.all(np.isfinite(vector)) for vector in by_body.values())
     out: dict[str, np.ndarray] = {}
-    for name, (body, total, _last) in sorted(bodies.items(), key=lambda kv: kv[1][2]):
-        if not np.all(np.isfinite(total)):
+    for name, (child, bodies) in joints.items():
+        if failed:
             out[name] = np.full(3, np.nan)
             continue
-        local = ground.expressVectorInAnotherFrame(state, osim.Vec3(*total), body)
-        out[name] = np.array([local.get(i) for i in range(3)], dtype=float)
+        child_name = child.getName()
+        total = np.zeros(3)
+        for body, vector in by_body.items():
+            if body not in bodies:
+                continue
+            if body == child_name:
+                total = total + np.asarray(vector, dtype=float)
+                continue
+            local = frames[body].expressVectorInAnotherFrame(
+                state, osim.Vec3(*(float(v) for v in vector)), child)
+            total = total + [local.get(i) for i in range(3)]
+        out[name] = total
     return out
+
+
+def joint_frames(model, topology: dict, names=None) -> dict:
+    """``{joint: (child body, bodies below)}`` on a live model, as `line_of_action_by_joint`
+    and `express_by_joint` take them; `names` limits it to those joints, in model order."""
+    from cornish_mtu.topology import joint_subtrees
+
+    bodies = model.getBodySet()
+    return {joint: (bodies.get(child), below)
+            for joint, (child, below) in joint_subtrees(topology).items()
+            if names is None or joint in names}
 
 
 def line_of_action(path, state, ground):
