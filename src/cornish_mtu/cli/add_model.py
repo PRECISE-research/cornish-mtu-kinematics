@@ -60,16 +60,6 @@ def _line_of_action_pairs(loa_net) -> list:
             for (m, b), u in zip(loa_net.pairs, loa_net.unit)]
 
 
-def _topology(spec) -> dict:
-    """Bodies and joints of the parsed model, parent and child resolved to bodies."""
-    return {
-        "bodies": [b.name for b in spec.bodies],
-        "joints": [{"name": j.name, "type": j.type, "parent": j.parent_body,
-                    "child": j.child_body, "coordinates": [c.name for c in j.coordinates]}
-                   for j in spec.joints],
-    }
-
-
 def _line_of_action_metrics(loa_net, data: dict, rows, frame: list) -> dict:
     """Held-out line-of-action accuracy for the card, computed rather than hand-entered.
 
@@ -162,6 +152,7 @@ def main() -> None:
         restrict_to_coordinates, save, save_loa, train_grouped, train_loa_grouped,
     )
     from cornish_mtu.card import ModelCard
+    from cornish_mtu.topology import topology_from_spec
     from cornish_mtu.validation import generate_report
 
     root = args.models_root or str(default_models_root())
@@ -244,7 +235,7 @@ def main() -> None:
         card.loa = {"trained": True, "network": LOA_NETWORK, "training": {**cfg.__dict__}}
         card.line_of_action_frame = _line_of_action_frame(data, card.muscle_names)
         card.line_of_action_pairs = _line_of_action_pairs(loa_net)
-        card.topology = _topology(spec)
+        card.topology = topology_from_spec(spec)
         # The samples may have changed under the bundle (a line-of-action migration
         # rewrites them), and the card's checksum is what says which ones it was built on.
         card.samples["sha256"] = _sha256(samples_path)
@@ -290,7 +281,7 @@ def main() -> None:
         loa={"trained": True, "network": LOA_NETWORK, "training": {**cfg.__dict__}},
         line_of_action_frame=frame,
         line_of_action_pairs=_line_of_action_pairs(loa_net),
-        topology=_topology(spec),
+        topology=topology_from_spec(spec),
     )
     card.to_json(os.path.join(bundle, "card.json"))
 
