@@ -107,6 +107,35 @@ Vector error is |v̂ − v| in units of muscle tension. A resultant's angle is s
 | `toes_l` | 4 | 4 | 0.002° | — |
 | `toes_r` | 4 | 4 | 0.002° | — |
 
+**Per (muscle, joint) crossing.** For each joint a muscle crosses, the net force its path applies to everything below the joint, per unit tension, in the joint's child frame: the joint's contact force is minus the sum, over the crossings on it, of muscle force times this vector. 136 crossings over 12 joints. 88 are a pair -- the muscle touches only the joint's child below it -- and repeat that pair's figure; 48 are learned, on a sub-network of their own per muscle group. 124 cross the joint once and are unit vectors; 12 cross it more than once -- into and out of a body the path passes through, or back over a wrap -- and are resultants.
+
+| crossings | n | angle median (p95) | vector error median (p95) |
+|---|---|---|---|
+| one segment across (unit) | 124 | 0.016° (0.496°) | — |
+| resultant | 12 | 0.097° (0.993°) | 0.0024 (0.0199) |
+
+| kind | crossings | of which unit | unit angle median (p95) | resultant error median (p95) |
+|---|---|---|---|---|
+| served by a pair | 88 | 76 | 0.028° (0.708°) | 0.0024 (0.0199) |
+| learned | 48 | 48 | 0.007° (0.173°) | — (—) |
+
+2 held-out targets OpenSim did not supply are excluded.
+
+| joint | crossings | learned | unit angle median | resultant error median |
+|---|---|---|---|---|
+| `hip_r` | 25 | 7 | 0.138° | 0.0075 |
+| `walker_knee_r` | 13 | 2 | 0.018° | — |
+| `ankle_r` | 11 | 11 | 0.004° | — |
+| `subtalar_r` | 11 | 4 | 0.006° | — |
+| `mtp_r` | 4 | 0 | 0.002° | — |
+| `patellofemoral_r` | 4 | 0 | — | 0.0014 |
+| `hip_l` | 25 | 7 | 0.133° | 0.0074 |
+| `walker_knee_l` | 13 | 2 | 0.017° | — |
+| `ankle_l` | 11 | 11 | 0.004° | — |
+| `subtalar_l` | 11 | 4 | 0.006° | — |
+| `mtp_l` | 4 | 0 | 0.002° | — |
+| `patellofemoral_l` | 4 | 0 | — | 0.0013 |
+
 ![line of action](validation/loa_error_hist.png)
 ![per-muscle mLOA error](validation/per_muscle_loa_error.png)
 
