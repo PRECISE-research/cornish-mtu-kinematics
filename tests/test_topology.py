@@ -141,3 +141,111 @@ def test_a_cards_crossings_are_the_ones_its_pairs_and_topology_imply(name):
         if crossing["pair"] >= 0:
             assert crossing["unit"] == card["line_of_action_pairs"][crossing["pair"]]["unit"]
 
+
+# -- joint transforms ---------------------------------------------------------------------
+
+
+def _synthetic_spec():
+    """A two-joint model, one CustomJoint driven by a spline and one PinJoint."""
+    from types import SimpleNamespace
+
+    from cornish_mtu.opensim.spec import (ConstraintSpec, CoordinateSpec, FunctionSpec,
+                                          JointSpec, OffsetSpec, TransformAxisSpec)
+
+    knee = CoordinateSpec("knee", "rotational", -2.0, 0.1, 0.0, False, True, False)
+    beta = CoordinateSpec("beta", "rotational", -99999.9, 99999.9, 0.0, False, False, False)
+    spline = FunctionSpec("SimmSpline", x=[-2.0, 0.0], y=[0.01, 0.02], y2=[0.0, 0.0])
+    sampled = FunctionSpec("Unknown", sampled_x=[0.0, 1.0], sampled_y=[0.5, float("nan")])
+    axes = [TransformAxisSpec("rotation1", [0, 0, 1], ["knee"], FunctionSpec(
+                "LinearFunction", slope=1.0, intercept=0.0)),
+            TransformAxisSpec("translation1", [1, 0, 0], ["knee"], spline),
+            TransformAxisSpec("translation2", [0, 1, 0], [], sampled)]
+    joints = [
+        JointSpec("knee_j", "CustomJoint", "femur", "tibia",
+                  OffsetSpec("femur_offset", "femur", [0, -0.4, 0], [0.1, 0, 0]),
+                  OffsetSpec("tibia_offset", "tibia", [0, 0, 0], [0, 0, 0]), [knee], axes),
+        JointSpec("pf_j", "PinJoint", "femur", "patella", None, None, [beta]),
+    ]
+    constraints = [ConstraintSpec("couple", "CoordinateCouplerConstraint", True, ["knee"],
+                                  "beta", FunctionSpec("LinearFunction", slope=0.5,
+                                                       intercept=0.0))]
+    bodies = [SimpleNamespace(name=n) for n in ("femur", "tibia", "patella")]
+    return SimpleNamespace(bodies=bodies, joints=joints, coordinates=[knee, beta],
+                           constraints=constraints)
+
+
+def test_the_transforms_survive_strict_json_and_rebuild_the_specs():
+    from cornish_mtu.topology import CONVENTIONS, topology_from_spec, topology_specs
+
+    spec = _synthetic_spec()
+    topology = topology_from_spec(spec)
+    text = json.dumps(topology, allow_nan=False)            # strict JSON: no NaN anywhere
+    back = json.loads(text)
+    assert back["conventions"] == CONVENTIONS
+    knee = back["joints"][0]
+    assert knee["coordinates"] == ["knee"] and knee["parent_offset"]["translation"] == \
+        [0, -0.4, 0]
+    assert knee["spatial_transform"][1]["function"]["x"] == [-2.0, 0.0]
+    assert knee["spatial_transform"][2]["function"]["sampled_y"] == [0.5, None]
+    assert back["joints"][1]["parent_offset"] is None
+    assert back["joints"][1]["spatial_transform"] == []
+
+    joints, coordinates, constraints = topology_specs(back)
+    assert coordinates == spec.coordinates and constraints == spec.constraints
+    assert joints[1] == spec.joints[1]
+    rebuilt = joints[0]
+    assert rebuilt.parent_offset == spec.joints[0].parent_offset
+    assert rebuilt.spatial_transform[:2] == spec.joints[0].spatial_transform[:2]
+    assert rebuilt.spatial_transform[2].function.sampled_y == [0.5, None]
+    assert rebuilt.coordinates[0] is coordinates[0]
+    # what the crossings rest on is unchanged by the transforms
+    assert joint_subtrees(back) == {"knee_j": ("tibia", frozenset({"tibia"})),
+                                    "pf_j": ("patella", frozenset({"patella"}))}
+
+
+def _osim(name):
+    bundle = os.path.join(REPO, "models", name)
+    card = _card(name)
+    path = os.path.join(bundle, card["source_osim"])
+    return path if os.path.isfile(path) else None
+
+
+@pytest.mark.parametrize("name", _bundles())
+def test_a_cards_topology_is_its_source_models(name):
+    """Bodies, joints, parents, children and coordinates, against the .osim itself."""
+    from _paths import opensim_or_skip
+
+    opensim_or_skip()
+    if _osim(name) is None:
+        pytest.skip(f"{name}'s source model is not fetched")
+    from cornish_mtu.opensim.parse import parse_model
+    from cornish_mtu.topology import topology_from_spec
+
+    live = json.loads(json.dumps(topology_from_spec(parse_model(_osim(name)))))
+    card = _card(name)["topology"]
+    keys = ("name", "type", "parent", "child", "coordinates")
+    assert card["bodies"] == live["bodies"]
+    assert [{k: j[k] for k in keys} for j in card["joints"]] == \
+        [{k: j[k] for k in keys} for j in live["joints"]]
+
+
+@pytest.mark.parametrize("name", _bundles())
+def test_a_cards_joint_transforms_are_its_source_models(name):
+    """The whole topology -- offsets, spatial transforms with their functions, coordinates
+    and constraints -- equals the parsed .osim after a JSON round trip."""
+    from _paths import opensim_or_skip
+
+    opensim_or_skip()
+    card = _card(name)["topology"]
+    if "conventions" not in card:
+        pytest.skip(f"{name}'s card topology predates joint transforms")
+    if _osim(name) is None:
+        pytest.skip(f"{name}'s source model is not fetched")
+    from cornish_mtu.opensim.parse import parse_model
+    from cornish_mtu.topology import topology_from_spec, topology_specs
+
+    live = json.loads(json.dumps(topology_from_spec(parse_model(_osim(name)))))
+    assert card == live
+    joints, coordinates, _constraints = topology_specs(card)
+    assert [j.name for j in joints] == [j["name"] for j in card["joints"]]
+    assert {c.name for j in joints for c in j.coordinates} <= {c.name for c in coordinates}

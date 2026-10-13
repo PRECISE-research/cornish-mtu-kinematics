@@ -13,20 +13,96 @@ muscles cross it, are settled here from names alone:
   outside that joint's subtree. A muscle whose pairs are all on one side contributes
   nothing there: its tension is internal to that side.
 
+The topology also carries each joint's transforms -- its offset frames on the parent and
+child, and a CustomJoint's spatial transform with the functions that drive it -- with the
+model's coordinates and constraints, so the skeleton can be posed from the card alone
+(`topology_specs` rebuilds the `opensim.spec` dataclasses). They are the GENERIC model's;
+a scaled subject's offsets and translations differ.
+
 Stdlib only, like `card`: reading a bundle's topology must never require torch or OpenSim.
 """
 
 from __future__ import annotations
 
+import math
+from dataclasses import asdict
+
+#: How to read a topology's transforms without knowing OpenSim.
+CONVENTIONS = {
+    "orientation": "an offset frame's orientation is a body-fixed X-Y-Z Euler sequence, "
+                   "in radians",
+    "translation": "an offset frame's translation is in metres, in its base frame",
+    "joint_frames": "parent_offset and child_offset are the joint's frames on its parent "
+                    "and child bodies; null means the joint frame is the body frame itself",
+    "PinJoint": "one rotation about the common z axis of the two joint frames",
+    "UniversalJoint": "a rotation about the joint frames' X axis, then about the new Y axis",
+    "WeldJoint": "identity: the child's joint frame coincides with the parent's",
+    "CustomJoint": "spatial_transform, as OpenSim's SpatialTransform: rotation1-3 then "
+                   "translation1-3, each about or along its axis by function(coordinates)",
+    "coordinates": "rotational coordinates in radians, translational in metres",
+    "model": "the generic, unscaled model: its offsets, axis translations and function "
+             "values are the .osim's own, and a scaled subject's differ",
+}
+
+
+def _json_safe(value):
+    """`value` with every non-finite float as None: strict JSON has no NaN."""
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    if isinstance(value, dict):
+        return {k: _json_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(v) for v in value]
+    return value
+
 
 def topology_from_spec(spec) -> dict:
-    """Bodies and joints of the parsed model, parent and child resolved to bodies."""
-    return {
+    """Bodies, joints with their transforms, coordinates and constraints of a parsed model.
+
+    Each joint keeps `name`, `type`, `parent` and `child` (resolved to bodies, "ground"
+    included) and its `coordinates` by name, and adds `parent_offset` and `child_offset`
+    (`opensim.spec.OffsetSpec` as a dict, or null) and `spatial_transform` (a
+    CustomJoint's six `TransformAxisSpec`s with their functions; empty for any other
+    joint type). `coordinates` and `constraints` are every `CoordinateSpec` (locked and
+    constraint-driven ones included) and `ConstraintSpec` of the model, and `conventions`
+    says how to read them (`CONVENTIONS`). Non-finite floats become null.
+    """
+    return _json_safe({
         "bodies": [b.name for b in spec.bodies],
         "joints": [{"name": j.name, "type": j.type, "parent": j.parent_body,
-                    "child": j.child_body, "coordinates": [c.name for c in j.coordinates]}
+                    "child": j.child_body, "coordinates": [c.name for c in j.coordinates],
+                    "parent_offset": asdict(j.parent_offset) if j.parent_offset else None,
+                    "child_offset": asdict(j.child_offset) if j.child_offset else None,
+                    "spatial_transform": [asdict(a) for a in j.spatial_transform]}
                    for j in spec.joints],
-    }
+        "coordinates": [asdict(c) for c in spec.coordinates],
+        "constraints": [asdict(c) for c in spec.constraints],
+        "conventions": dict(CONVENTIONS),
+    })
+
+
+def topology_specs(topology: dict) -> tuple:
+    """``(joints, coordinates, constraints)`` as `opensim.spec` dataclasses, from a topology.
+
+    The inverse of `topology_from_spec`, up to its non-finite floats, which come back as
+    None. Each `JointSpec`'s coordinates are the topology's `CoordinateSpec`s, looked up
+    by name.
+    """
+    from cornish_mtu.opensim.spec import (ConstraintSpec, CoordinateSpec, JointSpec,
+                                          OffsetSpec, TransformAxisSpec, _rebuild)
+
+    coordinates = [_rebuild(CoordinateSpec, c) for c in topology.get("coordinates", [])]
+    by_name = {c.name: c for c in coordinates}
+    joints = [JointSpec(name=j["name"], type=j["type"], parent_body=j["parent"],
+                        child_body=j["child"],
+                        parent_offset=_rebuild(OffsetSpec, j.get("parent_offset")),
+                        child_offset=_rebuild(OffsetSpec, j.get("child_offset")),
+                        coordinates=[by_name[name] for name in j["coordinates"]],
+                        spatial_transform=[_rebuild(TransformAxisSpec, a)
+                                           for a in j.get("spatial_transform", [])])
+              for j in topology.get("joints", [])]
+    constraints = [_rebuild(ConstraintSpec, c) for c in topology.get("constraints", [])]
+    return joints, coordinates, constraints
 
 
 def joint_subtrees(topology: dict) -> dict:
