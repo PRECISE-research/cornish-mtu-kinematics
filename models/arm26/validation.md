@@ -84,6 +84,25 @@ Vector error is |v̂ − v| in units of muscle tension. A resultant's angle is s
 | `r_humerus` | 6 | 3 | 0.107° | 0.0063 |
 | `r_ulna_radius_hand` | 6 | 6 | 0.062° | — |
 
+**Per (muscle, joint) crossing.** For each joint a muscle crosses, the net force its path applies to everything below the joint, per unit tension, in the joint's child frame: the joint's contact force is minus the sum, over the crossings on it, of muscle force times this vector. 9 crossings over 2 joints. 6 are a pair -- the muscle touches only the joint's child below it -- and repeat that pair's figure; 3 are learned, on a sub-network of their own per muscle group. 8 cross the joint once and are unit vectors; 1 cross it more than once -- into and out of a body the path passes through, or back over a wrap -- and are resultants.
+
+| crossings | n | angle median (p95) | vector error median (p95) |
+|---|---|---|---|
+| one segment across (unit) | 8 | 0.075° (1.221°) | — |
+| resultant | 1 | 0.583° (2.971°) | 0.0116 (0.0539) |
+
+| kind | crossings | of which unit | unit angle median (p95) | resultant error median (p95) |
+|---|---|---|---|---|
+| served by a pair | 6 | 6 | 0.062° (0.487°) | — (—) |
+| learned | 3 | 2 | 0.171° (3.053°) | 0.0116 (0.0539) |
+
+1 held-out targets OpenSim did not supply are excluded.
+
+| joint | crossings | learned | unit angle median | resultant error median |
+|---|---|---|---|---|
+| `r_shoulder` | 3 | 3 | 0.171° | 0.0116 |
+| `r_elbow` | 6 | 0 | 0.062° | — |
+
 ![line of action](validation/loa_error_hist.png)
 ![per-muscle mLOA error](validation/per_muscle_loa_error.png)
 

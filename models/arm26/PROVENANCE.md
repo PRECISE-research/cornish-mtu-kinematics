@@ -57,3 +57,31 @@ the stored ones to 4.2e-3 mm; diverged: 1 entry (`TRIlong`, whose ellipsoid wrap
 action to 8.0e-6.
 
 `TRIlong`'s path comes back to `base` at 26 poses, so that pair is a resultant.
+
+## Line of action per (muscle, joint) (1.4.0)
+
+The samples gained the line of action per (muscle, joint) crossing on 2026-10-13 -- for
+each joint a muscle crosses, the net force its path applies below the joint per unit
+tension, in the joint's child frame -- by rotating the stored pairs on the posed unscaled
+model, no path re-solved, with OpenSim `4.5.2`; then only the crossings were trained,
+beside a frozen copy of the 1.3.0 pair network, with the scaled segments it was sampled
+with:
+
+```bash
+cornish-mtu-sample models/arm26/arm26.osim --joints-only \
+    --samples models/arm26/samples.npz --jobs 4 \
+    --scaled-segments "base,r_humerus,r_ulna_radius_hand"
+cornish-mtu-add-model --osim models/arm26/arm26.osim --name arm26 \
+    --samples models/arm26/samples.npz --loa-joints-only \
+    --scaled-segments "base,r_humerus,r_ulna_radius_hand"
+```
+
+9 crossings over 2 joints (`r_shoulder` 3, `r_elbow` 6). 6 touch only the joint's child
+below it and are that pair; 3 are learned, 2 of them unit vectors. Resultants: learned,
+`TRIlong` across `r_shoulder`. Held to a full path solve on the scaled model (600
+learned-crossing values over 8 anthropometries): 1.0e-07 at worst. 18 learned entries are
+NaN, where a pair of the same muscle has no value. The pair outputs are `torch.equal` to
+1.3.0's on every sample, and the per-pair metrics, recomputed, equal the card's bit for
+bit. Held out, the learned unit crossings' median is 0.171 deg (p95 3.053), against the
+unit pairs' 0.089 deg. That is 1.9x, past the 1.5x at which giving the learned crossings
+more than one sub-network per group would be the next thing to measure.
