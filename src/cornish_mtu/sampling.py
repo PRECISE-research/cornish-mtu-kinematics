@@ -30,6 +30,7 @@ CLI (also installed as the `cornish-mtu-sample` console script):
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import sys
@@ -1152,6 +1153,29 @@ def _joints_draw(task) -> tuple:
     return rows, block
 
 
+@contextlib.contextmanager
+def _one_blas_thread_per_worker():
+    """Spawned workers inherit this environment: one BLAS thread each, for their lifetime.
+
+    `_joints_draw` is assembly (`Model.assemble`) and little else, and assembly is a
+    small dense solve, measured at 12.7 ms per pose on rajagopal2016 -- no faster on four
+    BLAS threads than on one. Left to its default, each worker's BLAS starts a thread per
+    core, and `--jobs 8` on a 32-core machine then ran at ~390% CPU per worker and finished
+    no task of 2,000 rows in 4.5 minutes, where one thread per worker takes ~28 s.
+    """
+    keys = ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS")
+    saved = {key: os.environ.get(key) for key in keys}
+    os.environ.update({key: "1" for key in keys})
+    try:
+        yield
+    finally:
+        for key, value in saved.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+
 def recompute_joints(model_path: str, data: dict, plan: "SamplingPlan | None" = None,
                      progress: bool = True, jobs: int = 1, chunk: int = 2000,
                      live_rows: int = 200) -> dict:
@@ -1205,7 +1229,7 @@ def recompute_joints(model_path: str, data: dict, plan: "SamplingPlan | None" = 
         import multiprocessing
 
         context = multiprocessing.get_context("spawn")
-        with context.Pool(jobs, maxtasksperchild=4) as pool:
+        with _one_blas_thread_per_worker(), context.Pool(jobs, maxtasksperchild=4) as pool:
             for done, (rows, block) in enumerate(pool.imap_unordered(_joints_draw, tasks), 1):
                 values[rows] = block
                 reporter.update(done)
