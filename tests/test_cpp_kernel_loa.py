@@ -3,7 +3,8 @@
 The sibling of test_cpp_kernel.py, for LineOfActionModel rather than Model: compiles
 cpp/check_loa.cpp against a bundle's exported .loa.cmtu, evaluates it on random poses,
 and compares every (muscle, body) pair against MtuModel.line_of_action_by_pair on the
-same poses.
+same poses -- and, for a format-3 file, every (muscle, joint) crossing against the
+network's own forward_joints.
 
 Verified by hand against real MSVC (C++20) before this file existed, since this
 machine's g++ cannot compile C++20 at all (see test_cpp_kernel.py's own module-level
@@ -103,14 +104,27 @@ def test_the_cpp_loa_kernel_reproduces_the_python_model(tmp_path, name, use_eige
     assert len(rows) == len(q), "the kernel did not emit one row per pose"
 
     unit = np.array(model.line_of_action_pair_unit)
+    n_pairs = model.n_line_of_action_pairs
+    crossings = getattr(model.loa_net, "crossings", None) or []
+    crossing_unit = np.array([c["unit"] for c in crossings], dtype=bool)
     worst = 0.0
     worst_norm_err = 0.0
     for row, qi, si in zip(rows, q, scales):
-        direction = row.reshape(model.n_line_of_action_pairs, 3)
+        assert row.size == (n_pairs + len(crossings)) * 3
+        direction = row[:n_pairs * 3].reshape(n_pairs, 3)
         reference = model.line_of_action_by_pair(qi, si)
         worst = max(worst, float(np.abs(direction - reference).max()))
         norms = np.linalg.norm(direction[unit], axis=-1)
         worst_norm_err = max(worst_norm_err, float(np.abs(norms - 1.0).max()))
+        if crossings:
+            across = row[n_pairs * 3:].reshape(len(crossings), 3)
+            with torch.no_grad():
+                expected = model.loa_net.forward_joints(
+                    torch.as_tensor(qi[None], dtype=torch.float32),
+                    torch.as_tensor(si[None], dtype=torch.float32))[0].numpy()
+            worst = max(worst, float(np.abs(across - expected).max()))
+            norms = np.linalg.norm(across[crossing_unit], axis=-1)
+            worst_norm_err = max(worst_norm_err, float(np.abs(norms - 1.0).max()))
 
     # float32 weights on both sides, different summation order: ~1e-6 is roundoff.
     assert worst < 1e-4, f"direction differs by {worst:.3e}"
@@ -171,3 +185,80 @@ def test_the_cpp_kernel_reads_a_per_pair_file(tmp_path, pair_loa_net, use_eigen)
     assert np.abs(kernel - reference).max() < 1e-5
     resultant = np.linalg.norm(kernel[:, 1], axis=-1)
     assert np.abs(resultant - 1.0).max() > 1e-2, "the resultant pair was normalised"
+
+
+# -- format 3: (muscle, joint) crossings ---------------------------------------------------
+
+
+@pytest.mark.parametrize("use_eigen", MODES)
+def test_the_cpp_kernel_reads_a_format_3_file(tmp_path, joint_loa_net, use_eigen):
+    """Pairs and crossings against `forward_all`: learned crossings from their own groups,
+    pair-served ones copied from the pair, only unit ones normalised."""
+    from cornish_mtu.cpp_export import write_loa_weights
+
+    net = joint_loa_net
+    weights = str(tmp_path / "joints.loa.cmtu")
+    write_loa_weights(net, weights)
+    exe = _build(tmp_path, use_eigen)
+
+    rng = np.random.default_rng(3)
+    q = rng.uniform(-0.5, 0.5, (10, 3))
+    scales = rng.uniform(0.9, 1.1, (10, 2))
+    rows = np.stack(_run(exe, weights, np.hstack([q, scales])))
+    assert rows.shape == (10, (net.n_pairs + net.n_crossings) * 3)
+    kernel = rows.reshape(10, -1, 3)
+    with torch.no_grad():
+        pairs, crossings = net.forward_all(torch.as_tensor(q, dtype=torch.float32),
+                                           torch.as_tensor(scales, dtype=torch.float32))
+    assert np.abs(kernel[:, :net.n_pairs] - pairs.numpy()).max() < 1e-5
+    assert np.abs(kernel[:, net.n_pairs:] - crossings.numpy()).max() < 1e-5
+    across = kernel[:, net.n_pairs:]
+    for c, crossing in enumerate(net.crossings):
+        if crossing["pair"] >= 0:
+            assert np.array_equal(across[:, c], kernel[:, crossing["pair"]])
+    assert np.abs(np.linalg.norm(across[:, 0], axis=-1) - 1.0).max() > 1e-2, (
+        "the resultant crossing was normalised")
+
+
+@pytest.mark.parametrize("use_eigen", MODES)
+def test_formats_2_and_3_give_the_same_pairs(tmp_path, joint_loa_net, use_eigen):
+    """Adding the crossings to the file changes no pair output, to the last printed digit."""
+    from cornish_mtu.cpp_export import write_loa_weights
+
+    v2, v3 = str(tmp_path / "v2.loa.cmtu"), str(tmp_path / "v3.loa.cmtu")
+    write_loa_weights(joint_loa_net, v2, joints=False)
+    write_loa_weights(joint_loa_net, v3)
+    exe = _build(tmp_path, use_eigen)
+    rng = np.random.default_rng(4)
+    poses = np.hstack([rng.uniform(-0.5, 0.5, (8, 3)), rng.uniform(0.9, 1.1, (8, 2))])
+    width = joint_loa_net.n_pairs * 3
+    for a, b in zip(_run(exe, v2, poses), _run(exe, v3, poses)):
+        assert a.size == width and np.array_equal(a, b[:width])
+
+
+def _crossing_table_offset(net) -> int:
+    """Byte offset of the format-3 crossing table: magic, 11 header ints, the pair table."""
+    return 8 + 4 * 11 + 4 * 2 * net.n_pairs
+
+
+@pytest.mark.parametrize("field, value", [
+    pytest.param(1, 5, id="joint index past the joint count"),
+    pytest.param(3, 5, id="served by another muscle's pair"),
+])
+def test_a_bad_crossing_table_is_rejected(tmp_path, joint_loa_net, field, value):
+    """A crossing table naming a joint the model does not have, or a pair of another
+    muscle, must refuse to load -- not evaluate another muscle's vector."""
+    import struct
+
+    from cornish_mtu.cpp_export import write_loa_weights
+
+    weights = tmp_path / "bad.loa.cmtu"
+    write_loa_weights(joint_loa_net, str(weights))
+    blob = bytearray(weights.read_bytes())
+    offset = _crossing_table_offset(joint_loa_net) + 4 * field * joint_loa_net.n_crossings
+    struct.pack_into("<i", blob, offset, value)       # crossing 0: m0 across j0
+    weights.write_bytes(bytes(blob))
+
+    exe = _build(tmp_path, use_eigen=False)
+    result = subprocess.run([exe, str(weights)], input="", capture_output=True, text=True)
+    assert result.returncode != 0 and "cornish_mtu" in result.stderr

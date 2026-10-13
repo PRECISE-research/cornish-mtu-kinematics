@@ -2,14 +2,16 @@
 // results.
 //
 // The sibling harness to check.cpp: tests/test_cpp_kernel_loa.py feeds it poses and
-// compares the output against MtuModel.line_of_action_by_pair, the same conformance check
-// check.cpp does for length and moment arm. Kept as its own binary rather than a mode of
+// compares the output against MtuModel.line_of_action_by_pair (and, for a format-3 file,
+// MtuModel.line_of_action_by_joint), the same conformance check check.cpp does for length
+// and moment arm. Kept as its own binary rather than a mode of
 // check.cpp because it reads a different file against a different model class
 // (LineOfActionModel, not Model) -- see cornish_mtu.hpp's own comment on why the two
 // networks are not one class.
 //
 //   g++ -O3 -march=native -I <eigen> -I cpp cpp/check_loa.cpp -o check_loa
-//   ./check_loa model.loa.cmtu   < poses.txt      # one line per pose -> pairs x 3
+//   ./check_loa model.loa.cmtu   < poses.txt      # one line per pose -> pairs x 3,
+//                                                  #   then crossings x 3 (format 3)
 
 #include <cstdio>
 #include <iostream>
@@ -38,6 +40,7 @@ int main(int argc, char** argv) {
         model.evaluate(q, s);
 
         for (const float value : model.line_of_action()) std::printf("%.9g ", value);
+        for (const float value : model.line_of_action_by_joint()) std::printf("%.9g ", value);
         std::printf("\n");
     }
     return 0;

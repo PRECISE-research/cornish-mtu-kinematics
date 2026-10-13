@@ -37,6 +37,11 @@
 //     cornish_mtu::LineOfActionModel loa{"rajagopal2016.loa.cmtu"};
 //     loa.evaluate(q);
 //     std::span<const float> pull = loa.line_of_action();  // row-major, pairs x 3
+//     std::span<const float> across = loa.line_of_action_by_joint();  // crossings x 3
+//
+// `line_of_action_by_joint` (format 3) gives, for each (muscle, joint) crossing, the net
+// force the muscle's path applies to everything below the joint, in the joint's child
+// frame: a joint's contact force is minus the sum of each crossing muscle's force times it.
 //
 // Requires C++20 for std::span. Eigen is used when available and is worth ~2.5x plus a
 // tighter p99; define CORNISH_MTU_NO_EIGEN to build with no dependencies:
@@ -125,7 +130,9 @@ struct Group {
 /// for this evaluator to backpropagate through.
 struct LoaGroup {
     std::vector<std::int32_t> coordinates;
-    std::vector<std::int32_t> outputs;  ///< pair indices (one per muscle in format 1)
+    /// Output indices: pairs (one per muscle in format 1), and in format 3 learned
+    /// crossings at n_pairs + c.
+    std::vector<std::int32_t> outputs;
     std::vector<std::uint8_t> unit;     ///< per output: L2-normalise it
     std::vector<float> input_mean, input_std;
     std::vector<std::vector<float>> weights, biases;
@@ -446,10 +453,18 @@ class Model {
 /// path entering and leaving it, whose magnitude is generally not 1. A format-1 file is
 /// the per-muscle network: one unit pair per muscle, pair i being muscle i.
 ///
+/// A format-3 file adds one 3-vector per (muscle, joint) crossing
+/// (`line_of_action_by_joint`): the net force the muscle's path applies to everything
+/// below the joint, in the joint's child frame. A crossing whose muscle touches only that
+/// child below the joint is that pair (`joint_crossing_pair`) and is copied from it; the
+/// rest are evaluated by groups of their own, whose outputs follow the pairs.
+///
 /// This header carries no naming: which body each pair is on is not a per-pose quantity,
 /// so it does not live in the weights file at all. Read it from the bundle's `card.json`
 /// -- `line_of_action_pairs`, positional with this class's pair order, or for a format-1
-/// file `line_of_action_frame`, positional with `muscle_names`.
+/// file `line_of_action_frame`, positional with `muscle_names`; `joint_crossings`,
+/// positional with the crossings, and `topology.joints`, which `joint_crossing_joint`
+/// indexes.
 class LineOfActionModel {
   public:
     explicit LineOfActionModel(std::string_view path) { load(std::string{path}); }
@@ -458,6 +473,12 @@ class LineOfActionModel {
     [[nodiscard]] std::size_t muscle_count() const noexcept { return n_muscles_; }
     [[nodiscard]] std::size_t scale_count() const noexcept { return n_scales_; }
     [[nodiscard]] std::size_t pair_count() const noexcept { return pair_muscle_.size(); }
+    /// The model's joint count (`topology.joints` in the card); 0 before format 3.
+    [[nodiscard]] std::size_t joint_count() const noexcept { return n_joints_; }
+    /// (muscle, joint) crossings; 0 before format 3.
+    [[nodiscard]] std::size_t joint_crossing_count() const noexcept {
+        return crossing_muscle_.size();
+    }
     [[nodiscard]] std::size_t width() const noexcept { return width_; }
     [[nodiscard]] std::size_t depth() const noexcept { return depth_; }
     [[nodiscard]] int format_version() const noexcept { return version_; }
@@ -476,12 +497,42 @@ class LineOfActionModel {
         return pair_unit_[pair] != 0;
     }
 
+    /// The muscle (index into `muscle_names`) crossing `crossing` belongs to.
+    [[nodiscard]] std::size_t joint_crossing_muscle(std::size_t crossing) const {
+        check_crossing(crossing);
+        return static_cast<std::size_t>(crossing_muscle_[crossing]);
+    }
+
+    /// The joint crossing `crossing` is across, an index into the card's `topology.joints`.
+    [[nodiscard]] std::size_t joint_crossing_joint(std::size_t crossing) const {
+        check_crossing(crossing);
+        return static_cast<std::size_t>(crossing_joint_[crossing]);
+    }
+
+    /// Whether crossing `crossing` is a unit vector: one path segment across the joint.
+    [[nodiscard]] bool joint_crossing_is_unit(std::size_t crossing) const {
+        check_crossing(crossing);
+        return crossing_unit_[crossing] != 0;
+    }
+
+    /// The pair whose vector crossing `crossing` is, or -1 when it is learned.
+    [[nodiscard]] std::int32_t joint_crossing_pair(std::size_t crossing) const {
+        check_crossing(crossing);
+        return crossing_pair_[crossing];
+    }
+
     /// One 3-vector per pair, row-major (pair, xyz), in the card's `line_of_action_pairs`
     /// order. A pair no kept group serves is exactly zero -- there is no value to report
     /// for it, the same "no lookalike value" rule `Model::moment_arm` follows for a pair
     /// a muscle does not span.
     [[nodiscard]] std::span<const float> line_of_action() const noexcept {
-        return directions_;
+        return {directions_.data(), pair_count() * 3};
+    }
+
+    /// One 3-vector per (muscle, joint) crossing, row-major (crossing, xyz), in the card's
+    /// `joint_crossings` order and in the joint's child frame. Empty before format 3.
+    [[nodiscard]] std::span<const float> line_of_action_by_joint() const noexcept {
+        return {directions_.data() + pair_count() * 3, joint_crossing_count() * 3};
     }
 
     /// Evaluate one pose. `scales` may be empty, meaning an unscaled model.
@@ -499,16 +550,32 @@ class LineOfActionModel {
 
         std::fill(directions_.begin(), directions_.end(), 0.0f);
         for (detail::LoaGroup& group : groups_) evaluate_group(group, q, scales);
+        // A crossing a pair serves IS that pair, already normalised if it is unit.
+        const std::size_t n_pairs = pair_count();
+        for (std::size_t c = 0; c < crossing_pair_.size(); ++c) {
+            if (crossing_pair_[c] < 0) continue;
+            const auto pair = static_cast<std::size_t>(crossing_pair_[c]);
+            for (std::size_t a = 0; a < 3; ++a)
+                directions_[(n_pairs + c) * 3 + a] = directions_[pair * 3 + a];
+        }
     }
 
   private:
     std::size_t n_coordinates_ = 0, n_muscles_ = 0, n_scales_ = 0, width_ = 0, depth_ = 0;
+    std::size_t n_joints_ = 0;
     int version_ = 0;
     Activation activation_ = Activation::silu;
     std::vector<detail::LoaGroup> groups_;
     std::vector<std::int32_t> pair_muscle_;
     std::vector<std::uint8_t> pair_unit_;
-    std::vector<float> directions_;
+    std::vector<std::int32_t> crossing_muscle_, crossing_joint_, crossing_pair_;
+    std::vector<std::uint8_t> crossing_unit_;
+    std::vector<float> directions_;  ///< (n_pairs + n_crossings) x 3: pairs, then crossings
+
+    void check_crossing(std::size_t crossing) const {
+        if (crossing >= joint_crossing_count())
+            throw std::out_of_range("cornish_mtu: joint crossing index out of range");
+    }
 
     void load(const std::string& path) {
         detail::Reader reader{path};
@@ -517,7 +584,7 @@ class LineOfActionModel {
         if (std::memcmp(magic.data(), "CMLOAW\0\0", magic.size()) != 0)
             throw std::runtime_error("cornish_mtu: " + path + " is not a .loa.cmtu file");
         version_ = reader.i32();
-        if (version_ != 1 && version_ != 2)
+        if (version_ != 1 && version_ != 2 && version_ != 3)
             throw std::runtime_error("cornish_mtu: unsupported line-of-action format "
                                      "version " + std::to_string(version_));
 
@@ -525,13 +592,18 @@ class LineOfActionModel {
         n_muscles_ = static_cast<std::size_t>(reader.i32());
         n_scales_ = static_cast<std::size_t>(reader.i32());
         const auto n_pairs =
-            version_ == 2 ? static_cast<std::size_t>(reader.i32()) : n_muscles_;
+            version_ >= 2 ? static_cast<std::size_t>(reader.i32()) : n_muscles_;
+        std::size_t n_crossings = 0;
+        if (version_ == 3) {
+            n_joints_ = static_cast<std::size_t>(reader.i32());
+            n_crossings = static_cast<std::size_t>(reader.i32());
+        }
         const auto n_groups = static_cast<std::size_t>(reader.i32());
         activation_ = static_cast<Activation>(reader.i32());
         width_ = static_cast<std::size_t>(reader.i32());
         depth_ = static_cast<std::size_t>(reader.i32());
 
-        if (version_ == 2) {
+        if (version_ >= 2) {
             pair_muscle_ = reader.i32s(n_pairs);
             const std::vector<std::int32_t> unit = reader.i32s(n_pairs);
             pair_unit_.assign(unit.begin(), unit.end());
@@ -547,6 +619,7 @@ class LineOfActionModel {
             if (muscle < 0 || static_cast<std::size_t>(muscle) >= n_muscles_)
                 throw std::runtime_error("cornish_mtu: " + path +
                                          " names a muscle outside its own muscle count");
+        read_crossings(reader, path, n_crossings, n_pairs);
 
         groups_.resize(n_groups);
         for (detail::LoaGroup& group : groups_) {
@@ -558,11 +631,22 @@ class LineOfActionModel {
             group.outputs = reader.i32s(group.output_count);
             group.unit.resize(group.output_count);
             for (std::size_t r = 0; r < group.output_count; ++r) {
-                const std::int32_t pair = group.outputs[r];
-                if (pair < 0 || static_cast<std::size_t>(pair) >= n_pairs)
+                const std::int32_t output = group.outputs[r];
+                if (output < 0 || static_cast<std::size_t>(output) >= n_pairs + n_crossings)
                     throw std::runtime_error("cornish_mtu: " + path +
-                                             " names an output outside its own pair count");
-                group.unit[r] = pair_unit_[static_cast<std::size_t>(pair)];
+                                             " names an output outside its own pair and "
+                                             "crossing count");
+                const auto index = static_cast<std::size_t>(output);
+                if (index < n_pairs) {
+                    group.unit[r] = pair_unit_[index];
+                    continue;
+                }
+                // A group serves only a learned crossing: one a pair serves is copied.
+                if (crossing_pair_[index - n_pairs] >= 0)
+                    throw std::runtime_error("cornish_mtu: " + path +
+                                             " evaluates a crossing its pair already "
+                                             "serves");
+                group.unit[r] = crossing_unit_[index - n_pairs];
             }
             group.input_mean = reader.f32s(group.inputs);
             group.input_std = reader.f32s(group.inputs);
@@ -586,7 +670,36 @@ class LineOfActionModel {
                                      " has trailing data; writer and reader disagree "
                                      "on the layout");
 
-        directions_.assign(n_pairs * 3, 0.0f);
+        directions_.assign((n_pairs + n_crossings) * 3, 0.0f);
+    }
+
+    /// The format-3 crossing table, every index checked: a bad one would otherwise read
+    /// another muscle's pair, or past the end of the outputs.
+    void read_crossings(detail::Reader& reader, const std::string& path,
+                        std::size_t n_crossings, std::size_t n_pairs) {
+        crossing_muscle_ = reader.i32s(n_crossings);
+        crossing_joint_ = reader.i32s(n_crossings);
+        const std::vector<std::int32_t> unit = reader.i32s(n_crossings);
+        crossing_unit_.assign(unit.begin(), unit.end());
+        crossing_pair_ = reader.i32s(n_crossings);
+        for (std::size_t c = 0; c < n_crossings; ++c) {
+            const std::int32_t muscle = crossing_muscle_[c];
+            if (muscle < 0 || static_cast<std::size_t>(muscle) >= n_muscles_)
+                throw std::runtime_error("cornish_mtu: " + path +
+                                         " has a crossing outside its own muscle count");
+            const std::int32_t joint = crossing_joint_[c];
+            if (joint < 0 || static_cast<std::size_t>(joint) >= n_joints_)
+                throw std::runtime_error("cornish_mtu: " + path +
+                                         " has a crossing outside its own joint count");
+            const std::int32_t pair = crossing_pair_[c];
+            if (pair < -1 || (pair >= 0 && static_cast<std::size_t>(pair) >= n_pairs))
+                throw std::runtime_error("cornish_mtu: " + path +
+                                         " has a crossing served by a pair outside its "
+                                         "own pair count");
+            if (pair >= 0 && pair_muscle_[static_cast<std::size_t>(pair)] != muscle)
+                throw std::runtime_error("cornish_mtu: " + path +
+                                         " has a crossing served by another muscle's pair");
+        }
     }
 
     void gather_inputs(detail::LoaGroup& g, std::span<const float> q,
