@@ -162,6 +162,71 @@ def line_of_action_pair_metrics(pred: np.ndarray, true: np.ndarray, pairs, unit)
     return out
 
 
+def line_of_action_joint_metrics(pred: np.ndarray, true: np.ndarray, crossings, unit,
+                                 pair) -> dict:
+    """Held-out accuracy per (muscle, joint) crossing: overall, by kind, and per joint.
+
+    Scored as the pairs are (`line_of_action_pair_metrics`): unit crossings -- one path
+    segment across the joint -- by angle, resultants by vector error in units of tension
+    and by angle where they are large enough. A crossing a pair serves (`pair` >= 0) is
+    that pair's output and repeats its error; the learned ones are what the joint
+    sub-networks add, so `loa_joint_by_kind` separates the two.
+    """
+    unit = np.asarray(unit, dtype=bool)
+    learned = np.asarray(pair) < 0
+    angle, vector = _pair_errors(pred, true, unit)
+    resultant = ~unit
+    out = {
+        "loa_joint_crossings": int(len(unit)),
+        "loa_joint_unit_crossings": int(unit.sum()),
+        "loa_joint_learned": int(learned.sum()),
+        "loa_joint_n_nan": int(np.count_nonzero(~np.isfinite(true).all(-1))),
+    }
+    out["loa_joint_unit_median_deg"], out["loa_joint_unit_p95_deg"] = \
+        _nan_stats(angle[:, unit])
+    if resultant.any():
+        out["loa_joint_resultant_median_error"], out["loa_joint_resultant_p95_error"] = \
+            _nan_stats(vector[:, resultant])
+        out["loa_joint_resultant_median_deg"], out["loa_joint_resultant_p95_deg"] = \
+            _nan_stats(angle[:, resultant])
+
+    def summary(on) -> dict:
+        row = {"crossings": int(on.sum()), "unit_crossings": int((on & unit).sum())}
+        row["unit_median_deg"], row["unit_p95_deg"] = _nan_stats(angle[:, on & unit])
+        row["resultant_median_error"], row["resultant_p95_error"] = \
+            _nan_stats(vector[:, on & resultant])
+        return row
+
+    out["loa_joint_by_kind"] = [{"kind": "served by a pair", **summary(~learned)},
+                                {"kind": "learned", **summary(learned)}]
+    joints = list(dict.fromkeys(j for _m, j in crossings))
+    out["loa_per_joint"] = [
+        {"joint": joint, "learned": int((learned & on).sum()), **summary(on)}
+        for joint, on in ((joint, np.array([j == joint for _m, j in crossings]))
+                          for joint in joints)]
+    return out
+
+
+def _true_joints(data: dict, crossings, rows) -> np.ndarray:
+    """The dataset's per-crossing targets at `rows`, reordered to the model's crossings."""
+    index = {tuple(c): k for k, c in enumerate(data["joint_crossings"])}
+    missing = [c for c in crossings if tuple(c) not in index]
+    if missing:
+        raise ValueError(f"the dataset has no samples for crossings {missing[:5]}")
+    return data["line_of_action_by_joint"][rows][:, [index[tuple(c)] for c in crossings]]
+
+
+def _joint_metrics(model, data: dict, q, scales, rows) -> dict:
+    """`line_of_action_joint_metrics` for a model with crossings; empty otherwise."""
+    if not model.has_line_of_action_by_joint:
+        return {}
+    crossings = list(model.joint_crossings)
+    return line_of_action_joint_metrics(
+        model.line_of_action_by_joint(q, scales), _true_joints(data, crossings, rows),
+        crossings, model.joint_crossing_unit,
+        [c["pair"] for c in model.loa_net.crossings])
+
+
 def _mfe_row(label, absolute, percent, scale, unit, reference) -> str:
     """One `| quantity | MFE (IQR) | %MFE (IQR) | reference |` row."""
     med, lo, hi = absolute
@@ -275,6 +340,7 @@ def line_of_action_error(name: str, limit: int | None = None) -> dict:
         **line_of_action_pair_metrics(model.line_of_action_by_pair(q, scales),
                                       _true_pairs(data, pairs, val), pairs,
                                       model.line_of_action_pair_unit),
+        **_joint_metrics(model, data, q, scales, val),
     }
 
 
@@ -336,6 +402,7 @@ def generate_report(name: str, out_dir: str | None = None, max_scatter: int = 60
     metrics.update(line_of_action_pair_metrics(
         model.line_of_action_by_pair(q, scales), _true_pairs(data, pairs, val), pairs,
         model.line_of_action_pair_unit))
+    metrics.update(_joint_metrics(model, data, q, scales, val))
 
     rng = np.random.default_rng(seed)
 
@@ -874,6 +941,73 @@ def _pair_section(metrics: dict, n_muscles: int) -> list:
     return lines
 
 
+def _joint_section(metrics: dict) -> list:
+    """The per-(muscle, joint) part of the line-of-action section, or nothing for a
+    network without crossings."""
+    n = metrics.get("loa_joint_crossings", 0)
+    if not n:
+        return []
+
+    def deg(value):
+        return "—" if not np.isfinite(value) else f"{value:.3f}°"
+
+    def vec(value):
+        return "—" if not np.isfinite(value) else f"{value:.4f}"
+
+    n_unit, n_learned = metrics["loa_joint_unit_crossings"], metrics["loa_joint_learned"]
+    per_joint = metrics.get("loa_per_joint", [])
+    lines = [
+        f"**Per (muscle, joint) crossing.** For each joint a muscle crosses, the net force "
+        f"its path applies to everything below the joint, per unit tension, in the "
+        f"joint's child frame: the joint's contact force is minus the sum, over the "
+        f"crossings on it, of muscle force times this vector. {n} crossings over "
+        f"{len(per_joint)} joints. {n - n_learned} are a pair -- the muscle touches only "
+        f"the joint's child below it -- and repeat that pair's figure; {n_learned} are "
+        f"learned, on a sub-network of their own per muscle group. {n_unit} cross the "
+        f"joint once and are unit vectors; {n - n_unit} cross it more than once -- into "
+        f"and out of a body the path passes through, or back over a wrap -- and are "
+        f"resultants.",
+        "",
+        "| crossings | n | angle median (p95) | vector error median (p95) |",
+        "|---|---|---|---|",
+        f"| one segment across (unit) | {n_unit} "
+        f"| {deg(metrics['loa_joint_unit_median_deg'])} "
+        f"({deg(metrics['loa_joint_unit_p95_deg'])}) | — |",
+    ]
+    if n > n_unit:
+        lines.append(
+            f"| resultant | {n - n_unit} "
+            f"| {deg(metrics['loa_joint_resultant_median_deg'])} "
+            f"({deg(metrics['loa_joint_resultant_p95_deg'])}) "
+            f"| {vec(metrics['loa_joint_resultant_median_error'])} "
+            f"({vec(metrics['loa_joint_resultant_p95_error'])}) |")
+    lines += [
+        "",
+        "| kind | crossings | of which unit | unit angle median (p95) "
+        "| resultant error median (p95) |",
+        "|---|---|---|---|---|",
+    ]
+    for row in metrics.get("loa_joint_by_kind", []):
+        lines.append(f"| {row['kind']} | {row['crossings']} | {row['unit_crossings']} "
+                     f"| {deg(row['unit_median_deg'])} ({deg(row['unit_p95_deg'])}) "
+                     f"| {vec(row['resultant_median_error'])} "
+                     f"({vec(row['resultant_p95_error'])}) |")
+    lines += [
+        "",
+        f"{metrics['loa_joint_n_nan']:,} held-out targets OpenSim did not supply are "
+        f"excluded.",
+        "",
+        "| joint | crossings | learned | unit angle median | resultant error median |",
+        "|---|---|---|---|---|",
+    ]
+    for row in per_joint:
+        lines.append(f"| `{row['joint']}` | {row['crossings']} | {row['learned']} "
+                     f"| {deg(row['unit_median_deg'])} "
+                     f"| {vec(row['resultant_median_error'])} |")
+    lines.append("")
+    return lines
+
+
 def _write_markdown(name, card, metrics, out_dir, model, live_done, live_note,
                     sampling) -> str:
     if sampling["scale_range"] is None:
@@ -1005,6 +1139,7 @@ def _write_markdown(name, card, metrics, out_dir, model, live_done, live_note,
         "This is each muscle's pull on the body its path ends on.",
         "",
         *_pair_section(metrics, model.n_muscles),
+        *_joint_section(metrics),
         "![line of action](validation/loa_error_hist.png)",
         "![per-muscle mLOA error](validation/per_muscle_loa_error.png)",
         "",

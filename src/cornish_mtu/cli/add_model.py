@@ -3,12 +3,17 @@
 Runs the whole pipeline and writes a self-contained bundle under `models/<name>/`:
 
     build_plan -> sample (OpenSim) -> derive_groups -> train_grouped -> evaluate
-              -> train_loa_grouped (per (muscle, body) pair)
+              -> train_loa_grouped (per (muscle, body) pair, and (muscle, joint) crossing)
               -> save surrogate.pt + loa.pt + samples.npz + card.json -> validation.md
 
 Needs OpenSim (for sampling) and is the intended way to add e.g. Gait2392 later.
 
     cornish-mtu-add-model --osim path/to/Gait2392.osim --name gait2392
+
+    # an existing bundle whose samples gained crossings (cornish-mtu-sample --joints-only):
+    # train only the crossings, on a frozen copy of its line-of-action pairs
+    cornish-mtu-add-model --osim path/to/Rajagopal2016.osim --name rajagopal2016 \\
+        --samples models/rajagopal2016/samples.npz --loa-joints-only
 """
 
 from __future__ import annotations
@@ -81,7 +86,8 @@ def _line_of_action_metrics(loa_net, data: dict, rows, frame: list) -> dict:
     """
     import torch
 
-    from cornish_mtu.validation import (_angular_error_deg, _median_iqr,
+    from cornish_mtu.validation import (_angular_error_deg, _median_iqr, _true_joints,
+                                        line_of_action_joint_metrics,
                                         line_of_action_pair_metrics)
 
     net = loa_net.cpu().eval()
@@ -90,6 +96,7 @@ def _line_of_action_metrics(loa_net, data: dict, rows, frame: list) -> dict:
     with torch.no_grad():
         pred = torch.cat([net(q[i:i + 8192], s[i:i + 8192])
                           for i in range(0, len(rows), 8192)]).numpy()
+    crossings = list(getattr(net, "crossings", None) or [])
     pairs = net.line_of_action_pairs
     if net.pairs is None:
         true = data["line_of_action"][rows]
@@ -105,9 +112,42 @@ def _line_of_action_metrics(loa_net, data: dict, rows, frame: list) -> dict:
     pair_metrics = line_of_action_pair_metrics(pred, true, pairs, net.unit)
     pair_metrics.pop("loa_per_body")
     metrics.update(pair_metrics)
+    if crossings:
+        with torch.no_grad():
+            pred_joints = torch.cat([net.forward_joints(q[i:i + 8192], s[i:i + 8192])
+                                     for i in range(0, len(rows), 8192)]).numpy()
+        names = [(c["muscle"], c["joint"]) for c in crossings]
+        joint_metrics = line_of_action_joint_metrics(
+            pred_joints, _true_joints(data, names, rows), names,
+            [c["unit"] for c in crossings], [c["pair"] for c in crossings])
+        _report_learned_crossings(joint_metrics, metrics)
+        joint_metrics.pop("loa_joint_by_kind")
+        joint_metrics.pop("loa_per_joint")
+        metrics.update(joint_metrics)
     # A statistic with nothing to summarise is NaN; a card states only real figures.
     return {k: v for k, v in metrics.items()
             if not (isinstance(v, float) and not np.isfinite(v))}
+
+
+#: How much worse than the unit pairs the learned unit crossings may be before it is worth
+#: saying: past this, giving them a sub-network of their own per kind (a part 4, as the
+#: pairs' parts are split) is the next thing to measure.
+LEARNED_CROSSING_RATIO = 1.5
+
+
+def _report_learned_crossings(joint_metrics: dict, metrics: dict) -> None:
+    """Print how the learned crossings did against the pairs, flagging a wide gap."""
+    learned = next(row for row in joint_metrics["loa_joint_by_kind"]
+                   if row["kind"] == "learned")
+    unit_pairs = metrics.get("loa_unit_median_deg", float("nan"))
+    print(f"  learned crossings: {learned['crossings']} ({learned['unit_crossings']} unit), "
+          f"unit median {learned['unit_median_deg']:.4f} deg (p95 "
+          f"{learned['unit_p95_deg']:.4f}) against the unit pairs' {unit_pairs:.4f} deg")
+    if np.isfinite(learned["unit_median_deg"]) and \
+            learned["unit_median_deg"] > LEARNED_CROSSING_RATIO * unit_pairs:
+        print(f"  NOTE: the learned unit crossings' median is "
+              f"{learned['unit_median_deg'] / unit_pairs:.2f}x the unit pairs' "
+              f"(> {LEARNED_CROSSING_RATIO}x)")
 
 
 #: The network label the card records for the line of action.
@@ -157,6 +197,14 @@ def main() -> None:
                     help="retrofit an EXISTING bundle: keep its surrogate.pt (length + moment "
                          "arm), (re)train ONLY the line-of-action network -> loa.pt, and refresh "
                          "the card + validation report. Requires --samples.")
+    ap.add_argument("--loa-joints-only", action="store_true",
+                    help="retrofit an EXISTING bundle whose samples carry (muscle, joint) "
+                         "crossings (cornish-mtu-sample --joints-only): copy its loa.pt's "
+                         "pair sub-networks, frozen, and train ONLY the crossings' with that "
+                         "network's own training config; then refresh the card's crossings, "
+                         "topology, metrics and samples checksum, and the validation report. "
+                         "The pair outputs and metrics must come out unchanged. Requires "
+                         "--samples.")
     args = ap.parse_args()
 
     # OpenSim-backed imports deferred so --help stays engine-free.
@@ -228,6 +276,11 @@ def main() -> None:
     cfg = SurrogateConfig(hidden_layers=args.layers, hidden_width=args.width,
                           activation=args.activation, batch_size=args.batch_size,
                           epochs=args.epochs, seed=args.seed)
+
+    # -- retrofit an existing bundle with its (muscle, joint) crossings -------
+    if args.loa_joints_only:
+        _train_joints_only(args, bundle, data, spec, samples_path)
+        return
 
     # -- retrofit an existing bundle with just the line-of-action network ----
     if args.loa_only:
@@ -318,6 +371,116 @@ def main() -> None:
     print("writing validation report...")
     generate_report(args.name)
     print(f"done: {bundle}")
+
+
+#: How far a recomputed per-pair metric may sit from the card's and still be the same
+#: network: see `_train_joints_only`.
+PAIR_METRIC_RTOL = 1e-5
+
+
+def _metric_difference(before: dict, after: dict) -> float:
+    """Largest relative difference between two metric dicts; inf if their keys differ."""
+    if set(before) != set(after):
+        return float("inf")
+    worst = 0.0
+    for key in before:
+        a, b = np.atleast_1d(before[key]).astype(float), np.atleast_1d(after[key]).astype(float)
+        if a.shape != b.shape:
+            return float("inf")
+        scale = np.maximum(np.abs(a), np.abs(b))
+        relative = np.where(scale > 0, np.abs(a - b) / np.where(scale > 0, scale, 1.0), 0.0)
+        worst = max(worst, float(relative.max()) if relative.size else 0.0)
+    return worst
+
+
+def _train_joints_only(args, bundle: str, data: dict, spec, samples_path: str) -> None:
+    """`--loa-joints-only`: the crossings on a frozen copy of the bundle's pair network.
+
+    Groups come from the shipped surrogate and every pair sub-network from the shipped
+    `loa.pt`, so nothing a 1.3.0 consumer reads can move: the pair outputs are checked
+    `torch.equal` to the base's on the held-out rows, and the per-pair card metrics,
+    recomputed, must equal the ones the card already states -- which it keeps.
+
+    "Equal" up to `PAIR_METRIC_RTOL`, not bit for bit, and only because of the CPU: the
+    same weights on the same rows give float32 predictions whose last bits depend on how
+    many threads the matrix products are split over. Measured on rajagopal2016, the
+    recomputed metrics are bit-identical to the card at 4 threads and differ by up to
+    2e-6 relative at 1 or 32; a changed pair network moves them by orders of magnitude
+    more.
+    """
+    import json
+
+    import torch
+
+    from cornish_mtu.card import ModelCard
+    from cornish_mtu.sampling import _check_crossing_coordinates, _coupled_coordinates
+    from cornish_mtu.surrogate import (dataset_crossings, load, load_loa, save_loa,
+                                       train_loa_grouped)
+    from cornish_mtu.topology import topology_from_spec
+    from cornish_mtu.validation import generate_report
+
+    paths = {name: os.path.join(bundle, name)
+             for name in ("surrogate.pt", "card.json", "loa.pt")}
+    if not all(os.path.exists(path) for path in paths.values()):
+        raise SystemExit("--loa-joints-only needs an existing bundle "
+                         "(surrogate.pt + card.json + loa.pt)")
+    if not _has_crossings(data):
+        raise SystemExit("the samples carry no (muscle, joint) crossings; add them with "
+                         "`cornish-mtu-sample <osim> --joints-only --samples <samples>`")
+    primary = load(paths["surrogate.pt"])
+    if list(primary.coordinate_names) != list(data["coordinate_names"]):
+        raise SystemExit("the plan's coordinates differ from the bundle's surrogate")
+    groups = [(list(c), list(m)) for c, m in primary.groups]
+    spans = {muscle: list(coords) for coords, muscles in groups for muscle in muscles}
+    crossings, _joints = dataset_crossings(data)
+    _check_crossing_coordinates(crossings, data["topology"], spans,
+                                list(data["coordinate_names"]), _coupled_coordinates(spec))
+
+    base = load_loa(paths["loa.pt"])
+    print(f"training the (muscle, joint) crossings beside a frozen copy of "
+          f"{paths['loa.pt']} ({base.config.hidden_layers}x{base.config.hidden_width} "
+          f"{base.config.activation}, {base.config.epochs} epochs)...")
+    loa_net, _history, split = train_loa_grouped(data, groups, base.config,
+                                                 device=args.device, joints=True, base=base)
+    loa_net = loa_net.cpu().eval()
+    rows = split["validation"].numpy()
+    q = torch.tensor(data["coordinates"][rows], dtype=torch.float32)
+    s = torch.tensor(data["scale_factors"][rows], dtype=torch.float32)
+    with torch.no_grad():
+        if not torch.equal(loa_net(q, s), base(q, s)):
+            raise RuntimeError("the pair outputs moved: the frozen copy is not the base")
+
+    card = ModelCard.from_json(paths["card.json"])
+    topology = topology_from_spec(spec)
+    if loa_net.joint_names != [j["name"] for j in topology["joints"]]:
+        raise RuntimeError("the samples' joints are not the model's, in its order")
+    frame = _line_of_action_frame(data, card.muscle_names)
+    # Through JSON, as the card stores them: an IQR is a tuple here and a list there.
+    metrics = json.loads(json.dumps(_line_of_action_metrics(loa_net, data, rows, frame)))
+    before = {k: v for k, v in card.metrics.items()
+              if k.startswith("loa_") and not k.startswith("loa_joint")}
+    after = {k: v for k, v in metrics.items() if not k.startswith("loa_joint")}
+    worst = _metric_difference(before, after)
+    if worst > PAIR_METRIC_RTOL:
+        raise RuntimeError(f"the per-pair line-of-action metrics changed (relative "
+                           f"difference {worst:.2e}): the frozen copy is not the base")
+    print(f"  per-pair metrics recomputed: {len(after)} of them, equal to the card's "
+          + ("bit for bit" if worst == 0.0 else f"to {worst:.1e} relative (CPU threading)"))
+    save_loa(loa_net, paths["loa.pt"], data)
+
+    card.metrics = {k: v for k, v in card.metrics.items() if not k.startswith("loa_joint")}
+    card.metrics.update({k: v for k, v in metrics.items() if k.startswith("loa_joint")})
+    card.loa = {**card.loa, "trained": True, "network": LOA_NETWORK_JOINTS,
+                "joints": {"trained": "the joint sub-networks only; the pair sub-networks "
+                                      "are the previous loa.pt's, frozen",
+                           "training": {**base.config.__dict__}}}
+    card.joint_crossings = _joint_crossings(loa_net)
+    card.topology = topology
+    card.samples["sha256"] = _sha256(samples_path)
+    card.to_json(paths["card.json"])
+    print("writing validation report...")
+    generate_report(args.name)
+    print(f"done (loa-joints-only): {bundle}")
 
 
 if __name__ == "__main__":
