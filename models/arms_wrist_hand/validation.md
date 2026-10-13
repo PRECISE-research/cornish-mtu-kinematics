@@ -116,6 +116,48 @@ Vector error is |v̂ − v| in units of muscle tension. A resultant's angle is s
 | `trapezium` | 5 | 0 | — | 0.0007 |
 | `ulna` | 10 | 8 | 0.004° | 0.0010 |
 
+**Per (muscle, joint) crossing.** For each joint a muscle crosses, the net force its path applies to everything below the joint, per unit tension, in the joint's child frame: the joint's contact force is minus the sum, over the crossings on it, of muscle force times this vector. 199 crossings over 25 joints. 51 are a pair -- the muscle touches only the joint's child below it -- and repeat that pair's figure; 148 are learned, on a sub-network of their own per muscle group. 188 cross the joint once and are unit vectors; 11 cross it more than once -- into and out of a body the path passes through, or back over a wrap -- and are resultants.
+
+| crossings | n | angle median (p95) | vector error median (p95) |
+|---|---|---|---|
+| one segment across (unit) | 188 | 0.022° (0.184°) | — |
+| resultant | 11 | 0.103° (0.464°) | 0.0023 (0.0114) |
+
+| kind | crossings | of which unit | unit angle median (p95) | resultant error median (p95) |
+|---|---|---|---|---|
+| served by a pair | 51 | 47 | 0.012° (0.107°) | 0.0008 (0.0026) |
+| learned | 148 | 141 | 0.029° (0.202°) | 0.0035 (0.0158) |
+
+7 held-out targets OpenSim did not supply are excluded.
+
+| joint | crossings | learned | unit angle median | resultant error median |
+|---|---|---|---|---|
+| `elbow` | 13 | 13 | 0.015° | — |
+| `radioulnar` | 21 | 21 | 0.008° | — |
+| `radiocarpal` | 24 | 24 | 0.066° | 0.0033 |
+| `wrist_hand` | 24 | 19 | 0.068° | 0.0040 |
+| `CMC3` | 8 | 3 | 0.010° | 0.0007 |
+| `CMC4` | 8 | 5 | 0.011° | 0.0009 |
+| `CMC5` | 5 | 5 | 0.038° | — |
+| `_5MCP` | 8 | 4 | 0.055° | — |
+| `_5prox-midph_b` | 4 | 3 | 0.039° | — |
+| `_4MCP` | 6 | 3 | 0.030° | — |
+| `_4prox-midph_b` | 3 | 2 | 0.028° | — |
+| `_3MCP` | 6 | 3 | 0.016° | — |
+| `_3prox-midph_b` | 3 | 2 | 0.021° | — |
+| `CMC2` | 5 | 5 | 0.024° | 0.0028 |
+| `_2MCP` | 8 | 4 | 0.022° | 0.0036 |
+| `_2prox-midph_b` | 4 | 3 | 0.053° | — |
+| `_5mid-distph` | 3 | 0 | 0.005° | — |
+| `_4mid-distph` | 2 | 0 | 0.009° | — |
+| `_3mid-distph` | 2 | 0 | 0.010° | — |
+| `_2mid-distph` | 3 | 0 | 0.012° | — |
+| `cap_trpzm` | 10 | 10 | 0.008° | — |
+| `CMC1a` | 10 | 10 | 0.017° | — |
+| `CMC1b` | 10 | 7 | 0.013° | — |
+| `MCP` | 7 | 2 | 0.020° | — |
+| `IP` | 2 | 0 | 0.015° | — |
+
 ![line of action](validation/loa_error_hist.png)
 ![per-muscle mLOA error](validation/per_muscle_loa_error.png)
 
