@@ -70,3 +70,27 @@ cornish-mtu-add-model --osim models/gait2392/gait2392.osim --name gait2392 \
 198 pairs over 92 muscles, 184 of them unit vectors (path ends). Re-posed lengths agreed
 with the stored ones to 6.2e-5 mm; diverged: none. The last-body pairs agreed with the old
 per-muscle line of action to 7.9e-6.
+
+## Line of action per (muscle, joint) (1.4.0)
+
+The samples gained the line of action per (muscle, joint) crossing on 2026-10-13 -- for
+each joint a muscle crosses, the net force its path applies below the joint per unit
+tension, in the joint's child frame -- by rotating the stored pairs on the posed unscaled
+model, no path re-solved, with OpenSim `4.5.2`; then only the crossings were trained,
+beside a frozen copy of the 1.3.0 pair network. Default scaled segments, as sampled:
+
+```bash
+cornish-mtu-sample models/gait2392/gait2392.osim --joints-only \
+    --samples models/gait2392/samples.npz --jobs 4
+cornish-mtu-add-model --osim models/gait2392/gait2392.osim --name gait2392 \
+    --samples models/gait2392/samples.npz --loa-joints-only
+```
+
+142 crossings over 11 joints (`hip_r` 27, `knee_r` 13, `ankle_r` 12, `subtalar_r` 12,
+`mtp_r` 4, `hip_l` 27, `knee_l` 13, `ankle_l` 12, `subtalar_l` 12, `mtp_l` 4, `back` 6).
+92 touch only the joint's child below it and are that pair; 50 are learned, all unit
+vectors. Held to a full path solve on the scaled model (10,000 learned-crossing values
+over 8 anthropometries): 1.2e-07 at worst. The pair outputs are `torch.equal` to 1.3.0's
+on every sample, and the per-pair metrics, recomputed, equal the card's bit for bit. Held
+out, the learned unit crossings' median is 0.035 deg (p95 0.120), against the unit pairs'
+0.079 deg.
