@@ -25,8 +25,12 @@ From a clone (not yet on PyPI):
 ```bash
 pip install -e .            # core: torch + numpy
 pip install -e .[viz]       # + matplotlib/pandas for validation reports and DataFrame I/O
-git lfs pull                # download the bundled model weights (git-LFS)
+git lfs pull --exclude="*samples.npz"   # the bundled model weights (git-LFS, ~130 MB)
 ```
+
+That fetches everything needed to evaluate the shipped models. Each bundle's training
+samples (`samples.npz`, ~5 GB in all) are needed only to retrain or to recompute the
+aggregate validation figures; fetch one with `git lfs pull --include="models/<name>/samples.npz"`.
 
 `import cornish_mtu` requires only torch and numpy and never loads OpenSim. OpenSim is
 needed to build a new surrogate or regenerate the live part of a validation report.
@@ -498,8 +502,13 @@ Original TensorFlow implementation:
 
 Apache License 2.0. See [LICENSE](LICENSE).
 
-OpenSim model files are **not** redistributed here: no `.osim` is in the repository, and
-`cornish-mtu-fetch-model` retrieves them from their own sources. What a bundle ships is
+Third-party material is not covered by that licence; see [NOTICE](NOTICE).
+
+Most OpenSim model files are **not** redistributed here: `cornish-mtu-fetch-model`
+retrieves them from their own sources. The exceptions are models that cannot be fetched,
+committed beside their bundle so it can be re-sampled and re-audited:
+`models/catelli2018/`, `models/laiuhlrich2022_acl/` and `models/gait10dof18musc/`. Their
+licences and required attributions are in [NOTICE](NOTICE). What a bundle otherwise ships is
 derived from a model: sampled musculotendon kinematics, the fitted weights, and the
 validation figures, plus the upstream distribution's own README verbatim where it has one
 (`models/rajagopal2016/README.upstream.txt`), kept for attribution. Each model's

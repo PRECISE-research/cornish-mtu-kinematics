@@ -148,7 +148,7 @@ def edge_weighted(n: int, bounds: list[tuple], seed: int) -> np.ndarray:
     A Latin hypercube is uniform per dimension, which in 20-odd dimensions leaves
     the corners of the box thinly covered -- and that is measurably where the
     surrogate is worst. `glmax1_r`'s error has a p95/median of ~12, and its worst
-    decile sits at deep hip flexion (see `osim_convert/wrap_audit.py` and the
+    decile sits at deep hip flexion (see `cornish_mtu/wrap_audit.py` and the
     audit tests).
 
     This is NOT the wrap-transition densification the plan originally called for

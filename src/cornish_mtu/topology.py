@@ -1,7 +1,7 @@
 """The source model's skeleton as plain data, and which muscles cross which joints.
 
 A joint's contact force is carried by every muscle whose path runs from one side of it to
-the other. Downstream (biospine/ceinms-nn#67) that force is `J_j = -Σ_m F_m w_(m,j)`, where
+the other. Downstream (in CEINMS-NN) that force is `J_j = -Σ_m F_m w_(m,j)`, where
 `w_(m,j)` is the net force muscle m's path applies to everything DISTAL to joint j -- the
 joint's child body and all of that body's descendants -- per unit tension, in the child's
 frame. The consumer has no kinematics, so which bodies lie below a joint, and which

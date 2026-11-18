@@ -1,0 +1,70 @@
+cornish-mtu: differentiable surrogate models of musculotendon kinematics for OpenSim
+Copyright 2026 Claudio Pizzolato and cornish-mtu contributors
+
+This project's own code, trained weights and documentation are licensed under the Apache License, Version 2.0
+(see LICENSE).
+
+That licence covers only what the contributors own. It grants no rights in the third-party material below, which
+stays under its owners' terms. Keep these notices with the files if you redistribute them, and cite the listed
+publications. Each bundle's PROVENANCE.md records the exact source file and its SHA-256.
+
+1. Catelli high hip flexion OpenSim model
+   models/catelli2018/Catelli-V3.0.osim_tda_qas_biospine.osim is from https://simtk.org/projects/high-hip-flex,
+   published under this licence:
+
+       Copyright (c) 2016, Stanford University
+
+       Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+       documentation files (the "Software"), to deal in the Software without restriction, including without
+       limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+       the Software, and to permit persons to whom the Software is furnished to do so, subject to the following
+       conditions:
+
+       The above copyright notice and this permission notice shall be included in all copies or substantial
+       portions of the Software.
+
+       THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+       TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+       THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+       CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+       DEALINGS IN THE SOFTWARE.
+
+   Cite: Catelli DS, Wesseling M, Jonkers I, Lamontagne M (2019). A musculoskeletal model customized for squatting
+   task. Computer Methods in Biomechanics and Biomedical Engineering 22(1):21-24. doi:10.1080/10255842.2018.1523396
+
+2. Gait10dof18musc OpenSim model
+   models/gait10dof18musc/gait10dof18musc_subject01.osim is Models/Gait10dof18musc/subject01.osim from
+   https://github.com/opensim-org/opensim-models, by Ajay Seth, based on the gait2392 model of Delp et al. It is
+   published under the Creative Commons Attribution 3.0 licence (https://creativecommons.org/licenses/by/3.0/),
+   as stated in the model's <credits>, which also list the authors and the publications to cite.
+
+3. LaiUhlrich2022 ACL OpenSim model
+   models/laiuhlrich2022_acl/LaiUhlrich2022.osim derives from the Rajagopal et al. (2016) full-body model
+   (https://simtk.org/projects/full_body, MIT licence, Copyright (c) 2015, Stanford University; the licence text
+   is as in item 1), with the Lai et al. (2017) and Uhlrich et al. (2022) modifications and an added knee chain.
+   [PENDING: credit for the knee-chain modifications, and confirmation that this model may be published.]
+   Cite:
+   - Rajagopal A, Dembia CL, DeMers MS, Delp DD, Hicks JL, Delp SL (2016). Full-body musculoskeletal model for
+     muscle-driven simulation of human gait. IEEE Transactions on Biomedical Engineering 63(10):2068-2079.
+     doi:10.1109/TBME.2016.2586891
+   - Lai AKM, Arnold AS, Wakeling JM (2017). Why are antagonist muscles co-activated in my simulation? A
+     musculoskeletal model for analysing human locomotor tasks. Annals of Biomedical Engineering 45(12):2762-2774.
+     doi:10.1007/s10439-017-1920-7
+   - Uhlrich SD, Jackson RW, Seth A, Kolesar JA, Delp SL (2022). Muscle coordination retraining inspired by
+     musculoskeletal simulations reduces knee contact force. Scientific Reports 12:9842.
+     doi:10.1038/s41598-022-13386-9
+
+4. Rajagopal full-body model documentation
+   models/rajagopal2016/README.upstream.txt is the upstream distribution's README, kept verbatim for attribution.
+   The model is MIT-licensed (Copyright (c) 2015, Stanford University); cite Rajagopal et al. (2016) as in item 3.
+
+5. Data derived from other models
+   The other bundles ship no model file, only data derived from one (sampled kinematics, trained weights,
+   validation figures). The source models' terms and citations still apply to that data:
+   - rajagopal2016: Rajagopal et al. (2016), MIT licence, as in item 3.
+   - gait2392: distributed with OpenSim under CC BY 3.0, as stated in the model's <credits>.
+   - arm26: distributed with OpenSim as an example model.
+   - arms_wrist_hand: ARMS Wrist & Hand Model v4.3 (https://simtk.org/projects/arms_hand_model), released under the
+     ARMS Lab's custom use agreement. Cite: McFarland DC, Binder-Markey BI, Nichols JA, Wohlman SJ, de Bruin M,
+     Murray WM (2023). A musculoskeletal model of the hand and wrist capable of simulating functional tasks.
+     IEEE Transactions on Biomedical Engineering 70(5):1424-1435. doi:10.1109/TBME.2022.3217722

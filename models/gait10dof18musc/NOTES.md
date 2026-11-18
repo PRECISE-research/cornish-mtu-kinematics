@@ -3,7 +3,7 @@
 ### The first bundle trained FOR a consumer
 
 Every other bundle here was trained from a model in the OpenSim distribution for its own
-sake. This one exists because **ceinms-newton** needed it (its `docs/SCOPE_muscle.md`
+sake. This one exists because **ceinms-newton** (a private PRECISE repository) needed it (its `docs/SCOPE_muscle.md`
 records the gap as prerequisite U1): the muscle-driven RL and collocation lanes there run
 this exact scaled subject, and the layer that consumes this surrogate refuses to load when
 the card's `source_sha256` differs from the `.osim` on the consumer's side — the sha in the

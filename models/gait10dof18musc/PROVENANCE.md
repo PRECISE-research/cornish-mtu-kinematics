@@ -39,13 +39,13 @@ committed; this file plus the checksum below are the record.
 The exact command:
 
 ```
-cornish-mtu-add-model --osim <ceinms-newton>/models/gait10dof18musc/gait10dof18musc_subject01.osim \
+cornish-mtu-add-model --osim models/gait10dof18musc/gait10dof18musc_subject01.osim \
     --name gait10dof18musc --scaled-segments "" --poses 40000 --scales 1
 ```
 
 ## Downstream consumer
 
-Trained for **ceinms-newton**'s muscle lane (its `docs/SCOPE_muscle.md`, prerequisite U1).
+Trained for the muscle lane of **ceinms-newton** (a private PRECISE repository) (its `docs/SCOPE_muscle.md`, prerequisite U1).
 That repo fetches the identical `.osim` sha-verified from the distribution above, and its
 `MtuKinematics` layer refuses at load when this card's `source_sha256` does not match the
 sha of the `.osim` it is about to run — the two records are cross-checked on every use, so
