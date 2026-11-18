@@ -16,7 +16,8 @@ are read and MuscleAnalysis (`.sto`) files written, so it fits existing OpenSim 
 CEINMS workflows.
 
 The architecture is that of Cornish et al. (2024), see [Citation](#citation). This is a
-PyTorch implementation from the authors' group.
+PyTorch reimplementation from the authors' group, written afresh rather than ported from
+the original TensorFlow code.
 
 ## Installation
 
@@ -197,7 +198,7 @@ on `CORNISH_MTU_MODELS`, and from runtime `register_model(name, path)` calls.
 | Model | Muscles | Coordinates | Scaling | Source | Validation |
 |---|---|---|---|---|---|
 | `rajagopal2016` | 80 | 10 (lower limb) | 16: per-segment, pelvis per-axis | Rajagopal et al. (2016) full-body model | [report](models/rajagopal2016/validation.md) |
-| `arms_wrist_hand` | 43 | 23 (wrist + hand) | 10 grouped segments | ARMS Wrist & Hand Model v4.3 | [report](models/arms_wrist_hand/validation.md) |
+| `arms_wrist_hand` | 43 | 23 (wrist + hand) | 10 grouped segments | ARMS Wrist & Hand Model v4.3 (**non-commercial use only**, see [NOTICE](NOTICE)) | [report](models/arms_wrist_hand/validation.md) |
 | `arm26` | 6 | 2 (shoulder + elbow) | 3 per-segment | OpenSim example arm model | [report](models/arm26/validation.md) |
 | `gait2392` | 92 | 17 (lower limb + torso) | 14: per-segment, pelvis per-axis | OpenSim standard gait model | [report](models/gait2392/validation.md) |
 | `laiuhlrich2022_acl` | 80 | 22 (lower limb + secondary knee) | 15: per-segment, pelvis per-axis, shank grouped | Rajagopal/Lai/Uhlrich model with an ACL knee chain | [report](models/laiuhlrich2022_acl/validation.md) |

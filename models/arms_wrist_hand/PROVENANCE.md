@@ -16,9 +16,12 @@ checksum below are the record.
 > **Citation:** McFarland DC, Binder-Markey BI, Nichols JA, Wohlman SJ, de Bruin M, Murray WM
 > (2023). A musculoskeletal model of the hand and wrist capable of simulating functional
 > tasks. *IEEE Transactions on Biomedical Engineering* 70(5):1424-1435,
-> doi:10.1109/TBME.2022.3217722. Distributed at <https://simtk.org/projects/arms_hand_model>
-> under the ARMS Lab's custom use agreement. This bundle records only the geometry and
-> parameters cornish-mtu consumes; the model itself is the upstream authors' work.
+> doi:10.1109/TBME.2022.3217722. Its licence also requires citing the preprint: McFarland
+> et al. (2021), bioRxiv, doi:10.1101/2021.12.28.474357. Distributed at
+> <https://simtk.org/projects/arms_hand_model> under the BSD 3-Clause licence **for
+> non-commercial use only**; the full notice is in `LICENSE.txt` beside this file. This
+> bundle records only the geometry and parameters cornish-mtu consumes; the model itself is
+> the upstream authors' work.
 
 The distribution also contains task-specific variants (Grip, Pinch, Sign Language,
 Tenodesis); the **development** model is used here as the most complete (43 muscles,

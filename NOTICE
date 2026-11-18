@@ -39,10 +39,12 @@ publications. Each bundle's PROVENANCE.md records the exact source file and its 
    as stated in the model's <credits>, which also list the authors and the publications to cite.
 
 3. LaiUhlrich2022 ACL OpenSim model
-   models/laiuhlrich2022_acl/LaiUhlrich2022.osim derives from the Rajagopal et al. (2016) full-body model
-   (https://simtk.org/projects/full_body, MIT licence, Copyright (c) 2015, Stanford University; the licence text
-   is as in item 1), with the Lai et al. (2017) and Uhlrich et al. (2022) modifications and an added knee chain.
-   [PENDING: credit for the knee-chain modifications, and confirmation that this model may be published.]
+   models/laiuhlrich2022_acl/LaiUhlrich2022.osim is a locally modified copy of LaiUhlrich2022, as distributed in
+   https://github.com/stanfordnmbl/opencap-core (opensimPipeline/Models/) under the Apache License 2.0. The
+   modifications add trunk and shoulder bodies and a medial/lateral tibia knee chain. LaiUhlrich2022 builds on the
+   Rajagopal et al. (2016) full-body model (https://simtk.org/projects/full_body, MIT licence, Copyright (c) 2015,
+   Stanford University; the licence text is as in item 1), with the Lai et al. (2017) and Uhlrich et al. (2022)
+   modifications.
    Cite:
    - Rajagopal A, Dembia CL, DeMers MS, Delp DD, Hicks JL, Delp SL (2016). Full-body musculoskeletal model for
      muscle-driven simulation of human gait. IEEE Transactions on Biomedical Engineering 63(10):2068-2079.
@@ -63,8 +65,12 @@ publications. Each bundle's PROVENANCE.md records the exact source file and its 
    validation figures). The source models' terms and citations still apply to that data:
    - rajagopal2016: Rajagopal et al. (2016), MIT licence, as in item 3.
    - gait2392: distributed with OpenSim under CC BY 3.0, as stated in the model's <credits>.
-   - arm26: distributed with OpenSim as an example model.
-   - arms_wrist_hand: ARMS Wrist & Hand Model v4.3 (https://simtk.org/projects/arms_hand_model), released under the
-     ARMS Lab's custom use agreement. Cite: McFarland DC, Binder-Markey BI, Nichols JA, Wohlman SJ, de Bruin M,
-     Murray WM (2023). A musculoskeletal model of the hand and wrist capable of simulating functional tasks.
-     IEEE Transactions on Biomedical Engineering 70(5):1424-1435. doi:10.1109/TBME.2022.3217722
+   - arm26: distributed with OpenSim under CC BY 3.0.
+   - arms_wrist_hand: ARMS Wrist & Hand Model v4.3 (https://simtk.org/projects/arms_hand_model),
+       Copyright (c) 2021-present, Northwestern University, Shirley Ryan AbilityLab, Drexel University, University
+       of Florida, and Edward Hines VA Medical Center. All rights reserved.
+     Open sourced under the BSD 3-Clause licence FOR NON-COMMERCIAL USE ONLY; commercial use of this bundle needs a
+     commercial licence from those copyright holders. The full notice is in models/arms_wrist_hand/LICENSE.txt.
+     Cite: McFarland DC, Binder-Markey BI, Nichols JA, Wohlman SJ, de Bruin M, Murray WM (2021). A musculoskeletal
+     model of the hand and wrist capable of simulating functional tasks. bioRxiv. doi:10.1101/2021.12.28.474357;
+     published as IEEE Transactions on Biomedical Engineering 70(5):1424-1435 (2023). doi:10.1109/TBME.2022.3217722

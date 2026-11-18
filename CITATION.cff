@@ -9,12 +9,14 @@ abstract: >-
   real-time use.
 type: software
 authors:
+  - family-names: "Cornish"
+    given-names: "Bradley M."
+    affiliation: "Griffith University"
+    orcid: "https://orcid.org/0000-0001-6601-215X"
   - family-names: "Pizzolato"
     given-names: "Claudio"
     affiliation: "Griffith University"
-  - family-names: "Hambly"
-    given-names: "Matthew"
-    affiliation: "Griffith University"
+    orcid: "https://orcid.org/0000-0002-0292-2776"
 repository-code: "https://github.com/PRECISE-research/cornish-mtu-kinematics"
 license: Apache-2.0
 version: "1.4.0"
@@ -33,6 +35,7 @@ preferred-citation:
   authors:
     - family-names: "Cornish"
       given-names: "Bradley M."
+      orcid: "https://orcid.org/0000-0001-6601-215X"
     - family-names: "Diamond"
       given-names: "Laura E."
     - family-names: "Saxby"
@@ -41,6 +44,7 @@ preferred-citation:
       given-names: "Zhengliang"
     - family-names: "Pizzolato"
       given-names: "Claudio"
+      orcid: "https://orcid.org/0000-0002-0292-2776"
   journal: "IEEE Transactions on Neural Systems and Rehabilitation Engineering"
   year: 2024
   volume: 32

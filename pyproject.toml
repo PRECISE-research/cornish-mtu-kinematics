@@ -9,7 +9,7 @@ description = "Cornish et al. (2024) musculotendon-kinematics surrogate: coordin
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "Apache-2.0" }
-authors = [{ name = "Claudio Pizzolato" }, { name = "Matthew Hambly" }]
+authors = [{ name = "Bradley M. Cornish" }, { name = "Claudio Pizzolato" }]
 keywords = ["biomechanics", "musculotendon", "opensim", "surrogate", "moment-arm"]
 classifiers = [
     "License :: OSI Approved :: Apache Software License",
