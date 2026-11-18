@@ -15,9 +15,8 @@ Pre-trained models ship with the package and load by name. OpenSim motion (`.mot
 are read and MuscleAnalysis (`.sto`) files written, so it fits existing OpenSim and
 CEINMS workflows.
 
-The architecture is that of Cornish et al. (2024), see [Citation](#citation). This is a
-PyTorch reimplementation from the authors' group, written afresh rather than ported from
-the original TensorFlow code.
+The architecture is that of Cornish et al. (2024), see [Citation](#citation). This is the
+authors' group's implementation, in PyTorch.
 
 ## Installation
 
@@ -495,9 +494,6 @@ If you use this package, please cite the method it implements:
   pages={3486-3495},
   doi={10.1109/TNSRE.2024.3455262}}
 ```
-
-Original TensorFlow implementation:
-<https://github.com/BradleyCornish/Real-time_musculotendon_kinematics>
 
 ## License
 
