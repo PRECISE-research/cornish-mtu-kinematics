@@ -3,14 +3,12 @@ name: ci
 on:
   push:
   pull_request:
-  workflow_dispatch:          # the `full` job is manual: it costs ~1 GB of LFS bandwidth
-  release:
-    types: [published]
+  workflow_dispatch:          # the `full` job is manual only: it costs ~4 GB of LFS bandwidth
 
-# Jobs are tiered by how much git-LFS payload they need. The bundles are ~2.6 GB and
-# GitHub's free LFS bandwidth is 1 GB a month, so fetching everything on every push would
-# exhaust the quota on the first day and then fail for a reason that has nothing to do
-# with the code.
+# Jobs are tiered by how much git-LFS payload they need. The bundles are ~4 GB and the
+# organisation's LFS bandwidth (10 GB a month, shared by every repository) is metered, so
+# fetching everything on every push would exhaust it within days and then fail for a
+# reason that has nothing to do with the code.
 #
 # The coverage quoted on each job is MEASURED, by running the suite against a
 # `GIT_LFS_SKIP_SMUDGE=1` checkout of this repository -- not estimated.
@@ -79,7 +77,8 @@ jobs:
 
   # Everything, including the 3851 MB of samples: the accuracy re-measurement that checks
   # each card against the weights shipped with it, report generation, and the Groups B/C
-  # battery. Manual and on release only, for the bandwidth.
+  # battery. Manual only, for the bandwidth: run it from the Actions tab before tagging a
+  # release.
   #
   # OpenSim is not installed on this runner, so the sampling and wrap-audit tests still
   # skip; -rs lists them rather than hiding them.
@@ -88,7 +87,7 @@ jobs:
   # the Eigen builds), 2 xfailed. The two xfails are documented worst-case bounds on
   # rajagopal2016, not regressions.
   full:
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'release'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -1,5 +1,7 @@
 # cornish-mtu
 
+[![CI](https://github.com/PRECISE-research/cornish-mtu-kinematics/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/PRECISE-research/cornish-mtu-kinematics/actions/workflows/ci.yml)
+
 Differentiable surrogate models of musculotendon kinematics for OpenSim musculoskeletal
 models.
 
