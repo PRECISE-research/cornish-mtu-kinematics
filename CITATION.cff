@@ -1,0 +1,53 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the method it implements (preferred citation below), and this software by version."
+title: "cornish-mtu: differentiable surrogate models of musculotendon kinematics for OpenSim"
+abstract: >-
+  A PyTorch implementation of the Cornish et al. (2024) musculotendon-kinematics surrogate.
+  Given joint coordinates and optional anthropometric scale factors, it returns musculotendon
+  length, moment arm and line of action for every muscle in an OpenSim model, without OpenSim at
+  inference time. Pre-trained models ship with the package, with a header-only C++ kernel for
+  real-time use.
+type: software
+authors:
+  - family-names: "Cornish"
+    given-names: "Bradley M."
+    affiliation: "Griffith University"
+    orcid: "https://orcid.org/0000-0001-6601-215X"
+  - family-names: "Pizzolato"
+    given-names: "Claudio"
+    affiliation: "Griffith University"
+    orcid: "https://orcid.org/0000-0002-0292-2776"
+repository-code: "https://github.com/PRECISE-research/cornish-mtu-kinematics"
+license: Apache-2.0
+version: "1.4.0"
+date-released: "2026-10-13"
+keywords:
+  - biomechanics
+  - musculoskeletal modelling
+  - OpenSim
+  - musculotendon kinematics
+  - moment arm
+  - surrogate model
+  - neural network
+preferred-citation:
+  type: article
+  title: "Real-Time Calibration-Free Musculotendon Kinematics for Neuromusculoskeletal Models"
+  authors:
+    - family-names: "Cornish"
+      given-names: "Bradley M."
+      orcid: "https://orcid.org/0000-0001-6601-215X"
+    - family-names: "Diamond"
+      given-names: "Laura E."
+    - family-names: "Saxby"
+      given-names: "David J."
+    - family-names: "Xia"
+      given-names: "Zhengliang"
+    - family-names: "Pizzolato"
+      given-names: "Claudio"
+      orcid: "https://orcid.org/0000-0002-0292-2776"
+  journal: "IEEE Transactions on Neural Systems and Rehabilitation Engineering"
+  year: 2024
+  volume: 32
+  start: 3486
+  end: 3495
+  doi: "10.1109/TNSRE.2024.3455262"

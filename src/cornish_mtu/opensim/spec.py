@@ -1,13 +1,11 @@
 """The neutral model description -- dataclasses only, and deliberately OpenSim-free.
 
-Split out of `parse_osim.py` on 2026-07-26. That module imports `osim_convert.opensim_env`,
-whose module scope dlopens the OpenSim runtime, so **importing a type annotation from it
-loaded the whole engine**. `build_newton_skeleton.py` and `coupling.py` imported these
-dataclasses for types only and paid that cost; the absurd end of the chain was that reading
-`FOOT_CONTACT_SPHERES` -- a tuple of six numbers -- started OpenSim.
+Split out of the OpenSim parser on 2026-07-26. That module loads the OpenSim runtime at
+import time, so **importing a type annotation from it loaded the whole engine**: code that
+needed these dataclasses only for their types paid that cost.
 
-CLAUDE.md requires the opposite: *"OpenSim is the only engine-dependent step -- cache its
-outputs to disk so training/fitting run engine-free."* Everything here is plain
+The design rule is the opposite: OpenSim is the only engine-dependent step, and its outputs
+are cached to disk so training and fitting run engine-free. Everything here is plain
 `str`/`float`/`bool`/`list`/`dict`, which is what makes `to_json`/`from_json` a faithful
 round trip and the spec cache possible.
 
@@ -283,7 +281,7 @@ def _rebuild(cls, value):
         # annotation text arrives as '"FunctionSpec | None"' -- quote characters included --
         # and the name lookup then silently missed, leaving `inner` a raw dict. That is exactly
         # what happened: the coupled knee's MultiplierFunction came back undecomposed and blew
-        # up in `osim_convert/coupling.py` with "'dict' object has no attribute 'type'".
+        # up downstream with "'dict' object has no attribute 'type'".
         text = ann if isinstance(ann, str) else getattr(ann, "__name__", str(ann))
         text = text.strip().strip('"').strip("'")
         inner_name = None

@@ -15,8 +15,8 @@ Pre-trained models ship with the package and load by name. OpenSim motion (`.mot
 are read and MuscleAnalysis (`.sto`) files written, so it fits existing OpenSim and
 CEINMS workflows.
 
-The architecture is that of Cornish et al. (2024), see [Citation](#citation). This is a
-PyTorch implementation from the authors' group.
+The architecture is that of Cornish et al. (2024), see [Citation](#citation). This is the
+authors' group's implementation, in PyTorch.
 
 ## Installation
 
@@ -25,8 +25,12 @@ From a clone (not yet on PyPI):
 ```bash
 pip install -e .            # core: torch + numpy
 pip install -e .[viz]       # + matplotlib/pandas for validation reports and DataFrame I/O
-git lfs pull                # download the bundled model weights (git-LFS)
+git lfs pull --exclude="*samples.npz"   # the bundled model weights (git-LFS, ~130 MB)
 ```
+
+That fetches everything needed to evaluate the shipped models. Each bundle's training
+samples (`samples.npz`, ~5 GB in all) are needed only to retrain or to recompute the
+aggregate validation figures; fetch one with `git lfs pull --include="models/<name>/samples.npz"`.
 
 `import cornish_mtu` requires only torch and numpy and never loads OpenSim. OpenSim is
 needed to build a new surrogate or regenerate the live part of a validation report.
@@ -193,7 +197,7 @@ on `CORNISH_MTU_MODELS`, and from runtime `register_model(name, path)` calls.
 | Model | Muscles | Coordinates | Scaling | Source | Validation |
 |---|---|---|---|---|---|
 | `rajagopal2016` | 80 | 10 (lower limb) | 16: per-segment, pelvis per-axis | Rajagopal et al. (2016) full-body model | [report](models/rajagopal2016/validation.md) |
-| `arms_wrist_hand` | 43 | 23 (wrist + hand) | 10 grouped segments | ARMS Wrist & Hand Model v4.3 | [report](models/arms_wrist_hand/validation.md) |
+| `arms_wrist_hand` | 43 | 23 (wrist + hand) | 10 grouped segments | ARMS Wrist & Hand Model v4.3 (**non-commercial use only**, see [NOTICE](NOTICE)) | [report](models/arms_wrist_hand/validation.md) |
 | `arm26` | 6 | 2 (shoulder + elbow) | 3 per-segment | OpenSim example arm model | [report](models/arm26/validation.md) |
 | `gait2392` | 92 | 17 (lower limb + torso) | 14: per-segment, pelvis per-axis | OpenSim standard gait model | [report](models/gait2392/validation.md) |
 | `laiuhlrich2022_acl` | 80 | 22 (lower limb + secondary knee) | 15: per-segment, pelvis per-axis, shank grouped | Rajagopal/Lai/Uhlrich model with an ACL knee chain | [report](models/laiuhlrich2022_acl/validation.md) |
@@ -491,15 +495,17 @@ If you use this package, please cite the method it implements:
   doi={10.1109/TNSRE.2024.3455262}}
 ```
 
-Original TensorFlow implementation:
-<https://github.com/BradleyCornish/Real-time_musculotendon_kinematics>
-
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE).
 
-OpenSim model files are **not** redistributed here: no `.osim` is in the repository, and
-`cornish-mtu-fetch-model` retrieves them from their own sources. What a bundle ships is
+Third-party material is not covered by that licence; see [NOTICE](NOTICE).
+
+Most OpenSim model files are **not** redistributed here: `cornish-mtu-fetch-model`
+retrieves them from their own sources. The exceptions are models that cannot be fetched,
+committed beside their bundle so it can be re-sampled and re-audited:
+`models/catelli2018/`, `models/laiuhlrich2022_acl/` and `models/gait10dof18musc/`. Their
+licences and required attributions are in [NOTICE](NOTICE). What a bundle otherwise ships is
 derived from a model: sampled musculotendon kinematics, the fitted weights, and the
 validation figures, plus the upstream distribution's own README verbatim where it has one
 (`models/rajagopal2016/README.upstream.txt`), kept for attribution. Each model's
