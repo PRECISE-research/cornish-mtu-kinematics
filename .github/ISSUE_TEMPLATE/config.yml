@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/PRECISE-research/cornish-mtu-kinematics/security/advisories/new
+    about: Report privately. Please do not open a public issue for a vulnerability.
+  - name: Model validation reports
+    url: https://github.com/PRECISE-research/cornish-mtu-kinematics/tree/main/models
+    about: Each model's provenance and accuracy against OpenSim.

@@ -1,0 +1,23 @@
+name: Method or model question
+description: A question about the method, how a shipped model was built, or reproducing its accuracy.
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        How each shipped model was sampled and trained is in its `PROVENANCE.md`, and its
+        accuracy against OpenSim in its `validation.md`, under
+        [models/](https://github.com/PRECISE-research/cornish-mtu-kinematics/tree/main/models).
+        The method is described in Cornish et al. (2024),
+        [doi:10.1109/TNSRE.2024.3455262](https://doi.org/10.1109/TNSRE.2024.3455262).
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: What you have already tried
+      description: Documentation you have read, or commands you have run.

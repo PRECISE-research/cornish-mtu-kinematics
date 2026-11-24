@@ -1,0 +1,44 @@
+name: Bug report
+description: Something in the package, command-line tools, or C++ kernel does not behave as documented.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If a model's output disagrees with OpenSim, please read
+        [Reporting a disagreement with OpenSim](https://github.com/PRECISE-research/cornish-mtu-kinematics/blob/main/CONTRIBUTING.md#reporting-a-disagreement-with-opensim)
+        first, and include the pose and scale factors below.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you expected, and what occurred instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Reproduction
+      description: The smallest command or snippet that shows the problem, including the model name.
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: traceback
+    attributes:
+      label: Full traceback or output
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Package version
+      description: "Output of: python -c \"import cornish_mtu; print(cornish_mtu.__version__)\""
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Python, PyTorch and OpenSim versions, and operating system
+      placeholder: "Python 3.11, torch 2.4, OpenSim 4.5.2, Ubuntu 22.04"
+    validations:
+      required: true
