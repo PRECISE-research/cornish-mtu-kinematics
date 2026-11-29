@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- `cornish-mtu-add-model` without `--samples` crashed in `dataset_crossings` on any model
+  with (muscle, joint) crossings: it trained on `sample`'s on-disk layout (the topology a
+  JSON string, only the learned crossings) instead of reading back the `samples.npz` it
+  had just written, as `--samples` does. It now reads it back (#11).
+- Text files are read and written as UTF-8 on every platform. On Windows the cp1252
+  default could not encode `validation.md`, so writing the report crashed there (#11).
+- README: the Windows `OMP: Error #15` (duplicate `libiomp5md.dll`) in a conda environment
+  with OpenSim and PyTorch, and how to avoid it.
+
 ## 1.4.0
 
 ### Line of action per (muscle, joint)

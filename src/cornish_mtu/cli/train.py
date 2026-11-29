@@ -89,7 +89,7 @@ def main() -> None:
 
     os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
     save(model, args.out, data, metrics)
-    with open(args.out.replace(".pt", "_history.json"), "w") as fh:
+    with open(args.out.replace(".pt", "_history.json"), "w", encoding="utf-8") as fh:
         json.dump(history, fh, indent=1)
     print(f"\nwrote {args.out}")
 

@@ -27,12 +27,12 @@ README = os.path.join(REPO, "README.md")
 
 
 def _card(name):
-    with open(os.path.join(REPO, "models", name, "card.json")) as fh:
+    with open(os.path.join(REPO, "models", name, "card.json"), encoding="utf-8") as fh:
         return json.load(fh)
 
 
 def _readme():
-    with open(README) as fh:
+    with open(README, encoding="utf-8") as fh:
         return fh.read()
 
 
@@ -199,7 +199,7 @@ def test_the_changelog_latency_and_model_figures_match_the_cards():
     import cornish_mtu
 
     repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    with open(os.path.join(repo, "CHANGELOG.md")) as fh:
+    with open(os.path.join(repo, "CHANGELOG.md"), encoding="utf-8") as fh:
         text = fh.read()
 
     variants = _card("rajagopal2016")["variants"]
@@ -271,7 +271,7 @@ def test_every_command_the_readme_documents_is_an_installed_entry_point():
     where `tomllib` does not exist.
     """
     repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    with open(os.path.join(repo, "pyproject.toml")) as fh:
+    with open(os.path.join(repo, "pyproject.toml"), encoding="utf-8") as fh:
         pyproject = fh.read()
 
     block = pyproject.split("[project.scripts]", 1)[1].split("\n[", 1)[0]
@@ -304,7 +304,7 @@ def test_the_cpp_header_perf_block_matches_the_card():
     C++ user reads this block and never opens the README.
     """
     repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    with open(os.path.join(repo, "cpp", "cornish_mtu.hpp")) as fh:
+    with open(os.path.join(repo, "cpp", "cornish_mtu.hpp"), encoding="utf-8") as fh:
         header = fh.read()
 
     variants = _card("rajagopal2016")["variants"]
@@ -378,7 +378,7 @@ def test_every_bundle_carries_the_files_the_readme_promises(name):
     panels = os.listdir(os.path.join(figures, "muscles"))
     assert len(panels) == len(muscles), (
         f"{name}: {len(panels)} per-muscle figures for {len(muscles)} muscles")
-    with open(os.path.join(bundle, "validation.md")) as fh:
+    with open(os.path.join(bundle, "validation.md"), encoding="utf-8") as fh:
         report = fh.read()
     assert report.count("validation/muscles/") == len(muscles), (
         f"{name}: the report links {report.count('validation/muscles/')} panels of "

@@ -78,6 +78,20 @@ def _has_crossings(data: dict) -> bool:
     return len(data.get("joint_crossings", [])) > 0
 
 
+def _save_samples(data: dict, path: str) -> dict:
+    """Write freshly drawn samples to `path` and read them back as `--samples` would.
+
+    `sample` returns the on-disk layout: the topology as a JSON string in a 0-d array,
+    only the learned crossings, no per-muscle line of action. Training reads the layout
+    `load_dataset` rebuilds from it, so a fresh build trained on `sample`'s own dict
+    crashed in `dataset_crossings` where a rebuild from the saved file did not (#11).
+    """
+    from cornish_mtu.surrogate import load_dataset
+
+    np.savez_compressed(path, **data)
+    return load_dataset(path)
+
+
 def _line_of_action_metrics(loa_net, data: dict, rows, frame: list) -> dict:
     """Held-out line-of-action accuracy for the card, computed rather than hand-entered.
 
@@ -266,9 +280,8 @@ def main() -> None:
             shutil.copy2(args.samples, samples_path)
     else:
         print("sampling OpenSim (this is the slow, engine-dependent step)...")
-        data = sample(args.osim, args.poses, args.scales, args.seed, plan,
-                      edge_fraction=args.edge_fraction)
-        np.savez_compressed(samples_path, **data)
+        data = _save_samples(sample(args.osim, args.poses, args.scales, args.seed, plan,
+                                    edge_fraction=args.edge_fraction), samples_path)
 
     if args.loa_joints_only:
         # Nothing below reads a moment arm, and they are the largest array a dataset holds

@@ -40,7 +40,7 @@ pytestmark = pytest.mark.skipif(not have(MODEL, CARD),
 
 @pytest.fixture(scope="module")
 def card():
-    with open(CARD) as fh:
+    with open(CARD, encoding="utf-8") as fh:
         return json.load(fh)
 
 
@@ -226,7 +226,8 @@ def test_express_by_joint_is_line_of_action_by_joint_from_the_pairs(live, crossi
     migration's computation, with no path solve."""
     model, state, frames = live
     rng = np.random.default_rng(6)
-    bodies = {b: _frame(model, b) for b in json.load(open(CARD))["topology"]["bodies"]}
+    with open(CARD, encoding="utf-8") as fh:
+        bodies = {b: _frame(model, b) for b in json.load(fh)["topology"]["bodies"]}
     worst = 0.0
     for _ in range(3):
         _pose(model, state, rng)

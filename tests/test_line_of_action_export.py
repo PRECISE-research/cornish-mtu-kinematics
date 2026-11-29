@@ -52,9 +52,9 @@ def test_a_card_written_before_this_field_existed_still_loads(tmp_path):
     has no attachment-body mapping key at all, not an empty one, and must still load."""
     path = tmp_path / "card.json"
     _card(line_of_action_frame=["tibia_r", "tibia_r"]).to_json(str(path))
-    raw = json.loads(path.read_text())
+    raw = json.loads(path.read_text(encoding="utf-8"))
     del raw["line_of_action_frame"]
-    path.write_text(json.dumps(raw))
+    path.write_text(json.dumps(raw), encoding="utf-8")
 
     assert ModelCard.from_json(str(path)).line_of_action_frame == []
 

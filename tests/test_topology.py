@@ -23,7 +23,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def _card(name="rajagopal2016"):
-    with open(os.path.join(REPO, "models", name, "card.json")) as fh:
+    with open(os.path.join(REPO, "models", name, "card.json"), encoding="utf-8") as fh:
         return json.load(fh)
 
 
