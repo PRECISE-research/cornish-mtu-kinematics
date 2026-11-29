@@ -194,7 +194,7 @@ def test_the_readme_cpp_example_compiles(tmp_path, use_eigen):
     """
     readme = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                           "README.md")
-    with open(readme) as fh:
+    with open(readme, encoding="utf-8") as fh:
         text = fh.read()
 
     blocks = re.findall(r"```cpp\n(.*?)```", text, re.DOTALL)
@@ -209,7 +209,7 @@ def test_the_readme_cpp_example_compiles(tmp_path, use_eigen):
     source.write_text(
         '#include <cstddef>\n#include <span>\n#include <vector>\n'
         '#include "cornish_mtu.hpp"\n\nint main() {\n' + body + "\n    (void) r;\n"
-        "    (void) lmt;\n    (void) arms;\n    return 0;\n}\n")
+        "    (void) lmt;\n    (void) arms;\n    return 0;\n}\n", encoding="utf-8")
 
     cmd = ["g++", "-std=c++20", "-fsyntax-only", f"-I{CPP}", str(source)]
     if use_eigen:

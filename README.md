@@ -37,6 +37,14 @@ aggregate validation figures; fetch one with `git lfs pull --include="models/<na
 `import cornish_mtu` requires only torch and numpy and never loads OpenSim. OpenSim is
 needed to build a new surrogate or regenerate the live part of a validation report.
 
+On Windows, a conda environment holding both OpenSim and a pip-installed PyTorch can stop
+at import with `OMP: Error #15: Initializing libiomp5md.dll, but found libiomp5md.dll
+already initialized`. Each package ships its own copy of Intel's OpenMP runtime and two of
+them get loaded into one process. Installing PyTorch from the same conda channels as
+OpenSim's MKL avoids it. As a stopgap, set `KMP_DUPLICATE_LIB_OK=TRUE` before starting
+Python; Intel documents that setting as unsupported, so check results against a run
+without it.
+
 ## Quick start
 
 ```python

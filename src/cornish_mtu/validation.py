@@ -883,7 +883,7 @@ def _model_notes(name: str) -> list:
     from cornish_mtu.registry import bundle_dir
 
     try:
-        notes = (bundle_dir(name) / "NOTES.md").read_text().strip()
+        notes = (bundle_dir(name) / "NOTES.md").read_text(encoding="utf-8").strip()
     except (OSError, KeyError):
         return []
     return ["## Notes on this model", "", notes, ""]
@@ -1193,7 +1193,7 @@ def _write_markdown(name, card, metrics, out_dir, model, live_done, live_note,
         else "",
     ]
     path = os.path.join(out_dir, "validation.md")
-    with open(path, "w") as fh:
+    with open(path, "w", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")
     return path
 

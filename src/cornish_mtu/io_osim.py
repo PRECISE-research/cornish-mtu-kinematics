@@ -48,7 +48,7 @@ def read_storage(path: str):
     an ordered dict ``{label: array}`` of every non-time column, and ``meta`` is a
     ``StorageMeta`` (crucially carrying ``in_degrees``).
     """
-    with open(path) as fh:
+    with open(path, encoding="utf-8") as fh:
         lines = fh.read().splitlines()
 
     name = None
@@ -124,7 +124,7 @@ def write_storage(path: str, time, columns: dict, *, in_degrees: bool = False,
     ]
 
     os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
-    with open(path, "w") as fh:
+    with open(path, "w", encoding="utf-8") as fh:
         fh.write("\n".join(header) + "\n")
         for r in range(n_rows):
             fh.write("\t".join(f"{time[r]:.8f}" for _ in range(1)))

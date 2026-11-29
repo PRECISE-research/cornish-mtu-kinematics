@@ -31,7 +31,7 @@ def test_aggregate_report_is_engine_free(tmp_path):
         assert (plot_dir / png).exists(), f"missing plot {png}"
     assert not (plot_dir / "rom_curves.png").exists(), "the mixed-scale ROM plot was removed"
 
-    text = open(report).read()
+    text = open(report, encoding="utf-8").read()
     assert "rajagopal2016" in text and "Rajagopal2016.osim" in text
     assert "## Aggregate accuracy" in text
     assert "## Line of action" in text
@@ -83,7 +83,7 @@ def test_live_per_muscle_panels(tmp_path):
     assert (muscles_dir / "soleus_r.png").exists()
     assert (muscles_dir / "gasmed_r.png").exists()
     # gasmed_r spans exactly knee + ankle in the surrogate group -> figure uses those.
-    text = open(tmp_path / "validation.md").read()
+    text = open(tmp_path / "validation.md", encoding="utf-8").read()
     assert "moment arm vs DOF" in text  # per-muscle section now shows length + moment arm
     assert "validation/muscles/gasmed_r.png" in text
 
@@ -96,7 +96,7 @@ def test_report_metrics_match_the_card():
     from cornish_mtu.surrogate import load_dataset, restrict_to_coordinates
     from cornish_mtu.validation import _angular_error_deg, _held_out_split, _metrics
 
-    card = json.load(open(CARD))
+    card = json.load(open(CARD, encoding="utf-8"))
     model = load_model("rajagopal2016")
     data = restrict_to_coordinates(load_dataset(SAMPLES), list(model.coordinate_names))
     n = data["coordinates"].shape[0]

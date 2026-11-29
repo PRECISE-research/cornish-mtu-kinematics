@@ -98,13 +98,13 @@ class ModelCard:
         return len(self.scale_segment_names)
 
     def to_json(self, path: str) -> None:
-        with open(path, "w") as fh:
+        with open(path, "w", encoding="utf-8") as fh:
             json.dump(asdict(self), fh, indent=2)
             fh.write("\n")
 
     @classmethod
     def from_json(cls, path: str) -> "ModelCard":
-        with open(path) as fh:
+        with open(path, encoding="utf-8") as fh:
             data = json.load(fh)
         # Ignore unknown keys rather than crash, so a newer card stays loadable by
         # older code for the fields it does understand.

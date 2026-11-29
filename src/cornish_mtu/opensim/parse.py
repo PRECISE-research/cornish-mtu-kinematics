@@ -361,6 +361,6 @@ if __name__ == "__main__":
     parsed = parse_model(args.model)
     print(_summary(parsed))
     if args.json:
-        with open(args.json, "w") as fh:
+        with open(args.json, "w", encoding="utf-8") as fh:
             fh.write(parsed.to_json())
         print(f"\nwrote {args.json}")

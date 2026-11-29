@@ -469,3 +469,30 @@ def test_a_checkpoint_from_before_crossings_loads_with_none(tmp_path):
         pairs, crossings = loaded.forward_all(q, s)
     assert crossings.shape == (len(q), 0, 3)
     assert torch.equal(pairs, loaded(q, s))
+
+
+def test_a_freshly_sampled_dataset_trains_as_a_reused_one_does(tmp_path):
+    """`cornish-mtu-add-model` must train on its samples as `load_dataset` reads them (#11).
+
+    `sample` returns the on-disk layout -- the topology a JSON string in a 0-d array, only
+    the learned crossings -- and a fresh build used to train on that dict directly, failing
+    in `dataset_crossings` where `--samples` on the very file it had just saved did not.
+    """
+    from cornish_mtu.cli.add_model import _save_samples
+    from cornish_mtu.surrogate import dataset_crossings
+
+    data = _joint_dataset(n=64)
+    learned = data["joint_crossing_pair"] < 0
+    raw = {key: np.asarray(value) for key, value in data.items()
+           if key not in ("line_of_action", "line_of_action_by_joint", "topology")}
+    raw["line_of_action_by_joint_learned"] = data["line_of_action_by_joint"][:, learned]
+    raw["line_of_action_frame"] = np.array(["b2", "b3"])
+    raw["topology"] = np.array(json.dumps(data["topology"]))
+    with pytest.raises(AttributeError):
+        dataset_crossings(raw)                       # what a fresh build was handed
+
+    loaded = _save_samples(raw, str(tmp_path / "samples.npz"))
+    assert (tmp_path / "samples.npz").exists()
+    assert dataset_crossings(loaded) == dataset_crossings(data)
+    assert np.array_equal(loaded["line_of_action_by_joint"], data["line_of_action_by_joint"])
+    _train_joint(loaded, epochs=1)

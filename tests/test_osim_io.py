@@ -35,7 +35,7 @@ def test_read_parses_a_hand_written_mot(tmp_path):
         "0.00\t10.0\t5.0\n0.01\t20.0\t6.0\n"
     )
     path = tmp_path / "ik.mot"
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
     t, c, meta = read_storage(str(path))
     assert meta.in_degrees is True and meta.name == "subject01"
     assert np.allclose(t, [0.0, 0.01])
