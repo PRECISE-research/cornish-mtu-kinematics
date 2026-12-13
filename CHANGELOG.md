@@ -10,6 +10,10 @@
   had just written, as `--samples` does. It now reads it back (#11).
 - Text files are read and written as UTF-8 on every platform. On Windows the cp1252
   default could not encode `validation.md`, so writing the report crashed there (#11).
+- `cornish-mtu-add-model --models-root <dir>` trained and saved the bundle, then failed
+  writing its report with "unknown model": the report looks a bundle up by name, and
+  `<dir>` is on no search path. The bundle is now registered first, which also stops a
+  built-in bundle of the same name being reported in its place.
 - README: the Windows `OMP: Error #15` (duplicate `libiomp5md.dll`) in a conda environment
   with OpenSim and PyTorch, and how to avoid it.
 
