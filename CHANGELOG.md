@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.4.1
+
+The first public release. The shipped models are unchanged from 1.4.0: the same weights,
+cards and accuracy figures. Only their provenance notes changed (licence and citation
+details, and one reference to a private repository).
 
 ### Fixes
 
@@ -16,6 +20,17 @@
   built-in bundle of the same name being reported in its place.
 - README: the Windows `OMP: Error #15` (duplicate `libiomp5md.dll`) in a conda environment
   with OpenSim and PyTorch, and how to avoid it.
+
+### Licensing and documentation
+
+- `NOTICE` gives the licence and citation of every third-party model the repository ships
+  or was trained from. `arms_wrist_hand` is for non-commercial use only; its licence is in
+  `models/arms_wrist_hand/LICENSE.txt`.
+- `CITATION.cff`: cite Cornish et al. (2024), with this software by version.
+- The README says which `.osim` files are committed, and installs the weights only
+  (`git lfs pull --exclude="*samples.npz"`, ~130 MB) rather than every training sample.
+- `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `SECURITY.md` and issue templates.
+- CI: the `full` job, which fetches every training sample, runs only when started by hand.
 
 ## 1.4.0
 
