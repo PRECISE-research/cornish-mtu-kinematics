@@ -172,6 +172,20 @@ LOA_NETWORK_JOINTS = (LOA_NETWORK[:-1] + "; learned (muscle, joint) crossings on
                       "the rest copied from their pairs)")
 
 
+def _report(name: str, bundle: str) -> None:
+    """Write `bundle`'s validation report.
+
+    The report finds its bundle by name, and one written under `--models-root` is on no
+    search path, so the build failed at this last step. Registering the bundle first also
+    keeps a built-in bundle of the same name from being reported in its place.
+    """
+    from cornish_mtu.registry import register_model
+    from cornish_mtu.validation import generate_report
+
+    register_model(name, bundle)
+    generate_report(name)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -231,7 +245,6 @@ def main() -> None:
     )
     from cornish_mtu.card import ModelCard
     from cornish_mtu.topology import topology_from_spec
-    from cornish_mtu.validation import generate_report
 
     root = args.models_root or str(default_models_root())
     bundle = os.path.join(root, args.name)
@@ -300,7 +313,7 @@ def main() -> None:
         # The report loads the samples again, moment arms and all: release these first.
         del data
         print("writing validation report...")
-        generate_report(args.name)
+        _report(args.name, bundle)
         print(f"done (loa-joints-only): {bundle}")
         return
 
@@ -339,7 +352,7 @@ def main() -> None:
             loa_net, data, loa_split["validation"].numpy(), card.line_of_action_frame))
         card.to_json(card_path)
         print("writing validation report...")
-        generate_report(args.name)
+        _report(args.name, bundle)
         print(f"done (loa-only): {bundle}")
         return
 
@@ -391,7 +404,7 @@ def main() -> None:
         pass
 
     print("writing validation report...")
-    generate_report(args.name)
+    _report(args.name, bundle)
     print(f"done: {bundle}")
 
 
