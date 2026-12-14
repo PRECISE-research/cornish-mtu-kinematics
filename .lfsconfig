@@ -1,0 +1,4 @@
+# Clones skip the training samples (~4 GB); the weights still download.
+# Fetch samples explicitly: git lfs pull --include="models/<name>/samples.npz"
+[lfs]
+	fetchexclude = *samples.npz
