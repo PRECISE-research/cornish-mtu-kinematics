@@ -22,17 +22,23 @@ authors' group's implementation, in PyTorch.
 
 ## Installation
 
-From a clone (not yet on PyPI):
+From a clone (not yet on PyPI). The model weights are stored with
+[Git LFS](https://git-lfs.com), which must be installed (`git lfs install`) before cloning:
 
 ```bash
+git clone https://github.com/PRECISE-research/cornish-mtu-kinematics.git
+cd cornish-mtu-kinematics
 pip install -e .            # core: torch + numpy
 pip install -e .[viz]       # + matplotlib/pandas for validation reports and DataFrame I/O
-git lfs pull --exclude="*samples.npz"   # the bundled model weights (git-LFS, ~130 MB)
 ```
 
-That fetches everything needed to evaluate the shipped models. Each bundle's training
-samples (`samples.npz`, ~5 GB in all) are needed only to retrain or to recompute the
-aggregate validation figures; fetch one with `git lfs pull --include="models/<name>/samples.npz"`.
+The clone fetches the model weights (~130 MB), everything needed to evaluate the shipped
+models. If Git LFS was installed only after cloning, run `git lfs pull` to fetch them.
+
+Each bundle's training samples (`samples.npz`, ~4 GB in all) are left out of a clone by
+`.lfsconfig`. They are needed only to retrain or to recompute the aggregate validation
+figures; fetch one with
+`git -c lfs.fetchexclude= lfs pull --include="models/<name>/samples.npz"`.
 
 `import cornish_mtu` requires only torch and numpy and never loads OpenSim. OpenSim is
 needed to build a new surrogate or regenerate the live part of a validation report.

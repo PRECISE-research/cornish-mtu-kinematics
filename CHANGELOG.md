@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- A clone no longer downloads the training samples (~4 GB): `.lfsconfig` leaves
+  `samples.npz` out, so a clone fetches only the model weights (~130 MB). Fetch a bundle's
+  samples with `git -c lfs.fetchexclude= lfs pull --include="models/<name>/samples.npz"`.
+
 ## 1.4.1
 
 The first public release. The shipped models are unchanged from 1.4.0: the same weights,

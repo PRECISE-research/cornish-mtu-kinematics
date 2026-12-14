@@ -14,7 +14,7 @@ an issue.
 
    ```bash
    pip install -e ".[dev]"
-   git lfs pull --exclude="*samples.npz"
+   git lfs pull        # the weights; .lfsconfig leaves the training samples out
    ```
 
 3. Add tests for behavioural changes.

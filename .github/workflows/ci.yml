@@ -92,7 +92,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          lfs: true
+          lfs: false
+      - name: Fetch every LFS file, overriding .lfsconfig's exclusion of the samples
+        run: |
+          git lfs install --local
+          git -c lfs.fetchexclude= lfs pull
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
